@@ -8,6 +8,7 @@ import os from 'node:os';
 import {fileURLToPath} from 'node:url';
 const {_electron}=await import(testModuleSpecifier(process.env.THREADSHELF_PLAYWRIGHT_MODULE||'playwright'));
 import {ApplicationService} from '../src/core/service.mjs';
+import {deduplicationText} from '../src/ui/i18n-deduplication.js';
 import {prepareLegacyUpsert} from './helpers/legacy-archive.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const temp=await fs.mkdtemp(path.join(os.tmpdir(),'reader-dedup-ui-')),dataDir=path.join(temp,'profile');
@@ -44,7 +45,17 @@ try{
  await page.locator('#dedupOtherAutomatic').click();await action('dedup-enable-confirm').click();await page.locator('#dedupOtherAutomatic').waitFor();assert.equal((await api('manager.status')).deduplication.deleteOtherPromptOnlyAutomatically,true);await page.locator('#dedupOtherAutomatic').click();await page.waitForFunction(()=>!document.querySelector('#dedupOtherAutomatic')?.disabled);assert.equal((await api('manager.status')).deduplication.deleteOtherPromptOnlyAutomatically,false);checks.push('Destructive automatic option defaults off; Cancel preserves off; confirmation enables; disabling needs no confirmation');
  await action('dedup-review').click();await action('dedup-scan').click();await page.waitForFunction(()=>document.querySelectorAll('[data-dedup-id]').length===25);assert.equal(await page.locator('.dedup-review-entry').count(),25);await inspect('Deduplication-Review-en-light-680x540');
  assert.match(await page.locator('.dedup-review-list').innerText(),/Shorter matching history/);await action('dedup-next').click();assert.equal(await page.locator('.dedup-review-entry').count(),5);await action('dedup-prev').click();
- await action('dedup-select-none').click();await page.locator('[data-dedup-id]').first().check();assert.equal(await action('dedup-apply').isDisabled(),false);await action('dedup-apply').click();await page.waitForFunction(()=>document.querySelector('[data-action="dedup-apply"]')?.disabled&&!document.querySelector('.dedup-review-window .modal-header button')?.disabled);assert.equal((await api('manager.status')).collections[0].count,60);checks.push('Independent review window paginates 30 actual candidates; applies only one selected cleanup');
+ await action('dedup-select-none').click();
+ await page.locator('[data-dedup-id]').first().check();
+ assert.equal(await action('dedup-apply').isDisabled(),false);
+ await action('dedup-apply').click();
+ // Apply is disabled while saving and after completion. Wait for the committed result.
+ const review=page.locator('.dedup-review-window');
+ await review.getByRole('status').filter({hasText:deduplicationText('en','complete',{count:1})}).waitFor();
+ assert.equal(await action('dedup-apply').isDisabled(),true);
+ assert.equal(await review.locator('.modal-header button').isEnabled(),true);
+ assert.equal((await api('manager.status')).collections[0].count,60);
+ checks.push('Independent review window paginates 30 actual candidates; applies only one selected cleanup');
  await page.locator('.dedup-review-window .modal-footer [data-action="modal-close"]').click();await ready();
  for(const [language,theme] of [['hu','dark'],['de','light'],['fr','dark'],['ja','light']]){
   await page.locator('.modal-header [data-action="modal-close"]').click();await api('settings.save',{values:{language,theme}});await page.reload();await action('settings').waitFor();await action('settings').click();await page.locator('[data-tab="databaseManager"]').click();await ready();await page.locator('[data-view="deduplication"]').click();await inspect(`Deduplication-Settings-${language}-${theme}-680x540`);await action('dedup-review').click();await action('dedup-scan').click();await page.waitForFunction(()=>document.querySelectorAll('[data-dedup-id]').length>0);await inspect(`Deduplication-Review-${language}-${theme}-680x540`);await page.locator('.dedup-review-window .modal-footer [data-action="modal-close"]').click();await ready();
