@@ -39,15 +39,15 @@ Download and open the self-contained [Reader 1.5.0 HTML preview](https://github.
 
 ## Interface gallery
 
-These screenshots show the 1.5.0 desktop applications with synthetic conversations. Open an image at full resolution, or explore all 50 views in the [screenshot galleries](manual/content/Screenshots/index.md).
+Light and dark views of the public application renderers, captured with synthetic demonstration data. Click an image for its full resolution. [Capture details](docs/extras/SCREENSHOTS.md).
 
-| Reader · Local archive | Alternative · Demo conversation |
+| Reader · dark conversation view | Reader · dark speech-cache controls |
 | --- | --- |
-| [![Reading in light mode](manual/content/Images/reader-150-native-light.png)](manual/content/Images/reader-150-native-light.png) | [![Reading workspace in dark mode](manual/content/Images/alternative-150-native-dark.png)](manual/content/Images/alternative-150-native-dark.png) |
+| ![Reader dark conversation with rich rendering](docs/extras/reader-dark.png) | ![Reader dark speech-cache manager](docs/extras/reader-tts-cache.png) |
 
-| Analytics · Evidence | Reader · Cleanup review |
+| Alternative · dark reading workspace | Analytics · light dashboard |
 | --- | --- |
-| [![Response evidence · light theme](manual/content/Images/analytics-150-native-evidence-light.png)](manual/content/Images/analytics-150-native-evidence-light.png) | [![Reviewing cleanup candidates](manual/content/Images/reader-150-native-cleanup-review-light.png)](manual/content/Images/reader-150-native-cleanup-review-light.png) |
+| ![Alternative dark reading workspace with synthetic conversation](docs/extras/alternative-dark.png) | ![Analytics light dashboard with synthetic data](docs/extras/analytics-light.png) |
 
 ## Read the manual
 
@@ -94,7 +94,7 @@ This repository contains the integration changes and patching tools. Configurati
 | `apps/alternative/` | Alternative source, offline renderer dependencies and native packaging tools |
 | `server-patch/` | Versioned 1.3.0, 1.4.1 and 1.5.0 integration patches, shared dispatcher and tests |
 | `manual/` | Editable manual content, fresh screenshots and Gopher 3.0.0 publisher |
-| `docs/` | Generated static user manual, README banner and build recording |
+| `docs/` | Generated static user manual; README banner and screenshots in `docs/extras/` |
 | `maintainer/` | GitHub setup, builds, release procedure and verification |
 | `tools/` | Suite-level build and source verification helpers |
 

@@ -6,14 +6,12 @@
     "manualBaselineCommit": "907fb9cbc94323d67c51f0463a92ae88758c95d5"
   },
   "frozenPayload": {
-    "files": 332,
-    "manifestSha256": "147b84ca7daa0cc7e58d1468498a635c8807ad44addb7f5480d4feca9cb511d0",
+    "files": 337,
+    "manifestSha256": "d57205cda3e3e3e93948034170355803e9deb04f26470e977c0a4240a5667c23",
     "gitArchiveMemberHashesMatch": true,
     "zipRoot": "ThreadShelf-Local-Suite-1.5.0-Manual/",
     "standaloneWorkingTreeMatches": true,
-    "standaloneOfflineRebuildMatches": true,
-    "windowsLineEndingCheckoutMatches": true,
-    "fixedTimestampArchivesMatch": true
+    "standaloneOfflineRebuildMatches": true
   },
   "strictOfflineBuild": {
     "publisher": "Gopher HTTP 3.0.0",
@@ -35,28 +33,42 @@
     },
     "uniqueImages": 50,
     "captureRecord": "manual/capture-1.5.0.json",
-    "previewDemoSourceHashesVerified": true
+    "previewDemoSourceHashesVerified": true,
+    "scope": "50 canonical gallery images",
+    "readmeAliases": {
+      "files": 5,
+      "distinctImages": 5,
+      "source": "extras/SCREENSHOTS.md",
+      "darkCacheSha256": "dea71ce244fb6dec478d7653de8ca2aade52f65abaddb4c1111abd630150ca67"
+    }
   },
-  "browserChecks": {
-    "browser": "Chrome for Testing headless shell 160.0.8195.19",
-    "transports": [
-      "file",
-      "loopback HTTP"
-    ],
-    "viewports": [
-      390,
-      1440
-    ],
-    "colorSchemes": [
-      "light",
-      "dark"
-    ],
-    "pagesPerConfiguration": 10,
-    "pageLoads": 80,
-    "successfulStaticSearches": 8,
-    "decodedGalleryImageOccurrences": 400,
-    "decodedFileGalleryImageOccurrences": 200,
-    "currentScreenshotOccurrences": 400,
-    "errors": 0
+  "priorQualification": {
+    "manifestSha256": "147b84ca7daa0cc7e58d1468498a635c8807ad44addb7f5480d4feca9cb511d0",
+    "files": 332,
+    "scope": "Previously frozen website. The 50 gallery image files and their capture records match the current website.",
+    "browserChecks": {
+      "browser": "Chrome for Testing headless shell 160.0.8195.19",
+      "transports": [
+        "file",
+        "loopback HTTP"
+      ],
+      "viewports": [
+        390,
+        1440
+      ],
+      "colorSchemes": [
+        "light",
+        "dark"
+      ],
+      "pagesPerConfiguration": 10,
+      "pageLoads": 80,
+      "successfulStaticSearches": 8,
+      "decodedGalleryImageOccurrences": 400,
+      "decodedFileGalleryImageOccurrences": 200,
+      "currentScreenshotOccurrences": 400,
+      "errors": 0
+    },
+    "windowsLineEndingCheckoutMatches": true,
+    "fixedTimestampArchivesMatch": true
   }
 }

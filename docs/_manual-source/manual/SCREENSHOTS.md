@@ -1,6 +1,6 @@
 # Screenshot provenance
 
-The 1.5.0 manual contains 50 screenshots from the public applications. The 44 desktop images show the Linux interfaces on X11 using Electron 45.7.0. The remaining six show the matching Reader and Analytics browser Previews and the Alternative Demo. All conversations, searches and reported metrics come from synthetic data.
+The 1.5.0 galleries contain 50 screenshots from the public applications. The 44 desktop images show the Linux interfaces on X11 using Electron 45.7.0. The remaining six show the matching Reader and Analytics browser Previews and the Alternative Demo. All conversations, searches and reported metrics come from synthetic data.
 
 ## Native desktop captures
 
@@ -15,3 +15,5 @@ All three capture drivers supplied the result of the single-instance lock becaus
 The browser opened the self-contained 1.5.0 HTML files offline in isolated profiles at 1440 × 1000 and 100% zoom. Reader shows a compact conversation header and a saved chart. Alternative shows the field kit and a survey diagram. Analytics shows calculated overview statistics and the responses behind a selected result.
 
 The [capture records](capture-1.5.0.json) give the file, caption, dimensions and SHA-256 checksum of every image. The published website’s `_manual-source/images.json` maps the original PNG names to their offline payloads. The [galleries](content/Screenshots/index.md) explain the controls and the data shown.
+
+The README image filenames and the separate dark Reader Audio cache capture are documented in `extras/SCREENSHOTS.md`.
