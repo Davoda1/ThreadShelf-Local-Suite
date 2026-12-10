@@ -176,7 +176,21 @@ def reader_storage(runtime, executable, manifest, platform, env, replacements):
         return sanitize(report, local_replacements)
 
 
-def packaged_gui(app, out, manifest, platform, env, replacements):
+def gui_case_report(path, identity):
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        report = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    if (isinstance(report, dict) and all(report.get(k) == v for k, v in identity.items())
+            and type(report.get('passed')) is bool and type(report.get('nativeGUIExecuted')) is bool
+            and isinstance(report.get('checks'), list) and all(isinstance(c, str) and c for c in report['checks'])):
+        return report
+    return None
+
+
+def packaged_gui(app, out, manifest, platform, env, replacements, observed_cases=None):
     """Launch the unchanged native payload extracted from each release archive."""
     node = shutil.which('node')
     xvfb = shutil.which('xvfb-run') if platform == 'linux' else None
@@ -227,13 +241,20 @@ def packaged_gui(app, out, manifest, platform, env, replacements):
                        str(runtime), str(entry), str(evidence)]
             if xvfb:
                 command = [xvfb, '-a', '-s', '-screen 0 1600x1200x24'] + command
-            run_checked(command, ROOT, gui_env, local_replacements, timeout=600)
-            report = json.loads(evidence.read_text(encoding='utf-8'))
-            expected = {'passed': True, 'application': app, 'version': version,
-                        'platform': platform, 'electron': manifest['devDependencies']['electron'],
-                        'nativeGUIExecuted': True, 'packageFilesUnchanged': True,
+            identity = {'application': app, 'version': version, 'platform': platform,
+                        'electron': manifest['devDependencies']['electron']}
+            if evidence.exists() or evidence.is_symlink():
+                raise ValueError('Unexpected GUI report before starting this archive case.')
+            try:
+                run_checked(command, ROOT, gui_env, local_replacements, timeout=600)
+            finally:
+                # The child writes its report even when a later application check fails.
+                report = gui_case_report(evidence, identity)
+                if observed_cases is not None and report and report['nativeGUIExecuted']:
+                    observed_cases.append({'archive': archive.name, 'checks': sanitize(report['checks'], local_replacements)})
+            expected = {'passed': True, 'nativeGUIExecuted': True, 'packageFilesUnchanged': True,
                         'chromiumSandboxEnabled': True, 'errors': []}
-            if any(report.get(key) != value for key, value in expected.items()):
+            if report is None or any(report.get(key) != value for key, value in expected.items()):
                 raise ValueError('Native GUI validation did not verify the unchanged sandboxed release payload.')
             if len(report.get('checks', [])) < (6 if app == 'reader' else 5):
                 raise ValueError('Native GUI validation did not execute all required application checks.')
@@ -336,6 +357,7 @@ def main():
                     (Path.home(), '<home>'), (Path(tempfile.gettempdir()), '<temporary>')]
     summary = {'application': args.app, 'version': manifest['version'], 'platform': args.platform,
                'nativeGUIExecuted': False, 'result': 'FAIL'}
+    observed_cases = []
     env = os.environ.copy()
     env.pop('NODE_OPTIONS', None)
     env.pop('ELECTRON_RUN_AS_NODE', None)
@@ -361,7 +383,7 @@ def main():
             storage_report.write_text(json.dumps(storage, indent=2) + '\n', encoding='utf-8')
             summary['storageReport'] = storage_report.name
         if args.app in ('reader', 'alternative') or (args.app == 'analytics' and args.platform == 'win32'):
-            gui = packaged_gui(args.app, out, manifest, args.platform, env, replacements)
+            gui = packaged_gui(args.app, out, manifest, args.platform, env, replacements, observed_cases)
             gui_report = reports / (prefix + '-gui.json')
             gui_report.write_text(json.dumps(gui, indent=2) + '\n', encoding='utf-8')
             summary['guiReport'] = gui_report.name
@@ -374,10 +396,16 @@ def main():
             summary['nativeGUIExecuted'] = True
         summary['result'] = 'PASS'
     except Exception as error:
+        if observed_cases:
+            summary['nativeGUIExecuted'] = True
+            summary['nativeGUIObservations'] = observed_cases
         summary['error'] = sanitize(str(error), replacements)
         print(summary['error'], file=sys.stderr)
     (reports / (prefix + '-validation.json')).write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
-    gui_status = 'native GUI verified' if summary['nativeGUIExecuted'] else 'native GUI not exercised'
+    if summary['nativeGUIExecuted']:
+        gui_status = 'native GUI verified' if summary['result'] == 'PASS' else 'native GUI executed, validation failed'
+    else:
+        gui_status = 'native GUI execution unconfirmed'
     print(f'{args.app} {args.platform}: {summary["result"]}; {gui_status}.', flush=True)
     return 0 if summary['result'] == 'PASS' else 1
 
