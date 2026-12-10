@@ -1,121 +1,117 @@
 # Local Reader — screenshot guide
 
-## Public 1.5.0
+## Desktop 1.5.0
 
-Reader displays a conversation with the compact header above the messages.
+### Library and conversation
 
-![ThreadShelf Local Reader 1.5.0. Reader displays a conversation with the compact header above the messages.](../Images/reader-150-compact-reading.png)
+Select a collection in Local to browse its conversations. Open a title on the shelf to read its messages.
 
-Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values.
+Reader displays the local harbour field notebook in light mode.
 
-![ThreadShelf Local Reader 1.5.0. Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values.](../Images/reader-150-rich-layout.png)
+![Local Reader 1.5.0. Reading in light mode](../Images/reader-150-native-light.png)
 
-## Historical native captures · 1.4.5
+The same conversation in dark mode shows the library, user question and response.
 
-## Code and cleanup features
+![Local Reader 1.5.0. Reading in dark mode](../Images/reader-150-native-dark.png)
 
-These screenshots show the public **Local Reader 1.4.5** native Linux interface with synthetic conversations at 1440 × 1000 and 100% zoom. They cover the 1.4.5 controls and rendering, using the actual local backend. No live server is connected.
+### Search and activity
+
+[Search](../Reader/search.md) opens a matching conversation. [Activity](../Activity/index.md) summarizes the selected archive.
+
+Keyword search finds harbour conversations in the synthetic local collection.
+
+![Local Reader 1.5.0. Local search](../Images/reader-150-native-search.png)
+
+The Activity workspace summarizes conversations and passage activity in the synthetic local archive.
+
+![Local Reader 1.5.0. Local activity](../Images/reader-150-native-activity.png)
 
 ### Reading preferences and code presentation
 
-**Settings → Reading** provides independent **Wrap long code lines** and **Show code line numbers** switches. Both start off. Wrapping keeps long source lines inside the code area, while numbers identify logical source lines rather than wrapped display rows.
+In **Settings → Reading**, wrapping keeps a long line in view. Line numbers identify source lines and stay out of copied code.
 
-![Reader 1.4.5 Reading preferences in light mode, including optional code wrapping and line numbers](../Images/reader-145-reading-preferences-light.png)
+Settings → Reading shows the controls for wrapping code and numbering logical source lines.
 
-The code example below has wrapping and line numbers enabled. These are display preferences: block Copy, message Copy and export keep their original text. Rendered HTML, SVG, Mermaid and charts have no line-number gutter.
+![Local Reader 1.5.0. Reading preferences](../Images/reader-150-native-reading-preferences-light.png)
 
-![Reader 1.4.5 code presentation in dark mode with wrapped lines and a display-only logical line-number gutter](../Images/reader-145-code-options-dark.png)
+The saved tide-report example uses line wrapping and display-only source line numbers.
 
-### HTML rendering
+![Local Reader 1.5.0. Code in dark mode](../Images/reader-150-native-code-options-dark.png)
 
-The **Render** view uses the block’s available width at a responsive 16:9 ratio, without an extra surrounding HTML frame. It remains inside the reading pane while opening, zooming, resizing and scrolling. Code is the initial view; selecting Code restores the source presentation.
+### Rich reading and HTML previews
 
-![Reader 1.4.5 native HTML preview in light mode, filling the code-block interior without line numbers](../Images/reader-145-html-preview-light.png)
+Open a supported HTML block in **Render** to see it inside the reading pane. Return to **Code** to read or copy its source. [Reading and export](../Reader/reading.md).
 
-### Conversation cleanup
+Reader renders a Mermaid route and station table from the saved survey conversation.
 
-Reader performs merge and cleanup processing during import and server copy. Existing Local collections can be reviewed from **Settings → Database Manager → Deduplication**. The separate optional unanswered-prompt switch explicitly applies to providers other than Grok/xAI.
+![Local Reader 1.5.0. A saved survey route](../Images/reader-150-native-rich-rendering.png)
 
-![Reader 1.4.5 conversation-cleanup settings in dark mode with the separate non-Grok unanswered-prompt option](../Images/reader-145-cleanup-settings-dark.png)
+Reader displays the harbour reading room page within its saved HTML block.
 
-The review displays the removal candidates, reasons and retained conversations. Active analysis has a progress indicator; closing the review preserves the operation and its selection so the same control can reopen it. Expanded database size and available disk space are displayed separately. Counts in this image describe only the synthetic example.
+![Local Reader 1.5.0. Native HTML preview](../Images/reader-150-native-html-preview-light.png)
 
-![Reader 1.4.5 cleanup review in light mode with synthetic candidates and separate database-size and free-space figures](../Images/reader-145-cleanup-review-light.png)
+### Collections and cleanup
 
-See [reading and export](../Reader/reading.md) and [collection cleanup](../Data/collections.md) for the behavior and confirmation rules.
+Review cleanup candidates in **Settings → Database Manager → Deduplication**. Inspect the reason and the conversation Reader proposes to retain before removing a record. [Collection cleanup](../Data/collections.md).
 
-## Library and workflow controls
+Database Manager shows the automatic cleanup choices and the control for reviewing existing conversations.
 
-The following captures show the historical public 1.4.5 native interface with synthetic demonstration records. They illustrate the actual controls without connecting a live server or using a private conversation archive.
+![Local Reader 1.5.0. Conversation cleanup options](../Images/reader-150-native-cleanup-settings-dark.png)
 
-### Library and conversation: light and dark
+The review lists shorter synthetic conversation copies with the reasons for removal and their retained counterparts.
 
-The header selects Local or Server. The conversation shelf, collections and reading pane provide the main workflow. Theme choices preserve the same content and controls.
+![Local Reader 1.5.0. Reviewing cleanup candidates](../Images/reader-150-native-cleanup-review-light.png)
 
-![Local Reader light interface with synthetic sample data](../Images/reader-light.png)
+### Settings, holidays and version
 
-![Local Reader dark interface with synthetic sample data](../Images/reader-dark.png)
+Use [Appearance](../Reader/appearance.md) to choose a reading palette and [Holidays](../Reader/holidays.md) to configure seasonal effects. About displays the public application version for support requests.
 
-### Settings: sources and appearance
+Reader’s dark appearance settings show the available language, theme and palette controls.
 
-Settings control the source URL, local storage, models and presentation. Save changed preferences where the form provides a Save action. Read the dedicated [appearance](../Reader/appearance.md), [storage](../Data/storage.md) and [server](../Reader/server.md) chapters before changing paths or connections.
+![Local Reader 1.5.0. Appearance settings](../Images/reader-150-native-settings-dark.png)
 
-![Reader Settings in dark mode](../Images/reader-settings-dark.png)
+Appearance settings include wave backgrounds, the welcome animation and holiday controls.
 
-### Search: scope and evidence
+![Local Reader 1.5.0. Holiday appearance](../Images/reader-150-native-holiday-settings.png)
 
-A search combines the selected source, collection, query mode and filters. Results lead back to their conversations. Counts may represent matching passages rather than unique threads. The search example uses only synthetic demonstration records.
+About identifies ThreadShelf Local Reader 1.5.0 and the Linux desktop runtime.
 
-![Reader search results from synthetic preview data](../Images/reader-search.png)
+![Local Reader 1.5.0. About Reader](../Images/reader-150-native-about.png)
 
-### Activity
+### Speech playback and providers
 
-Reader Activity and Server Insights summarize the selected source. Their scope and available data differ from a separately imported Analytics capture.
+Use **Playback** to choose which message content to speak. **Audio test** lets you try a voice. The message player controls playback while you read. [Text-to-Speech](../Reader/text-to-speech.md).
 
-![Reader Activity with synthetic statistics](../Images/reader-activity.png)
+Text-to-Speech settings control speaker buttons, playback and optional controls on the reading bar.
 
-### Rich reading
+![Local Reader 1.5.0. Speech playback settings](../Images/reader-150-native-tts-playback.png)
 
-The production renderer displays supported code, math, diagrams and cards from a sample conversation. Exports can omit original assets or contain unsupported payloads; a placeholder is preferable to an invented image or chart.
+The provider settings show the built-in Pocket TTS CPU engine and its Alba voice.
 
-![Reader rich rendering from a synthetic conversation](../Images/reader-rich-rendering.png)
+![Local Reader 1.5.0. Bundled speech provider](../Images/reader-150-native-tts-providers.png)
 
-### Holiday controls
+The Audio test shows a paused sample synthesized locally with the Pocket TTS Alba voice.
 
-The screenshot shows the real dependent settings for optional holidays and appearance. It does not demonstrate a video playing. See [holidays](../Reader/holidays.md) for schedules, visibility and reduced-motion behavior.
+![Local Reader 1.5.0. Testing speech](../Images/reader-150-native-tts-test.png)
 
-![Reader holiday settings](../Images/reader-holiday-settings.png)
+The message playback bar is paused on a real Pocket TTS recording of a synthetic harbour note.
 
-### About and version
-
-Use About when preparing a support report. This historical About view shows 1.4.5; internal storage schema labels can legitimately use different numbers.
-
-The footer lists the inherited rendering adapters and their own source versions; those attribution numbers are independent of Local Reader’s public version at the top.
-
-![Reader About showing version 1.4.5](../Images/reader-about.png)
-
-### Text-to-Speech playback settings
-
-The Playback section controls speaker buttons, reasoning, code/citation reading, streaming, speed, volume and temporary audio memory. The settings layout keeps each section within its own panel. The [speech guide](../Reader/text-to-speech.md) explains the controls and privacy choices.
-
-![Reader Text-to-Speech Playback settings](../Images/reader-tts-playback.png)
-
-### Providers, voices and audio test
-
-Choose a bundled CPU engine or configure an optional remote service. Audio test uses draft choices without saving them and has its own player and output-level meter. This capture uses the bundled Pocket TTS engine and Alba voice to generate the test passage locally.
-
-![Reader speech provider and voice settings](../Images/reader-tts-providers.png)
-
-![Reader 1.4.5 Audio test with locally generated Pocket/Alba speech paused](../Images/reader-tts-test.png)
-
-### Message playback bar
-
-Speaker buttons open playback for one message. The bar offers transport controls and progress, with optional speed, volume and settings controls. The capture shows actual locally generated speech for a synthetic demonstration passage, using the bundled Pocket TTS engine and Alba voice. Playback is paused; no remote speech provider is called. A still image does not establish voice quality.
-
-![Reader 1.4.5 message speech playback bar](../Images/reader-tts-player.png)
+![Local Reader 1.5.0. Message speech player](../Images/reader-150-native-tts-player.png)
 
 ### Audio cache
 
-The cache example contains an actual locally generated recording, pinned through the interface. Audio cache is separate from Reader's image resource cache and conversation archive. Pinned recordings take priority for an unchanged full message and are never overwritten by a voice change. Prefer API recordings is on by default. Review cleanup scopes before deleting audio; pinned and playing clips are protected.
+The [speech guide](../Reader/text-to-speech.md) explains how temporary and saved recordings are counted, how pinning protects a recording and how to select a cleanup scope.
 
-![Reader Audio cache settings and cleanup controls](../Images/reader-tts-cache.png)
+Audio cache lists the locally generated Alba recording for the harbour conversation, pinned through the interface.
+
+![Local Reader 1.5.0. Pinned speech recording](../Images/reader-150-native-tts-cache.png)
+
+## Preview 1.5.0
+
+Reader displays a conversation with the compact header above the messages.
+
+![Local Reader 1.5.0 Preview. Reader displays a conversation with the compact header above the messages.](../Images/reader-150-compact-reading.png)
+
+Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values.
+
+![Local Reader 1.5.0 Preview. Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values.](../Images/reader-150-rich-layout.png)

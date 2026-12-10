@@ -46,7 +46,7 @@ A code block's **Copy** button copies that block's code. The language label is u
 
 **Settings → Reading → Wrap long code lines** and **Show code line numbers** are independent, default-off display preferences. Wrapping fits long source lines to the block width. Numbers identify logical source lines, including blank lines; wrapped continuations do not become new source lines. Numbers appear only in Code view and are never added to copied text or exports. HTML, SVG, Mermaid and chart Render views have no line-number gutter. Returning to Code restores the selected presentation.
 
-![Reader 1.4.5 Code view with wrapping and display-only line numbers enabled](../Images/reader-145-code-options-dark.png)
+![Local Reader 1.5.0. Code in dark mode](../Images/reader-150-native-code-options-dark.png)
 
 ## Markdown, mathematics and diagrams
 
@@ -105,7 +105,7 @@ Complete HTML5 documents in unlabelled, `unknown`, `html`, `htm` or `html5` code
 
 The HTML viewport uses the code block’s full interior width and a responsive 16:9 ratio, without an extra frame or surrounding margin. It stays clipped inside the reading pane during initial display, application zoom, resizing and scrolling. The loading surface is transparent against the code-block background; a failed preview shows an error with its source available. These HTML-specific dimensions do not change Code, SVG, Mermaid or chart layouts.
 
-![Reader 1.4.5 HTML preview uses the code-block interior with no line-number gutter](../Images/reader-145-html-preview-light.png)
+![Local Reader 1.5.0. Native HTML preview](../Images/reader-150-native-html-preview-light.png)
 
 Render opens a temporary native sandbox. The page may run its own JavaScript, but has no Node.js or application API and cannot read the archive, settings or arbitrary local files. Permissions, popups, downloads, navigation and form submissions are restricted. Leaving the conversation or returning to Code destroys the preview and its temporary state.
 

@@ -29,8 +29,8 @@ checks every generated local HTML link, image and fragment. Existing output is
 replaced only if it carries Gopher's own build marker; an unrelated directory
 is refused. `--check-only` does not write output.
 
-This checkout includes new public 1.5.0 screenshots and the 44 historical public 1.4.5 screenshots under
-`content/Images/`, restored and checked against its original SHA-256 image map.
+The source images under `content/Images/` show the public 1.5.0 applications.
+The website image map records the dimensions and SHA-256 checksum of every PNG.
 `website-source/` retains the website's README, offline rebuild wrapper and image
 provenance map. A normal build refreshes `docs/_manual-source/` from the editable
 sources and regenerates its image map, so the offline site retains matching
@@ -63,15 +63,13 @@ underscore-prefixed assets when using branch-based GitHub Pages. See
 
 ## Screenshot provenance
 
-The historical group of 44 screenshots shows the public 1.4.5 interfaces with synthetic demonstration
-records: 18 Reader, 13 Analytics and 13 Alternative images. The galleries identify
-the current capture methods, dimensions and relevant limits. Current 1.5.0 captures and historical 1.4.5 captures are identified separately.
+The galleries show 44 screenshots from the 1.5.0 desktop applications and six from
+their matching offline Previews and Demo. The desktop set covers 18 Reader views,
+13 Analytics views and 13 Alternative views. Every capture uses synthetic data.
 
-Capture details are recorded in `SCREENSHOTS.md` and the galleries in
-`content/Screenshots/`. The images illustrate actual controls and rendering, not
-successful paid-provider requests or operating-system installation. Keep private
-profiles, conversation exports, hostnames, account details and personal paths out
-of capture inputs.
+Read `SCREENSHOTS.md` for the capture methods and `content/Screenshots/` for the
+illustrated workflows. `capture-1.5.0.json` identifies the sources, capture
+conditions and checksum of each image.
 
 ## License
 

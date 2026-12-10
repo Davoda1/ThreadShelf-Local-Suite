@@ -7,7 +7,7 @@
 - Align Reader, Analytics and Alternative at 1.5.0. Analytics reads committed Reader archives and keeps its public read-only capture, full-text evidence and offline reindex workflows. Release qualification pairs the applications across Windows ZIPs, Linux TAR.GZ archives and DEBs installed on Ubuntu 24.04.
 - Add the fingerprinted search patch for upstream ThreadShelf 1.5.0. Retain the 1.4.1 and 1.3.0 targets and direct compatibility with the search endpoint in ThreadShelf Enhanced 1.5.0.
 - Update to Electron 45.7.0, Node.js 26.15.0 and managed npm 12.2.3. Rebuild the shared Mermaid renderer with updated DOMPurify and KaTeX dependencies and include the corresponding license and source inventories.
-- Update the illustrated offline manual and README download table. The manual pairs six new 1.5.0 captures with 44 labelled historical images. The [implementation review](maintainer/REVIEW-1.5.0.md) records local evidence and the remaining native qualification gates.
+- Update the illustrated offline manual and README download table. The manual shows all three 1.5.0 desktop applications in 44 native screenshots, with six additional views of the matching browser Previews and Demo. The [implementation review](maintainer/REVIEW-1.5.0.md) records local evidence and the remaining native qualification gates.
 
 ## 1.4.7 — 2026-11-14
 

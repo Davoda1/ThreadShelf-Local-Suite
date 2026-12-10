@@ -82,5 +82,509 @@
         }
       ]
     }
+  ],
+  "desktopApplications": [
+    {
+      "app": "ThreadShelf Local Reader",
+      "version": "1.5.0",
+      "source": "ThreadShelf-Local-Reader-1.5.0-Linux-amd64.tar.gz",
+      "sourceSha256": "da1d70423503bc7871b09997b3d154ea0b4b0c9cc39a2d62a82787921b2a2c8d",
+      "mainSha256": "9b2dac9a74516b2588cdce2ebf383f2b3f34397344c061b068d18b1999933f3e",
+      "rendererSha256": "b3a401c29e1c9bf763184326ffadc47379a98f3ed450e1c581af67bfc43553cc",
+      "method": "Packaged Reader application files loaded by the matching Electron runtime with a test-only single-instance accommodation.",
+      "fixture": "Fictional harbour field notebook, local archive and two duplicate conversation pairs. Bundled offline Pocket TTS Alba voice for speech controls.",
+      "runtime": {
+        "version": "1.5.0",
+        "electron": "45.7.0",
+        "platform": "linux",
+        "sandbox": true,
+        "scale": 1
+      },
+      "scale": 1,
+      "offline": true,
+      "externalRequests": 0,
+      "pageErrors": 0,
+      "speech": [
+        {
+          "provider": "pocket",
+          "voice": "alba",
+          "bytes": 554924,
+          "pinned": true
+        }
+      ],
+      "nativeHTML": "The X11 compositor captured the complete native window and its HTML guest surface.",
+      "sourceSha256Scope": "Local 1.5.0 Linux TAR capture input. Runtime and renderer identity independently checked.",
+      "sandbox": true,
+      "singleInstanceAccommodation": true,
+      "captures": [
+        {
+          "file": "reader-150-native-light.png",
+          "title": "Reading in light mode",
+          "caption": "Reader displays the local harbour field notebook in light mode.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "b9d1438a30caea1260b97190394a8757ad27aa5cc2c909994e6a603ff1a1d213"
+        },
+        {
+          "file": "reader-150-native-dark.png",
+          "title": "Reading in dark mode",
+          "caption": "The same conversation in dark mode shows the library, user question and response.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "9b048423c824e80bdf80069eb4a68741433c23802f7b9d68d35e8543233e922d"
+        },
+        {
+          "file": "reader-150-native-settings-dark.png",
+          "title": "Appearance settings",
+          "caption": "Reader’s dark appearance settings show the available language, theme and palette controls.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "e3af6f11d3053971c75a6bb04dd822467b30b84ad20163cf77e2966238575f0f"
+        },
+        {
+          "file": "reader-150-native-search.png",
+          "title": "Local search",
+          "caption": "Keyword search finds harbour conversations in the synthetic local collection.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "a582d4ae65d017184a323d04d672c5c1362e951de5ef0e5d3fb01ce6957315f2"
+        },
+        {
+          "file": "reader-150-native-activity.png",
+          "title": "Local activity",
+          "caption": "The Activity workspace summarizes conversations and passage activity in the synthetic local archive.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "64220f80e9564064f1aec30f1adacfc3af3f885005317ec35e9702c4df6e07ef"
+        },
+        {
+          "file": "reader-150-native-rich-rendering.png",
+          "title": "A saved survey route",
+          "caption": "Reader renders a Mermaid route and station table from the saved survey conversation.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "5f6b1c566177b19adaf50b4d3b3c60dbec6f7d3fe4151599f17c405eb6eb44d2"
+        },
+        {
+          "file": "reader-150-native-holiday-settings.png",
+          "title": "Holiday appearance",
+          "caption": "Appearance settings include wave backgrounds, the welcome animation and holiday controls.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "1b00a3b57970e8ff2fcced67d5d57f68412f46a8ee71464d2d074f8281b815b7"
+        },
+        {
+          "file": "reader-150-native-about.png",
+          "title": "About Reader",
+          "caption": "About identifies ThreadShelf Local Reader 1.5.0 and the Linux desktop runtime.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "685494eff6235cd59a3a41902297eddf7103277c0bc2ce8f84bf4264ba5a5dee"
+        },
+        {
+          "file": "reader-150-native-reading-preferences-light.png",
+          "title": "Reading preferences",
+          "caption": "Settings → Reading shows the controls for wrapping code and numbering logical source lines.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "142fa3b66535399a937dbaa1c63ab43fa0a5cb0f51788a23a7e46abf91359f6f"
+        },
+        {
+          "file": "reader-150-native-code-options-dark.png",
+          "title": "Code in dark mode",
+          "caption": "The saved tide-report example uses line wrapping and display-only source line numbers.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "fd724b7013c074b182d08d6729b46ccbd69a63cbe1d6b4874878351b388d8417"
+        },
+        {
+          "file": "reader-150-native-cleanup-settings-dark.png",
+          "title": "Conversation cleanup options",
+          "caption": "Database Manager shows the automatic cleanup choices and the control for reviewing existing conversations.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "88142dff2c042bdef54167354c059681413ab9316c4710b8e6f32a3869ae46a3"
+        },
+        {
+          "file": "reader-150-native-cleanup-review-light.png",
+          "title": "Reviewing cleanup candidates",
+          "caption": "The review lists shorter synthetic conversation copies with the reasons for removal and their retained counterparts.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "a6e67743a97247350acf4da66a2f490d19fcd1b655bbfac1fb6e0704543965d8"
+        },
+        {
+          "file": "reader-150-native-html-preview-light.png",
+          "title": "Native HTML preview",
+          "caption": "Reader displays the harbour reading room page within its saved HTML block.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "f5f363d3d64eeba08c3690f84ca3c4608d8e6c71d7d97fa7aef2d3692715273f"
+        },
+        {
+          "file": "reader-150-native-tts-playback.png",
+          "title": "Speech playback settings",
+          "caption": "Text-to-Speech settings control speaker buttons, playback and optional controls on the reading bar.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "7bfb0b148020f3fc885cd28cc5168978ce582c769078319c41d734378bf709d4"
+        },
+        {
+          "file": "reader-150-native-tts-providers.png",
+          "title": "Bundled speech provider",
+          "caption": "The provider settings show the built-in Pocket TTS CPU engine and its Alba voice.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "a59847e702f18317c16693f9f69de7f91a098e78c079ca278e591d906e7688ad"
+        },
+        {
+          "file": "reader-150-native-tts-test.png",
+          "title": "Testing speech",
+          "caption": "The Audio test shows a paused sample synthesized locally with the Pocket TTS Alba voice.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "a21eaecdfced00ba7a0a5969aa5e55e3fbb1f5814b66f24e7523da7bb3339101"
+        },
+        {
+          "file": "reader-150-native-tts-player.png",
+          "title": "Message speech player",
+          "caption": "The message playback bar is paused on a real Pocket TTS recording of a synthetic harbour note.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "9df1427cb5786ad252f49ad6d4f86a33b1925743c769d85c715dcb982ed7f6e6"
+        },
+        {
+          "file": "reader-150-native-tts-cache.png",
+          "title": "Pinned speech recording",
+          "caption": "Audio cache lists the locally generated Alba recording for the harbour conversation, pinned through the interface.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "8e6bafd642b183caa2d10decf8409b9d7a184ffcef23579149250384d64a23d8"
+        }
+      ]
+    },
+    {
+      "app": "ThreadShelf Local Analytics",
+      "version": "1.5.0",
+      "source": "ThreadShelf-Local-Analytics-1.5.0-Linux-amd64.tar.gz",
+      "archiveSha256": "2d0cfdb6f2ec058078250eb33a442e051cb20f733e3f8f3919a821158e04af30",
+      "sourceCommit": "999e2dce6cff25ea803daab5beff1ad3fb1308bc",
+      "method": "An Xorg desktop captured the verified 1.5.0 Linux TAR application files with the matching Electron runtime. A test-only startup wrapper supplied the single-instance lock result, because this capture host blocks its Unix socket. The production main, sandboxed preload, renderer, backend and calculation worker used the bundled synthetic records in an isolated Analytics-owned snapshot.",
+      "fixture": {
+        "source": "src/ui/demo.mjs#syntheticConversations",
+        "sha256": "f126cdf03b08bd5c950fc03e6b9bb8a31e0cc70409cfb705bfcd68fd65c97952",
+        "conversations": 43,
+        "records": 156
+      },
+      "runtime": {
+        "electron": "45.7.0",
+        "chromium": "156.0.8078.129",
+        "node": "24.23.0",
+        "platform": "linux",
+        "display": "X11",
+        "deviceScaleFactor": 1,
+        "zoomFactor": 1
+      },
+      "externalRequests": 0,
+      "pageErrors": 0,
+      "timezone": "UTC",
+      "identity": {
+        "packagedAppFiles": true,
+        "ordinaryStartup": false,
+        "testOnlySingleInstanceResult": true,
+        "rendererSandbox": true,
+        "contextIsolation": true,
+        "editedProductFiles": false,
+        "mainSha256": "ab4dd8250eee620577f149cf52eda10643e87331f34bbc0107d9b296529c226b",
+        "rendererSha256": "c8a2f311a2b530dc98b7840b60dbb152c8c36183e51b647e3cda522c2d160861"
+      },
+      "captures": [
+        {
+          "file": "analytics-150-native-overview-light.png",
+          "title": "Overview · light theme",
+          "caption": "Analytics summarizes the selected sample in the Overview workspace. Light theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "10ad8fb8ffdbcd8e7e9b62f385d585169112ccdf92412d63db68d6280f79aa6a"
+        },
+        {
+          "file": "analytics-150-native-explorer-light.png",
+          "title": "Explorer distributions · light theme",
+          "caption": "The histogram groups 51 observed final-response text segments by character count. Light theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "ff26de48ff0d3d6a34f12958ad3983d7ec521d6dd7573a3ee55b41041c0c810c"
+        },
+        {
+          "file": "analytics-150-native-relationships-light.png",
+          "title": "Explorer relationships · light theme",
+          "caption": "The relationship grid compares observed prompt length with final-response length. Light theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "3a627d7d1abf4aaa1e4d10c24f26f2f3d2b893b8c259e0ee040c4f3eba8f04a2"
+        },
+        {
+          "file": "analytics-150-native-evidence-light.png",
+          "title": "Response evidence · light theme",
+          "caption": "The evidence drawer lists records contributing to the selected response count. Light theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "1c4bbcc7d5af1baa96cd38d52e1d7f3baa02276336860c13de087be8c3c1ef00"
+        },
+        {
+          "file": "analytics-150-native-settings-light.png",
+          "title": "Sources and settings · light theme",
+          "caption": "Sources and settings shows Reader archive detection, the registered synthetic archive and appearance preferences. Light theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "46b1bae407bd73c0697e58d94c5ce3e7746095c9f68dd0ad17db626e0a392375"
+        },
+        {
+          "file": "analytics-150-native-appearance-light.png",
+          "title": "Appearance settings · light theme",
+          "caption": "The appearance dialog shows the selected theme, palette and display preferences. Light theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "876d474bdabbf18c787493ef716e75be8825d563b0c32822eeb3bf6b926eb1ad"
+        },
+        {
+          "file": "analytics-150-native-overview-dark.png",
+          "title": "Overview · dark theme",
+          "caption": "Analytics summarizes the selected sample in the Overview workspace. Dark theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "6ed9a5f2fba5398643abdd00d2bce0e5663e6781e6d12c1a6185a1a6fb670ea1"
+        },
+        {
+          "file": "analytics-150-native-explorer-dark.png",
+          "title": "Explorer distributions · dark theme",
+          "caption": "The histogram groups 51 observed final-response text segments by character count. Dark theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "c802393d76c5e163b938906a1302709d18917d80113bd40a23d3199e1334b76f"
+        },
+        {
+          "file": "analytics-150-native-relationships-dark.png",
+          "title": "Explorer relationships · dark theme",
+          "caption": "The relationship grid compares observed prompt length with final-response length. Dark theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "61e6e6dd596070ccae48faf8b7d5b69ade89f0381b36a1da9af51baf841965c2"
+        },
+        {
+          "file": "analytics-150-native-evidence-dark.png",
+          "title": "Response evidence · dark theme",
+          "caption": "The evidence drawer lists records contributing to the selected response count. Dark theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "6ae0193249c266ea4841f96807c9d2003df0c6eda76bd3de58c1643038b4023c"
+        },
+        {
+          "file": "analytics-150-native-settings-dark.png",
+          "title": "Sources and settings · dark theme",
+          "caption": "Sources and settings shows Reader archive detection, the registered synthetic archive and appearance preferences. Dark theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "fd0c26d4eccdecd4038fa9ea6243fc33ecf543a80cdc595597cfce9dbc7d4a72"
+        },
+        {
+          "file": "analytics-150-native-appearance-dark.png",
+          "title": "Appearance settings · dark theme",
+          "caption": "The appearance dialog shows the selected theme, palette and display preferences. Dark theme.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "58c13ecb97e3676fa2ab9d0cb5ef3b333598780fbaeb7efc0c51bdd40ee731b0"
+        },
+        {
+          "file": "analytics-150-native-compact-dark.png",
+          "title": "Compact overview · dark theme",
+          "caption": "The Overview workspace at 680 × 540 shows the compact arrangement of navigation and statistics. Dark theme.",
+          "width": 680,
+          "height": 540,
+          "sha256": "586c517865b43f10f5d9430b9b00b84685b8a04efb29d64bf59e2ee38ac657d8"
+        }
+      ]
+    },
+    {
+      "app": "ThreadShelf Local Alternative",
+      "version": "1.5.0",
+      "source": "Alternative 1.5.0 release-tag application and locally validated Linux TAR payload",
+      "sourceCommit": "999e2dce6cff25ea803daab5beff1ad3fb1308bc",
+      "method": "Alternative 1.5.0 production files rendered in the matching native Electron 45.7.0 / Chromium 156.0.8078.129 Linux runtime under Xorg. The workspace cannot create Unix-domain sockets, so the launcher supplied a successful single-instance lock before loading the unchanged application main. Renderer sandboxing stayed enabled. Native X11 window captures include the isolated HTML child surface.",
+      "fixture": "Bundled fictional Demo conversations and an authored local reading-list notebook",
+      "display": "Native Linux Xorg, 1920 × 1200, 24-bit; 1600 × 1000 application area at 100% zoom",
+      "runtime": {
+        "electron": "45.7.0",
+        "chromium": "156.0.8078.129",
+        "appVersion": "1.5.0",
+        "platform": "linux",
+        "packaged": false,
+        "sandbox": true,
+        "stockSingleton": false
+      },
+      "scale": 1,
+      "externalRequests": 0,
+      "pageErrors": 0,
+      "inputVerification": {
+        "tag": "1.5.0",
+        "releaseGitCommit": "999e2dce6cff25ea803daab5beff1ad3fb1308bc",
+        "applicationFilesMatchingGitAndPackagedTree": 88,
+        "extraAppFiles": 0,
+        "speechFilesMatchingPackagedTree": 7047,
+        "electronBinarySha256": "32a882c9954bbae1faa9f1c5713f58126e0436fd696c59738c4c24c69245cae1",
+        "electronBinaryAndRuntimeDataFilesMatchingPackage": 70,
+        "runtimeMarkerDifference": "The Electron distribution marker reads 45.7.0 and the distributor writes 1.5.0 there. The application returned 1.5.0 and process.versions.electron returned 45.7.0.",
+        "localReferenceTarSha256": "e06642378045c28814e611a8d2fb1482d20e0b3a7ebe47dcadf709b9e00483fe",
+        "entrypointSha256": "c9c4b38c11c9919ad42d42ba31dcf81b3fd19e0a7f79b67837612dc479d7f553",
+        "rendererSha256": "f43917ce5f8400ac73a8b562f567706934876f9b649f2b6c7eb3098759626f46",
+        "captureToolSha256": "e35952c65e9f4a70ad5ef607a6921d3578312df789e48a335b274f943874582c"
+      },
+      "width": 1600,
+      "height": 1000,
+      "captures": [
+        {
+          "file": "alternative-150-native-light.png",
+          "title": "Reading workspace in light mode",
+          "caption": "The bundled conversation about a quieter digital library is open beside the archive shelf and prompt outline.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "3cb95f0f028b6d6943031fcc84cb0020965559c959d3fff70832a0257f609632"
+        },
+        {
+          "file": "alternative-150-native-dark.png",
+          "title": "Reading workspace in dark mode",
+          "caption": "The same fictional library conversation and prompt outline in the dark palette.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "052968c959c45476a081141d0cbcd2ae9b88ef23f63235a2f3901c3e86eae677"
+        },
+        {
+          "file": "alternative-150-native-settings.png",
+          "title": "Reading and appearance settings",
+          "caption": "Alternative’s reading settings offer theme, text size, reading width and image-loading preferences.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "59ee203b7cd63eddf7c766927a2216725ba2f2b65e37f48c0fe289b4f8298e1e",
+          "evidence": {
+            "settingsVersion": "1.5.0"
+          }
+        },
+        {
+          "file": "alternative-150-native-reading-settings.png",
+          "title": "Code wrapping and line numbers",
+          "caption": "Both display preferences are enabled under Reading & appearance.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "51d838695600707944183871c242e0d726aac5c51ce81c33a4201132c6a1b29a",
+          "evidence": {
+            "wrap": true,
+            "lineNumbers": true
+          }
+        },
+        {
+          "file": "alternative-150-native-search.png",
+          "title": "Search results and the matched passage",
+          "caption": "The text query “semantic search” returns two fictional Demo conversations beside the selected result.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "b2b0bc9ce0c834cf7e81c2746268409edb28ad1bd6f64c7614a36acf96b40882",
+          "evidence": {
+            "resultCount": 2,
+            "query": "semantic search"
+          }
+        },
+        {
+          "file": "alternative-150-native-connect.png",
+          "title": "Connect to a local ThreadShelf server",
+          "caption": "The connection form shows the local server address field. This synthetic session stays disconnected.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "36c35ef34886c8d7cf8ac26ebc6842470e4e9f6ba19305a641754e27d429fc5c"
+        },
+        {
+          "file": "alternative-150-native-tts-playback.png",
+          "title": "Speech playback preferences",
+          "caption": "The Playback tab contains conversation speech, speed and volume preferences.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "0109d1543f3829b6844cd8d0080bc0621dc6c2d274c56a69d7765f9135ec5826"
+        },
+        {
+          "file": "alternative-150-native-tts-providers.png",
+          "title": "Local speech provider and voice",
+          "caption": "The Providers tab shows Pocket TTS and its Alba voice.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "64284b161d115d607700de54a5d301b28a94972c038d5e6c544769be9786e7d1",
+          "evidence": {
+            "provider": "pocket",
+            "voice": "alba"
+          }
+        },
+        {
+          "file": "alternative-150-native-tts-test.png",
+          "title": "Paused local voice test",
+          "caption": "The Audio test tab shows a generated Pocket/Alba sample paused after playback began.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "4c50e6c35c3a11d56cb82bfe14d947622f3f1d24a0f59a957e5aaac23ba142e8",
+          "evidence": {
+            "provider": "pocket",
+            "voice": "alba",
+            "status": "Paused"
+          }
+        },
+        {
+          "file": "alternative-150-native-tts-cache.png",
+          "title": "Pinned local speech recording",
+          "caption": "A conversation recording generated by the local Pocket/Alba voice is saved to disk and pinned in Audio cache.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "51ebf9180c27167b5b1b8be60d0c855753223e037abbb323ad2e9a3ed7f6ac76",
+          "evidence": {
+            "provider": "pocket",
+            "voice": "alba",
+            "pinned": true
+          }
+        },
+        {
+          "file": "alternative-150-native-code-presentation.png",
+          "title": "Numbered source with long-line wrapping",
+          "caption": "The authored reading-list example displays highlighted JavaScript, wrapped text and logical line numbers.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "99e7d54c06927c8782c854e4f0b8507ad1be587cbc5e53366c9a7e7dc271a947",
+          "evidence": {
+            "lineNumbers": 11
+          }
+        },
+        {
+          "file": "alternative-150-native-html-preview-light.png",
+          "title": "Native notebook preview in light mode",
+          "caption": "The complete fictional HTML notebook appears inside its isolated preview with Alternative in light mode.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "7c2450df9ffa8a6d2119776be6681bb8c64901b652e02980c35244fe8405a8c0",
+          "evidence": {
+            "sandbox": true,
+            "notebookBackgroundPixels": 182131,
+            "notebookCardPixels": 85930
+          }
+        },
+        {
+          "file": "alternative-150-native-html-preview-dark.png",
+          "title": "Native notebook preview in dark mode",
+          "caption": "The same local notebook appears within the dark reading workspace.",
+          "width": 1600,
+          "height": 1000,
+          "sha256": "92a1778836c4d44ffc69f97174049a87ad7c6bb550fc2ea05404a99fc53e4a39",
+          "evidence": {
+            "sandbox": true,
+            "notebookBackgroundPixels": 182131,
+            "notebookCardPixels": 85930
+          }
+        }
+      ]
+    }
   ]
 }

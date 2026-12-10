@@ -1,32 +1,17 @@
 # Screenshot provenance
 
-## Public 1.5.0 renderer captures
+The 1.5.0 manual contains 50 screenshots from the public applications. The 44 desktop images show the Linux interfaces on X11 using Electron 45.7.0. The remaining six show the matching Reader and Analytics browser Previews and the Alternative Demo. All conversations, searches and reported metrics come from synthetic data.
 
-The 6 current images show the actual Reader and Analytics Preview and the Alternative Demo built from the public 1.5.0 source. The browser opened each self-contained HTML file offline in an isolated profile at 1440 × 1000, 100% zoom. All conversations and metrics come from bundled synthetic examples. Analytics computed its results with the shipped analysis worker. The capture records in `capture-1.5.0.json` identify the input HTML, browser version, screenshot dimensions, checksums and subjects. These screenshots document the renderer presentations. Native desktop qualification is recorded with the release evidence.
+## Native desktop captures
 
-## Historical native captures · 1.4.5
+- **Reader** has 18 views at 1440 × 1000. The packaged Reader runtime and application files opened an isolated local archive containing a fictional harbour field notebook and duplicate conversation pairs. The X11 compositor captured the embedded HTML guest. The speech views use a real recording generated locally by the bundled Pocket TTS Alba voice, including a message recording saved and pinned in the audio cache.
+- **Analytics** has 12 views at 1600 × 1000 and one compact view at 680 × 540. The packaged application opened an Analytics-owned capture of 43 bundled synthetic conversations. The production backend and analysis workers calculated the results shown in Overview, Explorer, Relationships and Evidence.
+- **Alternative** has 13 views at 1600 × 1000. The native application opened its bundled fictional Demo and a synthetic reading-list notebook. The speech views show a locally generated Pocket TTS Alba sample and a separate pinned conversation recording. The two HTML views show the notebook inside the native preview surface.
 
-The historical set contains 44 unaltered captures of the public 1.4.5 native Linux
-interfaces with synthetic demonstration records. The applications use Electron
-45.2.3 at 100% application zoom.
+All three capture drivers supplied the result of the single-instance lock because the capture environment restricted its Unix socket. The production renderer ran with its sandbox enabled. The records identify the precise application inputs and conditions for each set. Desktop screenshots use 100% application zoom.
 
-| Application | Count | Capture size | Scope |
-| --- | --- | --- | --- |
-| Reader 1.4.5 | 18 | 1440 × 1000 | Reading, settings, code presentation, HTML rendering, collection cleanup, search, Activity, holiday controls, About and speech controls |
-| Analytics 1.4.5 | 13 | Twelve 1600 × 1000; one 680 × 540 | Overview, Explorer, relationships, evidence, settings, appearance and compact density |
-| Alternative 1.4.5 | 13 | 1600 × 1000 | Reading, settings, code presentation, HTML rendering, search, connection and speech controls |
+## Browser Preview and Demo captures
 
-Reader uses its actual local backend with synthetic records. Analytics uses its
-actual backend and analysis workers over an isolated snapshot of its bundled
-synthetic fixture. Alternative uses fictional Demo conversations. No live server
-or private conversation archive is connected.
+The browser opened the self-contained 1.5.0 HTML files offline in isolated profiles at 1440 × 1000 and 100% zoom. Reader shows a compact conversation header and a saved chart. Alternative shows the field kit and a survey diagram. Analytics shows calculated overview statistics and the responses behind a selected result.
 
-Reader and Alternative speech panels include real bundled Pocket TTS/Alba CPU
-synthesis, paused playback and pinned recordings saved to disk. No remote speech
-provider is called. These Linux demonstrations do not establish native Windows
-execution or live-server availability.
-
-The galleries identify what each view demonstrates. `../images.json` in the
-website authoring snapshot records each image's original filename, dimensions,
-SHA-256 checksum and published payload path. Preserve captions and capture scope
-when replacing screenshots.
+The [capture records](capture-1.5.0.json) give the file, caption, dimensions and SHA-256 checksum of every image. The published website’s `_manual-source/images.json` maps the original PNG names to their offline payloads. The [galleries](content/Screenshots/index.md) explain the controls and the data shown.

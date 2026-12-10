@@ -39,15 +39,15 @@ Download and open the self-contained [Reader 1.5.0 HTML preview](https://github.
 
 ## Interface gallery
 
-The public 1.5.0 Reader and Analytics previews and the Alternative demo show synthetic conversations. Click an image for its full resolution. [Capture details](manual/SCREENSHOTS.md).
+These screenshots show the 1.5.0 desktop applications with synthetic conversations. Open an image at full resolution, or explore all 50 views in the [screenshot galleries](manual/content/Screenshots/index.md).
 
-| Reader · conversation header | Alternative · field kit |
+| Reader · Local archive | Alternative · Demo conversation |
 | --- | --- |
-| [![Reader displays a conversation with the compact header above the messages.](manual/content/Images/reader-150-compact-reading.png)](manual/content/Images/reader-150-compact-reading.png) | [![Alternative displays the notebook’s field-kit layout and session checklist.](manual/content/Images/alternative-150-field-kit.png)](manual/content/Images/alternative-150-field-kit.png) |
+| [![Reading in light mode](manual/content/Images/reader-150-native-light.png)](manual/content/Images/reader-150-native-light.png) | [![Reading workspace in dark mode](manual/content/Images/alternative-150-native-dark.png)](manual/content/Images/alternative-150-native-dark.png) |
 
-| Analytics · response evidence | Alternative · survey |
+| Analytics · Evidence | Reader · Cleanup review |
 | --- | --- |
-| [![Analytics shows the responses contributing to a selected overview result.](manual/content/Images/analytics-150-response-evidence.png)](manual/content/Images/analytics-150-response-evidence.png) | [![Alternative displays survey intervals, coverage and schedule from its diagram notebook.](manual/content/Images/alternative-150-survey.png)](manual/content/Images/alternative-150-survey.png) |
+| [![Response evidence · light theme](manual/content/Images/analytics-150-native-evidence-light.png)](manual/content/Images/analytics-150-native-evidence-light.png) | [![Reviewing cleanup candidates](manual/content/Images/reader-150-native-cleanup-review-light.png)](manual/content/Images/reader-150-native-cleanup-review-light.png) |
 
 ## Read the manual
 
@@ -94,7 +94,7 @@ This repository contains the integration changes and patching tools. Configurati
 | `apps/alternative/` | Alternative source, offline renderer dependencies and native packaging tools |
 | `server-patch/` | Versioned 1.3.0, 1.4.1 and 1.5.0 integration patches, shared dispatcher and tests |
 | `manual/` | Editable manual content, fresh screenshots and Gopher 3.0.0 publisher |
-| `docs/` | Generated static user manual; README banner and screenshots in `docs/extras/` |
+| `docs/` | Generated static user manual, README banner and build recording |
 | `maintainer/` | GitHub setup, builds, release procedure and verification |
 | `tools/` | Suite-level build and source verification helpers |
 

@@ -3,7 +3,7 @@
 This is the editable source for this published manual website. It is based on
 the public Suite 1.5.0 and the manual authoring baseline at commit
 `907fb9cbc94323d67c51f0463a92ae88758c95d5`, with website-specific chapters,
-captions, the labelled historical screenshots and the 1.5.0 renderer captures. Application code
+captions, 44 native desktop screenshots and six Preview or Demo screenshots from 1.5.0. Application code
 remains in the [main repository](https://github.com/Davoda1/ThreadShelf-Local-Suite).
 
 The original chapter structure and Gopher HTTP 3.0.0 publisher are retained.

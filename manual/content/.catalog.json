@@ -296,35 +296,35 @@
     },
     "Screenshots/alternative-gallery.md": {
       "title": "Local Alternative \u2014 screenshot guide",
-      "description": "Public 1.5.0 Alternative renderer captures and historical 1.4.5 native screenshots with synthetic demonstration data.",
+      "description": "Local Alternative 1.5.0 desktop workflows and Demo views using synthetic conversations.",
       "tags": [
         "Screenshots"
       ]
     },
     "Screenshots/analytics-gallery.md": {
       "title": "Local Analytics \u2014 screenshot guide",
-      "description": "Public 1.5.0 Analytics renderer captures and historical 1.4.5 native screenshots with synthetic demonstration data.",
+      "description": "Local Analytics 1.5.0 desktop workflows and Preview views using synthetic conversations.",
       "tags": [
         "Screenshots"
       ]
     },
     "Screenshots/index.md": {
       "title": "Screenshot guides",
-      "description": "Explore Reader, Analytics and Alternative using public 1.5.0 renderer captures and 44 historical native 1.4.5 screenshots.",
+      "description": "Explore the 1.5.0 desktop applications in 44 screenshots, alongside six views of the matching browser Previews and Demo.",
       "tags": [
         "Screenshots"
       ]
     },
     "Screenshots": {
       "title": "Screenshot guides",
-      "description": "Explore Reader, Analytics and Alternative using public 1.5.0 renderer captures and 44 historical native 1.4.5 screenshots.",
+      "description": "Explore the 1.5.0 desktop applications in 44 screenshots, alongside six views of the matching browser Previews and Demo.",
       "tags": [
         "Screenshots"
       ]
     },
     "Screenshots/reader-gallery.md": {
       "title": "Local Reader \u2014 screenshot guide",
-      "description": "Public 1.5.0 Reader renderer captures and historical 1.4.5 native screenshots with synthetic demonstration data.",
+      "description": "Local Reader 1.5.0 desktop workflows and Preview views using synthetic conversations.",
       "tags": [
         "Screenshots"
       ]

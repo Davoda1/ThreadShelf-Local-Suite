@@ -1,65 +1,89 @@
 # Local Analytics — screenshot guide
 
-## Public 1.5.0
+## Desktop 1.5.0
+
+### Overview — scope before interpretation
+
+Check the applied capture and [selections](../Analytics/02-Selections.md) before comparing a card or chart.
+
+Analytics summarizes the selected sample in the Overview workspace. Light theme.
+
+![Local Analytics 1.5.0. Overview · light theme](../Images/analytics-150-native-overview-light.png)
+
+Analytics summarizes the selected sample in the Overview workspace. Dark theme.
+
+![Local Analytics 1.5.0. Overview · dark theme](../Images/analytics-150-native-overview-dark.png)
+
+### Explorer
+
+The [distributions](../Analytics/04-Explorer-Distributions.md) and [sequences](../Analytics/05-Explorer-Sequences.md) guides explain eligibility, denominators, buckets and boundaries.
+
+The histogram groups 51 observed final-response text segments by character count. Light theme.
+
+![Local Analytics 1.5.0. Explorer distributions · light theme](../Images/analytics-150-native-explorer-light.png)
+
+The histogram groups 51 observed final-response text segments by character count. Dark theme.
+
+![Local Analytics 1.5.0. Explorer distributions · dark theme](../Images/analytics-150-native-explorer-dark.png)
+
+### Relationships
+
+Open the evidence behind a cell to inspect the conversations or responses that contribute to it.
+
+The relationship grid compares observed prompt length with final-response length. Light theme.
+
+![Local Analytics 1.5.0. Explorer relationships · light theme](../Images/analytics-150-native-relationships-light.png)
+
+The relationship grid compares observed prompt length with final-response length. Dark theme.
+
+![Local Analytics 1.5.0. Explorer relationships · dark theme](../Images/analytics-150-native-relationships-dark.png)
+
+### Evidence
+
+[Evidence and reports](../Analytics/06-Evidence-and-Reports.md) explains how to inspect a selected population and return to individual records.
+
+The evidence drawer lists records contributing to the selected response count. Light theme.
+
+![Local Analytics 1.5.0. Response evidence · light theme](../Images/analytics-150-native-evidence-light.png)
+
+The evidence drawer lists records contributing to the selected response count. Dark theme.
+
+![Local Analytics 1.5.0. Response evidence · dark theme](../Images/analytics-150-native-evidence-dark.png)
+
+### Settings and appearance
+
+[Settings and storage](../Analytics/07-Settings-and-Storage.md) covers source access, capture management and presentation preferences.
+
+Sources and settings shows Reader archive detection, the registered synthetic archive and appearance preferences. Light theme.
+
+![Local Analytics 1.5.0. Sources and settings · light theme](../Images/analytics-150-native-settings-light.png)
+
+Sources and settings shows Reader archive detection, the registered synthetic archive and appearance preferences. Dark theme.
+
+![Local Analytics 1.5.0. Sources and settings · dark theme](../Images/analytics-150-native-settings-dark.png)
+
+The appearance dialog shows the selected theme, palette and display preferences. Light theme.
+
+![Local Analytics 1.5.0. Appearance settings · light theme](../Images/analytics-150-native-appearance-light.png)
+
+The appearance dialog shows the selected theme, palette and display preferences. Dark theme.
+
+![Local Analytics 1.5.0. Appearance settings · dark theme](../Images/analytics-150-native-appearance-dark.png)
+
+### Compact layout
+
+Compact density reduces spacing so more controls fit on a small screen.
+
+The Overview workspace at 680 × 540 shows the compact arrangement of navigation and statistics. Dark theme.
+
+![Local Analytics 1.5.0. Compact overview · dark theme](../Images/analytics-150-native-compact-dark.png)
+
+## Preview 1.5.0
 
 Analytics overview with response and conversation statistics calculated from the bundled synthetic collection.
 
-![ThreadShelf Local Analytics 1.5.0. Analytics overview with response and conversation statistics calculated from the bundled synthetic collection.](../Images/analytics-150-overview.png)
+![Local Analytics 1.5.0 Preview. Analytics overview with response and conversation statistics calculated from the bundled synthetic collection.](../Images/analytics-150-overview.png)
 
 Analytics shows the responses contributing to a selected overview result.
 
-![ThreadShelf Local Analytics 1.5.0. Analytics shows the responses contributing to a selected overview result.](../Images/analytics-150-response-evidence.png)
-
-## Historical native captures · 1.4.5
-
-These screenshots show the public **Local Analytics 1.4.5** native Linux interface using an Analytics-owned snapshot of the bundled 43-conversation synthetic fixture. The actual backend and analysis workers produce the displayed reports. Twelve images are 1600 × 1000; the compact example is 680 × 540, all at 100% zoom. Analytics has no Text-to-Speech settings.
-
-## Overview: scope before interpretation
-
-Overview summarizes the applied capture and selections. Review the scope summary before comparing a card or chart. Light and dark use the same sample population.
-
-![Analytics Overview in light mode with synthetic data](../Images/analytics-overview-light.png)
-
-![Analytics Overview in dark mode with synthetic data](../Images/analytics-overview-dark.png)
-
-## Explorer: distributions and sequences
-
-Explorer families describe particular populations and denominators. The [distributions guide](../Analytics/04-Explorer-Distributions.md) and [sequence guide](../Analytics/05-Explorer-Sequences.md) explain eligibility, buckets and boundaries.
-
-![Analytics Explorer in light mode](../Images/analytics-explorer-light.png)
-
-![Analytics Explorer in dark mode](../Images/analytics-explorer-dark.png)
-
-## Relationships: inspect contributors
-
-Pairwise displays connect dimensions within the selected population. Use evidence to inspect the records behind a cell; a visual association is not proof of causation.
-
-![Analytics Relationships in light mode](../Images/analytics-relationships-light.png)
-
-![Analytics Relationships in dark mode](../Images/analytics-relationships-dark.png)
-
-## Evidence: return to records
-
-The evidence workspace retains the selected population and supports reviewing the contributors to a result. Full-body access depends on the source capture and content setting.
-
-![Analytics Evidence in light mode](../Images/analytics-evidence-light.png)
-
-![Analytics Evidence in dark mode](../Images/analytics-evidence-dark.png)
-
-## Settings and appearance
-
-Settings control source access, content handling and presentation. Settings are not a substitute for selecting and applying an analysis scope. See the [settings reference](../Analytics/07-Settings-and-Storage.md).
-
-![Analytics Settings in light mode](../Images/analytics-settings-light.png)
-
-![Analytics Settings in dark mode](../Images/analytics-settings-dark.png)
-
-![Analytics Appearance settings in light mode](../Images/analytics-appearance-light.png)
-
-![Analytics Appearance settings in dark mode](../Images/analytics-appearance-dark.png)
-
-## Compact density
-
-The compact layout keeps the real controls and counts available in less vertical space.
-
-![Analytics compact density in dark mode](../Images/analytics-compact-dark.png)
+![Local Analytics 1.5.0 Preview. Analytics shows the responses contributing to a selected overview result.](../Images/analytics-150-response-evidence.png)

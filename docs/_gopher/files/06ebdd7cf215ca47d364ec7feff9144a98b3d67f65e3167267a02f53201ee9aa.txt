@@ -56,7 +56,7 @@ Render opens a temporary native sandbox. The page may run its own JavaScript, bu
 
 **Allow external resources in HTML previews** starts enabled in the reading settings. It permits guarded public HTTPS resources only; local/private destinations and unsupported protocols are blocked. Turning it off stops active previews and blocks further external requests, while embedded scripts/assets remain usable. It does not control ordinary conversation images or configured providers and cannot undo a completed request. The standalone offline demo does not execute these native previews.
 
-![Alternative 1.4.5 native HTML preview in dark mode, contained inside the code block](../Images/alternative-145-html-preview-dark.png)
+![Local Alternative 1.5.0. Native notebook preview in dark mode](../Images/alternative-150-native-html-preview-dark.png)
 
 ## Listen to a message
 

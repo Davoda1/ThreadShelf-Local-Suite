@@ -1,87 +1,89 @@
 # Local Alternative — screenshot guide
 
-## Public 1.5.0
-
-Alternative displays the notebook’s field-kit layout and session checklist.
-
-![ThreadShelf Local Alternative 1.5.0. Alternative displays the notebook’s field-kit layout and session checklist.](../Images/alternative-150-field-kit.png)
-
-Alternative displays survey intervals, coverage and schedule from its diagram notebook.
-
-![ThreadShelf Local Alternative 1.5.0. Alternative displays survey intervals, coverage and schedule from its diagram notebook.](../Images/alternative-150-survey.png)
-
-## Historical native captures · 1.4.5
-
-## Reading and HTML features
-
-These screenshots show the public **Local Alternative 1.4.5** native Linux interface with fictional Demo conversations at 1600 × 1000 and 100% zoom. They cover the 1.4.5 reading, rendering and speech controls without connecting a live server.
-
-### Reading preferences and code presentation
-
-**Settings → Reading & appearance** includes **Wrap long code lines** and **Show code line numbers**. They are independent display preferences, disabled by default, and Alternative saves changed preferences automatically.
-
-![Alternative 1.4.5 Reading & appearance settings in dark mode with code wrapping and line numbers enabled](../Images/alternative-145-reading-settings.png)
-
-The light-mode example shows the corresponding Code view. Numbers identify logical source lines, including blank lines. Copy and export retain the original source without the gutter or wrapping changes.
-
-![Alternative 1.4.5 Code view in light mode with wrapped long lines and display-only line numbers](../Images/alternative-145-code-presentation.png)
-
-### Native HTML rendering in light and dark
-
-Eligible complete HTML documents start in Code view. Selecting **Render** opens an isolated native preview inside the code block. It uses the available interior width at a responsive 16:9 ratio, without an extra frame or margin. Loading is transparent; rendering has no line-number gutter. The native surface stays clipped to its reading location during resizing, zooming and scrolling.
-
-![Alternative 1.4.5 native HTML preview in dark mode, contained inside its code block without a line-number gutter](../Images/alternative-145-html-preview-dark.png)
-
-![Alternative 1.4.5 native HTML preview in light mode showing the same synthetic page](../Images/alternative-145-html-preview-light.png)
-
-See [reading and rendering](../Alternative/03-Reading-and-Rendering.md) and [settings](../Alternative/05-Settings-and-Data.md) for source-copying behavior and preview safety boundaries.
-
-## Library and workflow controls
-
-These additional 1.4.5 native captures use the released application and bundled fictional Demo library. Speech settings illustrate the real controls and do not claim successful paid-provider requests.
+## Desktop 1.5.0
 
 ### Reading in light and dark
 
-The shelf and prompt outline support moving through conversations while the main pane keeps the selected thread visible. These are the same synthetic demo library in both palettes.
+Select a conversation on the shelf. Its prompt outline lets you jump to a particular exchange. [Connection and workspace](../Alternative/01-Connection-and-Workspace.md).
 
-![Alternative light reading workspace](../Images/alternative-light.png)
+The bundled conversation about a quieter digital library is open beside the archive shelf and prompt outline.
 
-![Alternative dark reading workspace](../Images/alternative-dark.png)
+![Local Alternative 1.5.0. Reading workspace in light mode](../Images/alternative-150-native-light.png)
 
-### Settings and version
+The same fictional library conversation and prompt outline in the dark palette.
 
-Theme, reading size, reading width, image loading and exported-reasoning visibility are saved automatically. The historical images in this section show version 1.4.5.
+![Local Alternative 1.5.0. Reading workspace in dark mode](../Images/alternative-150-native-dark.png)
 
-![Alternative 1.4.5 Reading & appearance settings](../Images/alternative-settings.png)
+### Search and connection
 
-### Search and a matched passage
+[Search and filters](../Alternative/02-Search-and-Filters.md) explains text and semantic search on a connected server. Use the [connection guide](../Alternative/01-Connection-and-Workspace.md) to enter your own server’s base address.
 
-The text query “semantic search” has two matches in the bundled demonstration library. Search highlights help locate matching text in the selected thread. Live-server pagination and semantic ranking depend on the connected server and are not established by this demo image.
+The text query “semantic search” returns two fictional Demo conversations beside the selected result.
 
-![Alternative synthetic search with two matching conversations](../Images/alternative-search.png)
+![Local Alternative 1.5.0. Search results and the matched passage](../Images/alternative-150-native-search.png)
 
-### Connection form
+The connection form shows the local server address field. This synthetic session stays disconnected.
 
-Enter the final base address of your own ThreadShelf server. The generic local example is not a shipped server instance. Follow the [connection guide](../Alternative/01-Connection-and-Workspace.md) and optional [1.3.0 search integration](../Server/index.md).
+![Local Alternative 1.5.0. Connect to a local ThreadShelf server](../Images/alternative-150-native-connect.png)
 
-![Alternative connection form with generic localhost example](../Images/alternative-connect.png)
+### Reading preferences and code presentation
 
-### Text-to-Speech playback
+**Settings → Reading & appearance** controls text size, reading width, code wrapping and logical line numbers. Alternative saves appearance changes automatically. Copying a block preserves the original code. [Settings and data](../Alternative/05-Settings-and-Data.md).
 
-The Playback section enables message speaker buttons and sets reasoning, streaming, volume, speed and optional bar controls. The TTS navigation remains above its scrolling content. See [Text-to-Speech](../Alternative/08-Text-to-Speech.md) for the automatic-save workflow.
+Alternative’s reading settings offer theme, text size, reading width and image-loading preferences.
 
-![Alternative Text-to-Speech Playback settings](../Images/alternative-tts-playback.png)
+![Local Alternative 1.5.0. Reading and appearance settings](../Images/alternative-150-native-settings.png)
 
-### Providers and voice testing
+Both display preferences are enabled under Reading & appearance.
 
-Choose a bundled CPU voice or configure a compatible remote provider. These captures use the bundled Pocket TTS engine and Alba voice. The test passage was generated locally and paused after playback; the output meter measures played audio without microphone input. No remote provider was called.
+![Local Alternative 1.5.0. Code wrapping and line numbers](../Images/alternative-150-native-reading-settings.png)
 
-![Alternative speech provider and voice settings](../Images/alternative-tts-providers.png)
+The authored reading-list example displays highlighted JavaScript, wrapped text and logical line numbers.
 
-![Alternative 1.4.5 Audio test with locally generated Pocket/Alba speech paused](../Images/alternative-tts-test.png)
+![Local Alternative 1.5.0. Numbered source with long-line wrapping](../Images/alternative-150-native-code-presentation.png)
+
+### Native HTML rendering
+
+Open an eligible HTML block in **Render** to view the isolated preview inside the conversation. Return to **Code** to inspect the source. [Reading and rendering](../Alternative/03-Reading-and-Rendering.md).
+
+The same local notebook appears within the dark reading workspace.
+
+![Local Alternative 1.5.0. Native notebook preview in dark mode](../Images/alternative-150-native-html-preview-dark.png)
+
+The complete fictional HTML notebook appears inside its isolated preview with Alternative in light mode.
+
+![Local Alternative 1.5.0. Native notebook preview in light mode](../Images/alternative-150-native-html-preview-light.png)
+
+### Speech playback and providers
+
+[Text-to-Speech](../Alternative/08-Text-to-Speech.md) explains playback controls, voice selection and testing a provider with a sample passage.
+
+The Playback tab contains conversation speech, speed and volume preferences.
+
+![Local Alternative 1.5.0. Speech playback preferences](../Images/alternative-150-native-tts-playback.png)
+
+The Providers tab shows Pocket TTS and its Alba voice.
+
+![Local Alternative 1.5.0. Local speech provider and voice](../Images/alternative-150-native-tts-providers.png)
+
+The Audio test tab shows a generated Pocket/Alba sample paused after playback began.
+
+![Local Alternative 1.5.0. Paused local voice test](../Images/alternative-150-native-tts-test.png)
 
 ### Audio cache
 
-The cache capture contains actual locally generated conversation audio, saved to disk and pinned through the interface. Persistent audio caching is opt-in. Pinned recordings take priority for an unchanged full message and survive voice/provider changes; Prefer API recordings is on by default. Review deletion counts before cleanup; pinned clips are protected by default and active playback is always protected. Temporary session recordings and saved disk clips have separate totals.
+Use the cache settings to inspect saved recordings, preserve a pinned clip or choose a cleanup scope.
 
-![Alternative Audio cache settings and cleanup controls](../Images/alternative-tts-cache.png)
+A conversation recording generated by the local Pocket/Alba voice is saved to disk and pinned in Audio cache.
+
+![Local Alternative 1.5.0. Pinned local speech recording](../Images/alternative-150-native-tts-cache.png)
+
+## Demo 1.5.0
+
+Alternative displays the notebook’s field-kit layout and session checklist.
+
+![Local Alternative 1.5.0 Demo. Alternative displays the notebook’s field-kit layout and session checklist.](../Images/alternative-150-field-kit.png)
+
+Alternative displays survey intervals, coverage and schedule from its diagram notebook.
+
+![Local Alternative 1.5.0 Demo. Alternative displays survey intervals, coverage and schedule from its diagram notebook.](../Images/alternative-150-survey.png)

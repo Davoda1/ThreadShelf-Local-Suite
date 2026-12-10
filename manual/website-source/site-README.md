@@ -7,7 +7,7 @@ Local Analytics 1.5.0, Local Alternative 1.5.0 and the search integration patch 
 ThreadShelf 1.3.0, 1.4.1 and 1.5.0. It includes installation, settings, workflows, troubleshooting,
 Text-to-Speech in Reader and Alternative, collection-scoped Reader cleanup, code
 wrapping and display-only line numbers, isolated HTML previews, and screenshots
-made with synthetic data. The galleries label new public 1.5.0 renderer captures and retain the original dates and scope of the 44 historical native 1.4.5 screenshots.
+made with synthetic data. The galleries contain 18 Reader, 13 Analytics and 13 Alternative desktop screenshots from public 1.5.0, plus six screenshots from the matching Previews and Demo.
 
 Application sources and desktop releases are maintained in
 [Davoda1/ThreadShelf-Local-Suite](https://github.com/Davoda1/ThreadShelf-Local-Suite).
