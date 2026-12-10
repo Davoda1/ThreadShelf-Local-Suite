@@ -28,7 +28,7 @@ def validate(run, jobs, tag, commit, repository):
         raise ValueError('All six native package jobs must have passed.')
 
     if tuple(map(int, tag[1:].split('.'))) >= (1,5,0):
-        required = {f'Package compatibility ({lane})' for lane in ('windows-zip','linux-tar','devuan-deb')}
+        required = {f'Package compatibility ({lane})' for lane in ('windows-zip','linux-tar','ubuntu-deb')}
         checked = [job for job in jobs['jobs'] if job.get('name','').startswith('Package compatibility (')]
         if len(checked) != len(required) or {job.get('name') for job in checked} != required:
             raise ValueError('Three exact native compatibility jobs are required.')

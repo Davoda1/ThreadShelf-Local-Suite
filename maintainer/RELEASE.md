@@ -69,7 +69,7 @@ Offer direct links to the current suite source and all applicable shared source 
 
 ### Package compatibility and privacy evidence
 
-For 1.5.0 the complete native build runs three additional jobs using the package ledgers and the actual release archives. Windows tests the portable Reader and Analytics ZIPs. Linux tests the TARs on X11 and native headless Wayland. A separate job installs all three DEBs in signed Devuan Excalibur userspace with OpenRC on the hosted Linux kernel and runs the installed launchers as an unprivileged user. The compositor must observe a visible xdg-shell window for each application. The Linux TAR job exercises the packaged search adapters against both exact server releases.
+For 1.5.0 the complete native build runs three additional jobs using the package ledgers and the actual release archives. Windows tests the portable Reader and Analytics ZIPs. Linux tests the TARs on X11 and native headless Wayland. A separate job installs all three DEBs directly on an Ubuntu 24.04 runner and runs the installed launchers as an unprivileged user. The compositor must observe a visible xdg-shell window for each application. The Linux TAR job exercises the packaged search adapters against both exact server releases.
 
 The Reader and Analytics cases retain the exact question, answer and source identities through archive capture, reopen, merge, offline reindex, cleanup and restore. They cover 7z and ZIP6 and open a capture created by the published 1.4.7 Analytics binary. Hashes of the Reader profile before and after each Analytics session establish read-only access.
 

@@ -17,7 +17,7 @@ def module(name):
 release=module('assemble-release')
 qualifier=module('qualify-package-set')
 recovery=module('validate-release-run')
-lanes=('windows-zip','linux-tar','devuan-deb')
+lanes=('windows-zip','linux-tar','ubuntu-deb')
 
 
 class PairEvidence(unittest.TestCase):
@@ -48,8 +48,11 @@ class PairEvidence(unittest.TestCase):
             if not windows:
                 r['wayland']=[dict(product=a,mappedFirstWindow=True,shell='xdg_shell',display='Wayland')
                              for a in ('reader','alternative','analytics')]
-            if lane=='devuan-deb':
+            if lane=='ubuntu-deb':
                 r['installed']={a:'/usr/bin/threadshelf-local-'+a for a in release.APPS}
+                r['host']={'id':'ubuntu','versionId':'24.04','codename':'noble'}
+                r['installation']={'manager':'apt-get','packages':{a:{'name':'threadshelf-local-'+a,
+                    'version':self.version,'architecture':'amd64','status':'install ok installed'} for a in release.APPS}}
             if lane=='linux-tar':
                 r['serverIntegration']=dict(passed=True,adapterSha256={
                     'reader':release.digest(release.ROOT/'apps/reader/src/core/server.mjs'),
@@ -79,12 +82,31 @@ class PairEvidence(unittest.TestCase):
             self.check()
 
     def test_rejects_partial_pair_wayland_or_install(self):
-        for lane,key in [('windows-zip','pair'),('linux-tar','wayland'),('devuan-deb','installed')]:
+        for lane,key in [('windows-zip','pair'),('linux-tar','wayland'),('ubuntu-deb','installed')]:
             original=self.receipts[lane].pop(key)
             self.write(lane)
             with self.assertRaises(ValueError):self.check()
             self.receipts[lane][key]=original
             self.write(lane)
+
+    def test_installed_debs_require_the_exact_ubuntu_host_apt_transaction_and_dpkg_metadata(self):
+        receipt=self.receipts['ubuntu-deb']
+        for fields, key, wrong in [
+            (receipt,'host',{}), (receipt['host'],'id','debian'),
+            (receipt['host'],'versionId','22.04'), (receipt['host'],'codename','jammy'),
+            (receipt['installation'],'manager','dpkg-deb'), (receipt['installation'],'packages',{}),
+            (receipt['installation']['packages']['reader'],'version','1.4.7'),
+            (receipt['installation']['packages']['analytics'],'architecture','arm64'),
+            (receipt['installation']['packages']['alternative'],'status','deinstall ok config-files'),
+        ]:
+            with self.subTest(field=key, wrong=wrong):
+                original=fields[key];fields[key]=wrong;self.write('ubuntu-deb')
+                with self.assertRaises(ValueError):self.check()
+                fields[key]=original;self.write('ubuntu-deb')
+
+    def test_rejects_relabelled_distribution_receipt(self):
+        (self.dir/'ubuntu-deb.json').rename(self.dir/'devuan-deb.json')
+        with self.assertRaisesRegex(ValueError,'exact compatibility receipts'):self.check()
 
     def test_rejects_different_upstream_and_extracted_adapter(self):
         integration=self.receipts['linux-tar']['serverIntegration']

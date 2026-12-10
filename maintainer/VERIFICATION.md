@@ -2,7 +2,7 @@
 
 ## Suite 1.5.0
 
-The source checks cover stable dependency locks, native and portable semantic inference with the pinned multilingual model, and existing Reader/Analytics storage. The release workflow verifies the actual native packages on Windows, Linux X11, native Wayland and Devuan/OpenRC. Its ledgers bind qualification receipts, previews and application payloads to their SHA-256 digests. Source-level results and the native release procedure are recorded separately. [1.5.0 verification files](verification/1.5.0/) · [Release procedure](RELEASE.md)
+The source checks cover stable dependency locks, native and portable semantic inference with the pinned multilingual model, and existing Reader/Analytics storage. The release workflow exercises Windows ZIPs, Linux TAR.GZ archives and DEBs installed on Ubuntu 24.04. Both Linux jobs check X11 and native Wayland startup. The release ledgers bind qualification receipts, previews and application payloads to their SHA-256 digests. Source-level results and the native release procedure are recorded separately. [1.5.0 verification files](verification/1.5.0/) · [Release procedure](RELEASE.md)
 
 ## Historical 1.0.0 baseline
 

@@ -53,7 +53,7 @@ The workflows pin external actions to full commit IDs and Node.js to 26.15.0. Th
 - **Checks** runs source, public-tree, integration and packaging regressions on pushes to `master`, pull requests, or manual dispatch.
 - **Build desktop packages** builds Reader, Analytics and Alternative on Windows and Linux when a version tag is pushed. Manual dispatch can build all components or a selected subset.
 - A **manual package build uploads workflow artifacts only**. Its publication job is skipped by design.
-- A tag push builds all six application/platform combinations. Publication also requires the Windows, Linux and Devuan/OpenRC package-set qualification jobs, release assembly and upload verification.
+- A tag push builds all six application/platform combinations. Publication also requires qualification of Windows ZIPs, Linux TAR.GZ archives and DEBs installed on Ubuntu 24.04, release assembly and upload verification.
 
 For a new release, update application versions, `tools/release-versions.json`, release documentation and screenshots as needed. Review the completed source checks and any preparatory native builds before pushing an annotated stable `vX.Y.Z` tag at the reviewed commit. The publisher requires that the tag match every application's version. Pushing that tag authorizes automatic publication; do not use a release tag merely to request a trial build.
 

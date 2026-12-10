@@ -4,8 +4,8 @@ import argparse
 import hashlib
 import json
 import os
+import platform
 from pathlib import Path
-import re
 import shutil
 import stat
 import subprocess
@@ -29,7 +29,7 @@ def digest(file):
         return hashlib.file_digest(stream,'sha256').hexdigest()
 
 def filename(app, version, lane):
-    if lane == 'devuan-deb':
+    if lane == 'ubuntu-deb':
         return f'threadshelf-local-{app}_{version}_amd64.deb'
     suffix = 'Windows-x64-Portable.zip' if lane == 'windows-zip' else 'Linux-amd64.tar.gz'
     return f'ThreadShelf-Local-{app.title()}-{version}-{suffix}'
@@ -96,38 +96,75 @@ def wayland(node,layout,result,temp):
         finally:
             compositor.terminate()
 
+def ubuntu_host():
+    release = platform.freedesktop_os_release()
+    host = {'id': release.get('ID'), 'versionId': release.get('VERSION_ID'),
+            'codename': release.get('VERSION_CODENAME')}
+    if host != {'id': 'ubuntu', 'versionId': '24.04', 'codename': 'noble'}:
+        raise ValueError('Installed DEB qualification requires an Ubuntu 24.04 Noble host')
+    if subprocess.check_output(['dpkg', '--print-architecture'], text=True).strip() != 'amd64':
+        raise ValueError('Installed DEB qualification requires native amd64')
+    return host
+
+
+def install_ubuntu_packages(files, version):
+    for app, file in files.items():
+        identity = subprocess.check_output(['dpkg-deb', '--show', '--showformat=${Package} ${Version} ${Architecture}',
+                                            file], text=True).split()
+        if identity != ['threadshelf-local-' + app, version, 'amd64']:
+            raise ValueError(f'{file.name}: candidate DEB control metadata mismatch')
+    run(['sudo', '-n', 'env', 'DEBIAN_FRONTEND=noninteractive', 'apt-get', 'install', '-y',
+         '--no-install-recommends', '--reinstall', *(file.resolve() for file in files.values())], timeout=900)
+
+
+def installed_ubuntu_package(app, version):
+    slug = 'threadshelf-local-' + app
+    record = subprocess.check_output(['dpkg-query', '--show', '--showformat=${Package}\t${Version}\t${Architecture}\t${Status}',
+                                      slug], text=True).strip().split('\t')
+    if record != [slug, version, 'amd64', 'install ok installed']:
+        raise RuntimeError(f'{slug}: unexpected installed package status, version or architecture')
+    entry, binary = Path('/usr/bin', slug), Path('/opt', slug, slug)
+    files = subprocess.check_output(['dpkg-query', '--listfiles', slug], text=True).splitlines()
+    for path, mode in ((entry, 0o755), (binary, 0o755), (binary.parent / 'chrome-sandbox', 0o4755)):
+        if str(path) not in files:
+            raise RuntimeError(f'{path}: path is missing from the installed package manifest')
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != 0 or info.st_gid != 0
+                or stat.S_IMODE(info.st_mode) != mode):
+            raise RuntimeError(f'{path}: expected a root-owned regular file with mode {mode:04o}')
+        with path.open('rb') as stream:
+            if stream.read(4) != b'\x7fELF':
+                raise RuntimeError(f'{path}: expected a native ELF executable')
+    return entry, binary, dict(zip(('name', 'version', 'architecture', 'status'), record))
+
+
 def exercise(args):
     windows = args.lane == 'windows-zip'
-    devuan = args.lane == 'devuan-deb'
+    deb = args.lane == 'ubuntu-deb'
     if windows != (os.name == 'nt') or not windows and sys.platform != 'linux':
         raise ValueError('Native host required')
+    host = ubuntu_host() if deb else None
     selection = json.loads((args.input/'selection.json').read_bytes())
     baseline = args.input/filename('analytics',BASELINE_VERSION,baseline_lane(args.lane))
     if selection['commit'] != args.commit or digest(baseline) != BASELINE[baseline_lane(args.lane)]:
         raise ValueError('Package selection or historical reference changed')
-    if devuan:
-        release = Path('/etc/os-release').read_text()
-        if not re.search(r'^ID=["\']?devuan["\']?$',release,re.M) or not re.search(r'^VERSION_CODENAME=["\']?excalibur["\']?$',release,re.M):
-            raise ValueError('Expected Devuan Excalibur')
-        run(['dpkg-query','-s','openrc'],stdout=subprocess.DEVNULL)
+    apps = APPS[:2] if windows else APPS
+    candidates = {app: args.input / filename(app, args.version, args.lane) for app in apps}
+    if selection['packages'] != {file.name: digest(file) for file in candidates.values()}:
+        raise ValueError('Selected package bytes changed')
+    if deb:
+        install_ubuntu_packages(candidates, args.version)
+    installed_status = {}
     with tempfile.TemporaryDirectory(prefix='native-release-') as name:
         temp = Path(name)
         exes, runtimes, installed = {}, {}, {}
-        for app in [*(APPS[:2] if windows else APPS),'baseline']:
+        for app in [*apps, 'baseline']:
             product = 'analytics' if app=='baseline' else app
             slug = 'threadshelf-local-'+product
-            file = baseline if app=='baseline' else args.input/filename(product,args.version,args.lane)
-            if app != 'baseline' and digest(file)!=selection['packages'][file.name]:
-                raise ValueError('Selected package bytes changed')
-            if devuan and app != 'baseline':
-                entry, binary = Path('/usr/bin',slug), Path('/opt',slug,slug)
-                status = subprocess.check_output(['dpkg-query','-W','-f=${db:Status-Abbrev} ${Version}',slug],text=True).split()
-                if status != ['ii',args.version]:
-                    raise RuntimeError('Candidate package is not installed')
-                info = (binary.parent/'chrome-sandbox').stat()
-                if info.st_uid != 0 or stat.S_IMODE(info.st_mode) != 0o4755:
-                    raise RuntimeError('Installed sandbox helper permission mismatch')
-                installed[app] = entry.as_posix()
+            file = baseline if app=='baseline' else candidates[app]
+            if deb and app != 'baseline':
+                entry, binary, installed_status[app] = installed_ubuntu_package(app, args.version)
+                installed[app] = str(entry)
             else:
                 folder = temp/app
                 extract(file,folder)
@@ -141,6 +178,9 @@ def exercise(args):
         command = [node,ROOT/'tools/qualify-packaged-pair.mjs','pair',layout,result]
         run(command if windows else ['xvfb-run','-a','-s','-screen 0 1600x1200x24',*command],timeout=1200)
         receipt = dict(selection,lane=args.lane,version=args.version,installed=installed,pair=json.loads(result.read_bytes()))
+        if deb:
+            receipt['host'] = host
+            receipt['installation'] = {'manager': 'apt-get', 'packages': installed_status}
         if args.lane == 'linux-tar':
             server = temp/'server.json'
             run([sys.executable,ROOT/'server-patch/tests/qualify-packaged.py',
@@ -155,7 +195,7 @@ def exercise(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action',choices=['select','exercise'])
-    parser.add_argument('lane',choices=['windows-zip','linux-tar','devuan-deb'])
+    parser.add_argument('lane',choices=['windows-zip','linux-tar','ubuntu-deb'])
     parser.add_argument('--input',type=Path,required=True)
     parser.add_argument('--output',type=Path,default=Path('qualification'))
     parser.add_argument('--version',required=True)

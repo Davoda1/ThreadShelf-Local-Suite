@@ -222,7 +222,7 @@ jobs:
         include:
           - {lane: windows-zip, os: windows-2022}
           - {lane: linux-tar, os: ubuntu-24.04}
-          - {lane: devuan-deb, os: ubuntu-24.04}
+          - {lane: ubuntu-deb, os: ubuntu-24.04}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: read
@@ -255,31 +255,19 @@ jobs:
           version=$(node -p "require('./tools/release-versions.json').reader")
           echo "PAIR_VERSION=$version" >> "$GITHUB_ENV"
           python tools/qualify-package-set.py select "$LANE" --input paired-inputs --version "$version" --commit "$GITHUB_SHA"
-      - name: Prepare Linux test system
+      - name: Prepare the Ubuntu 24.04 display environment
         if: runner.os == 'Linux'
-        env:
-          LANE: ${{ matrix.lane }}
         run: |
           sudo apt-get update
-          if [[ "$LANE" == "devuan-deb" ]]; then
-            sudo apt-get install -y --no-install-recommends mmdebstrap
-          else
-            sudo apt-get install -y --no-install-recommends xvfb xauth sway swaybg dbus-x11 libgl1-mesa-dri
-            node tools/mermaid-bundle/node_modules/playwright-core/cli.js install-deps chromium
-          fi
+          sudo apt-get install -y --no-install-recommends xvfb xauth sway swaybg dbus-x11 libgl1-mesa-dri
+          node tools/mermaid-bundle/node_modules/playwright-core/cli.js install-deps chromium
           if sysctl kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
-      - name: Verify native package pair, captures and display
-        if: matrix.lane != 'devuan-deb'
+      - name: Verify the native applications, stored captures and display
         env:
           LANE: ${{ matrix.lane }}
         run: python tools/qualify-package-set.py exercise "$LANE" --input paired-inputs --version "$PAIR_VERSION" --commit "$GITHUB_SHA" --output qualification
-      - name: Install and exercise all DEBs in signed Devuan Excalibur userspace with OpenRC
-        if: matrix.lane == 'devuan-deb'
-        run: |
-          mkdir -p qualification
-          sudo unshare --mount --propagation private bash tools/qualify-devuan.sh "$PWD" "$PWD/paired-inputs" "$PWD/qualification" "$(command -v node)" "$PAIR_VERSION" "$GITHUB_SHA"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: compatibility-${{ matrix.lane }}-${{ env.PAIR_VERSION }}
@@ -318,7 +306,7 @@ jobs:
               gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "artifacts/$name"
             done
           done
-          for lane in windows-zip linux-tar devuan-deb; do
+          for lane in windows-zip linux-tar ubuntu-deb; do
             gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "compatibility-$lane-$version" --dir qualification
           done
       - name: Assemble, verify uploads and publish this tag

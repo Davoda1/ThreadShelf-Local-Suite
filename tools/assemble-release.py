@@ -291,7 +291,7 @@ def collect_inputs(artifacts, version, commit):
 
 
 def compatibility_receipts(directory, assets, version, commit, source_root=ROOT):
-    lanes = ('windows-zip','linux-tar','devuan-deb')
+    lanes = ('windows-zip','linux-tar','ubuntu-deb')
     if directory.is_symlink() or not directory.is_dir() or {p.name for p in directory.iterdir()} != {lane+'.json' for lane in lanes}:
         raise ValueError('Three exact compatibility receipts are required.')
     result = {}
@@ -302,7 +302,7 @@ def compatibility_receipts(directory, assets, version, commit, source_root=ROOT)
             raise ValueError('Compatibility receipt differs from the release identity.')
         linux = lane != 'windows-zip'
         products = APPS if linux else ('reader','analytics')
-        names = [expected_names(app,'linux' if linux else 'windows',version)[1 if lane=='devuan-deb' else 0] for app in products]
+        names = [expected_names(app,'linux' if linux else 'windows',version)[1 if lane=='ubuntu-deb' else 0] for app in products]
         if receipt.get('packages') != {name:digest(assets[name]) for name in names}:
             raise ValueError(f'{lane}: paired package bytes differ from the release.')
         name = expected_names('analytics','linux' if linux else 'windows','1.4.7')[0]
@@ -326,8 +326,15 @@ def compatibility_receipts(directory, assets, version, commit, source_root=ROOT)
                     or {s.get('package'):s.get('commit') for s in servers} != targets or any(s.get('version')!='1.5.0'
                     or type(s.get('checks')) is not int or s['checks']<19 or s.get('adapters')!='extracted package adapters' for s in servers)):
                 raise ValueError('Require both exact server releases qualified with packaged search adapters.')
-        if lane == 'devuan-deb' and receipt.get('installed') != {a:'/usr/bin/threadshelf-local-'+a for a in APPS}:
-            raise ValueError('Missing installed native entry-point evidence on Devuan.')
+        if lane == 'ubuntu-deb':
+            if receipt.get('host') != {'id':'ubuntu', 'versionId':'24.04', 'codename':'noble'}:
+                raise ValueError('The installed DEB receipt must identify an Ubuntu 24.04 Noble host.')
+            if receipt.get('installed') != {a:'/usr/bin/threadshelf-local-'+a for a in APPS}:
+                raise ValueError('Missing installed native entry-point evidence on Ubuntu 24.04.')
+            packages = {app:dict(name='threadshelf-local-'+app, version=version, architecture='amd64',
+                                 status='install ok installed') for app in APPS}
+            if receipt.get('installation') != {'manager':'apt-get', 'packages':packages}:
+                raise ValueError('APT installation and dpkg records for all three candidate DEBs are required.')
         result['compatibility-'+file.name] = file
     return result
 
@@ -553,8 +560,8 @@ def release_notes(version, repository):
 - Fix three Reader resource-exhaustion paths: oversized Ollama responses/progress, repeated backup-content expansion and forged ZIP read lengths.
 - Refresh the selected runtime, build-tool and parser dependencies recorded in the tagged manifests. Analytics is rebuilt at **{version}** with the aligned toolchain; its application functionality and persisted formats are unchanged.'''
     if qualified:
-        native_summary = 'The verification report and evidence ZIP identify the exact Windows ZIP, Linux TAR.GZ and installed Devuan DEB combinations, their package digests and their results.'
-        deb_scope = 'DEB qualification covers installation and the first Wayland window on the recorded Devuan environment.'
+        native_summary = 'The verification report and evidence ZIP identify the exact Windows ZIP, Linux TAR.GZ and Ubuntu 24.04 installed DEB combinations, their package digests and their results.'
+        deb_scope = 'DEB qualification covers installation and the first Wayland window of each application on Ubuntu 24.04 Noble.'
     else:
         native_summary = 'All six Windows/Linux package jobs passed their archive, native runtime and GUI gates before publication.'
         deb_scope = 'DEB payloads are validated and exercised after extraction; system-wide installation and every Linux distribution are not claimed tested.'
@@ -627,11 +634,11 @@ def assemble(artifacts, output, tag, repository, run_url, root=ROOT):
     if qualified:
         qualification_report = f'''### Paired archives, servers and offline manual
 
-The three compatibility receipts bind their results to these exact package digests. Reader and Analytics opened both supported archive profiles, checked retained public captures and full-text evidence, and exercised merge, cleanup, offline reindex and restoration. The Linux TAR.GZ lane also used the extracted Reader and Alternative adapters against patched upstream ThreadShelf 1.5.0 and unmodified Enhanced 1.5.0. Both Linux packaging lanes observed the first Wayland window of each application. The Devuan lane checked the installed `/usr/bin` entry points for all three DEBs.
+The three compatibility receipts bind their results to these exact package digests. Reader and Analytics opened both supported archive profiles, checked retained public captures and full-text evidence, and exercised merge, cleanup, offline reindex and restoration. The Linux TAR.GZ lane also used the extracted Reader and Alternative adapters against patched upstream ThreadShelf 1.5.0 and unmodified Enhanced 1.5.0. Both Linux packaging lanes observed the first Wayland window of each application. The Ubuntu 24.04 Noble lane installed all three DEBs using APT, verified their dpkg versions and exercised the installed `/usr/bin` entry points.
 
 The manual ZIP passed a member-by-member SHA-256 comparison with the frozen site. Extract the archive and open `ThreadShelf-Local-Suite-{version}-Manual/index.html`. The evidence ZIP includes the reviewed manifest and the independent offline rebuild result.
 '''
-        platform_scope = 'Windows x64, Linux portable and the recorded Devuan amd64 DEB installation were exercised with synthetic fixtures.'
+        platform_scope = 'Windows x64, Linux portable and an Ubuntu 24.04 Noble amd64 DEB installation were exercised with synthetic fixtures.'
     else:
         qualification_report = ''
         platform_scope = 'Hosted Windows x64 and Ubuntu amd64 runners were used; other OS versions and real user archives were not exhaustively tested.\n- DEB payloads were extracted and exercised; system-wide DEB installation is not claimed.'

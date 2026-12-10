@@ -62,7 +62,7 @@ jobs:
             done
           done
           if python3 -c 'import sys; sys.exit(tuple(map(int, sys.argv[1].split("."))) < (1,5,0))' "$version"; then
-            for lane in windows-zip linux-tar devuan-deb; do
+            for lane in windows-zip linux-tar ubuntu-deb; do
               gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "compatibility-$lane-$version" --dir qualification
             done
           fi
