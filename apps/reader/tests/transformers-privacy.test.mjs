@@ -3,19 +3,22 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { applyTransformersPrivacyPatch, assertTransformersPrivacy, TRANSFORMERS_HUB_UPSTREAM_SHA256 } from '../src/core/transformers-privacy.mjs';
+import { applyBuildPrivacyPatch } from '../scripts/transformers-privacy-patches.mjs';
 import { resolveTransformersSource } from '../src/core/transformers-runtime.mjs';
 
 test('download-header patch is exact, repeatable and rejects unreviewed upstream changes', async () => {
   const entry = await resolveTransformersSource();
-  const patched = await readFile(new URL('utils/hub.js', entry), 'utf8');
-  assertTransformersPrivacy(patched);
-  const original = patched.replace(
-    '        // Modified by davoda1 for ThreadShelf: omit library version and CI request metadata.',
-    "        const IS_CI = !!process.env?.TESTING_REMOTELY;\n        const version = env.version;\n        headers.set('User-Agent', `transformers.js/${version}; is_ci/${IS_CI};`);")
-    .replace(' * Modified by davoda1 for ThreadShelf: Node.js requests retain Authorization only when applicable.',
-      ' * In Node.js environments, adds User-Agent and Authorization headers when applicable.');
+  const installed = await readFile(new URL('utils/hub.js', entry), 'utf8');
+  assertTransformersPrivacy(installed);
+  const original = await readFile(new URL('../vendor/transformers/source/src/utils/hub.js', import.meta.url), 'utf8');
   assert.equal(createHash('sha256').update(original).digest('hex'), TRANSFORMERS_HUB_UPSTREAM_SHA256);
-  assert.equal(applyTransformersPrivacyPatch(original), patched);
+  const fresh = applyBuildPrivacyPatch(original);
+  const patched = applyTransformersPrivacyPatch(original);
+  assertTransformersPrivacy(fresh);
+  assertTransformersPrivacy(patched);
+  assert.equal(applyTransformersPrivacyPatch(fresh), patched);
+  assert.equal(applyTransformersPrivacyPatch(installed), patched);
+  assert.throws(() => assertTransformersPrivacy(fresh + '\n'), /privacy source is missing or changed/);
   assert.equal(applyTransformersPrivacyPatch(patched), patched);
   assert.throws(() => applyTransformersPrivacyPatch(original + '\n'), /Unexpected Transformers/);
   assert.throws(() => assertTransformersPrivacy(original), /privacy source is missing or changed/);
