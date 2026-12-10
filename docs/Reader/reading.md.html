@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-kDt4EvO5xMazwflNipb9XMDVcetFgNLH4FnHAOzVr2k=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>Reading, navigating and exporting conversations — ThreadShelf Local Suite</title><meta name="description" content="Open retained conversations, navigate prompts and responses, expand content, find text, save reading positions and bookmarks, and copy or export archived content."><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
-:root{color-scheme:light dark;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
-@media(prefers-color-scheme:dark){:root{--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-PrqNFjqi/3tocSDGd8onihulHl850n8HwXu9GEW4cHM=&apos; &apos;sha256-RY4Yw/ZkKXVawdk6ex8RnF8XcR0juZMj74StO/9TK8M=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>Reading, navigating and exporting conversations — ThreadShelf Local Suite</title><meta name="description" content="Open retained conversations, navigate prompts and responses, expand content, find text, save reading positions and bookmarks, and copy or export archived content."><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
+:root{color-scheme:light;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
+:root[data-manual-theme=dark]{color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]){color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
 html{background:var(--bg);color:var(--fg)}
 body{margin:8px;font:16px "Times New Roman",Times,serif;background:var(--bg);color:var(--fg)}
 a{color:var(--link);text-decoration:underline}a:visited{color:var(--visited)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
@@ -41,8 +42,74 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 .contents{border-left:2px solid var(--rule);padding:.5em 1em;margin:1em 0}.contents summary{cursor:pointer;font-weight:bold}.contents ul{list-style:none;padding-left:0}.contents li{margin:.2em 0}.contents .level-2{padding-left:1em}.contents .level-3,.contents .level-4,.contents .level-5,.contents .level-6{padding-left:2em}
 .integrity code{display:block;overflow-wrap:anywhere;font-size:12px}.code-language{font-size:11px;color:var(--muted);margin-bottom:-.7em!important}.task{float:left;margin-right:.6em}.image-view figcaption{font:13px/1.6 monospace;margin:.5em 0}
 @media print{.pagination,.siblings,.integrity,footer,.file-actions{display:none}.contents{break-inside:avoid}img{max-height:80vh;object-fit:contain}.document,.intro{max-width:none}body{font-size:12pt}}
-</style><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/Reader/reading.md.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="../_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="../_gopher/rss.xml"></head><body id="_gh-top">
-<a class="skip" href="#_gh-main">Skip to content</a><h1>Reading, navigating and exporting conversations</h1><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">server top</a> / <a href="index.html">Reader</a> / reading.md</nav><main id="_gh-main" tabindex="-1"><p class="notice">Open retained conversations, navigate prompts and responses, expand content, find text, save reading positions and bookmarks, and copy or export archived content.</p><p class="notice">Tags: <a href="../_gopher/tags/d8554253f56d58e88bc82df1e41507c325e2a6ceb27cf7c33838c05f1325c3cc.html">Reader</a></p><p class="file-actions">[<a href="../_gopher/files/fd0b7de90f55351d9875fb488d9d945a1d13332806adde2ef5620caa86ad2904.txt" download="reading.md">download original</a>] [<a href="../_gopher/files/fd0b7de90f55351d9875fb488d9d945a1d13332806adde2ef5620caa86ad2904.txt">view raw text</a>] — 15,164 bytes</p><div class="document markdown"><details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul><li class="level-1"><a href="#reading-navigating-and-exporting-conversations">Reading, navigating and exporting conversations</a></li><li class="level-2"><a href="#open-and-orient-yourself">Open and orient yourself</a></li><li class="level-2"><a href="#compact-messages-and-long-prompts">Compact messages and long prompts</a></li><li class="level-2"><a href="#conversation-outline">Conversation outline</a></li><li class="level-2"><a href="#find-in-the-open-conversation">Find in the open conversation</a></li><li class="level-2"><a href="#bookmarks-and-reading-progress">Bookmarks and reading progress</a></li><li class="level-2"><a href="#copy-text-and-code">Copy text and code</a></li><li class="level-2"><a href="#markdown-mathematics-and-diagrams">Markdown, mathematics and diagrams</a></li><li class="level-2"><a href="#svg-source-previews">SVG source previews</a></li><li class="level-2"><a href="#rich-cards-charts-and-exact-values">Rich cards, charts and exact values</a></li><li class="level-2"><a href="#json-only-responses">JSON-only responses</a></li><li class="level-2"><a href="#missing-images-citations-and-dynamic-content">Missing images, citations and dynamic content</a></li><li class="level-2"><a href="#icons-in-saved-layouts">Icons in saved layouts</a></li><li class="level-2"><a href="#safe-formatting-and-html-previews">Safe formatting and HTML previews</a></li><li class="level-2"><a href="#listen-to-a-message">Listen to a message</a></li><li class="level-2"><a href="#export-the-open-conversation">Export the open conversation</a></li><li class="level-2"><a href="#saved-cards-galleries-and-source-text">Saved cards, galleries and source text</a></li></ul></nav></details><h1 id="reading-navigating-and-exporting-conversations">Reading, navigating and exporting conversations</h1>
+
+.theme-control{display:block;width:fit-content;margin-left:auto;font:13px/1.5 monospace}
+.manual-capture,.capture-caption{display:block}.capture-caption{margin-top:.25em}
+:root[data-manual-theme=light] [data-capture-theme=dark],
+:root[data-manual-theme=dark] [data-capture-theme=light]{display:none!important}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=light]{display:none!important}}
+@media not all and (prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=dark]{display:none!important}}
+@media print{.theme-control{display:none}}
+</style><script>(() => {
+  'use strict';
+  const key = 'threadshelf-manual-theme';
+  const media = matchMedia('(prefers-color-scheme: dark)');
+  const root = document.documentElement;
+  const offline = location.protocol === 'file:';
+  const modes = ['system', 'light', 'dark'];
+  let storage;
+  try { storage = window.localStorage; } catch {}
+  let preference = 'system';
+  function apply(value) {
+    preference = modes.includes(value) ? value : 'system';
+    if (preference === 'system') delete root.dataset.manualTheme;
+    else root.dataset.manualTheme = preference;
+    const select = document.getElementById('manual-theme');
+    if (select) select.value = preference;
+    window.dispatchEvent(new Event('manual-theme-change'));
+  }
+  function stored() {
+    try { return storage?.getItem(key); } catch { return null; }
+  }
+  function carry(url) {
+    url.searchParams.set('appearance', preference);
+    return url;
+  }
+  apply((offline && new URL(location.href).searchParams.get('appearance')) || stored());
+  if (offline) {
+    // File origins can scope storage to one document. Keep relative offline navigation portable.
+    const addPreference = event => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || link.hasAttribute('download') || link.getAttribute('href').startsWith('#')) return;
+      const url = new URL(link.href);
+      if (url.protocol === 'file:' && /\.html$/i.test(url.pathname)) link.href = carry(url).href;
+    };
+    document.addEventListener('click', addPreference, true);
+    document.addEventListener('auxclick', addPreference, true);
+    document.addEventListener('contextmenu', addPreference, true);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const select = document.getElementById('manual-theme');
+    if (!select) return;
+    select.value = preference;
+    select.parentElement.hidden = false;
+    select.addEventListener('change', () => {
+      apply(select.value);
+      try { storage?.setItem(key, preference); } catch {}
+      if (offline) {
+        try { history.replaceState(null, '', carry(new URL(location.href))); } catch {}
+      }
+    });
+  });
+  media.addEventListener('change', () => {
+    if (preference === 'system') window.dispatchEvent(new Event('manual-theme-change'));
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) apply(stored());
+  });
+})();
+</script><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/Reader/reading.md.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="../_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="../_gopher/rss.xml"></head><body id="_gh-top">
+<a class="skip" href="#_gh-main">Skip to content</a><label class="theme-control" hidden>Page appearance <select id="manual-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><h1>Reading, navigating and exporting conversations</h1><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">server top</a> / <a href="index.html">Reader</a> / reading.md</nav><main id="_gh-main" tabindex="-1"><p class="notice">Open retained conversations, navigate prompts and responses, expand content, find text, save reading positions and bookmarks, and copy or export archived content.</p><p class="notice">Tags: <a href="../_gopher/tags/d8554253f56d58e88bc82df1e41507c325e2a6ceb27cf7c33838c05f1325c3cc.html">Reader</a></p><p class="file-actions">[<a href="../_gopher/files/fd0b7de90f55351d9875fb488d9d945a1d13332806adde2ef5620caa86ad2904.txt" download="reading.md">download original</a>] [<a href="../_gopher/files/fd0b7de90f55351d9875fb488d9d945a1d13332806adde2ef5620caa86ad2904.txt">view raw text</a>] — 15,181 bytes</p><div class="document markdown"><details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul><li class="level-1"><a href="#reading-navigating-and-exporting-conversations">Reading, navigating and exporting conversations</a></li><li class="level-2"><a href="#open-and-orient-yourself">Open and orient yourself</a></li><li class="level-2"><a href="#compact-messages-and-long-prompts">Compact messages and long prompts</a></li><li class="level-2"><a href="#conversation-outline">Conversation outline</a></li><li class="level-2"><a href="#find-in-the-open-conversation">Find in the open conversation</a></li><li class="level-2"><a href="#bookmarks-and-reading-progress">Bookmarks and reading progress</a></li><li class="level-2"><a href="#copy-text-and-code">Copy text and code</a></li><li class="level-2"><a href="#markdown-mathematics-and-diagrams">Markdown, mathematics and diagrams</a></li><li class="level-2"><a href="#svg-source-previews">SVG source previews</a></li><li class="level-2"><a href="#rich-cards-charts-and-exact-values">Rich cards, charts and exact values</a></li><li class="level-2"><a href="#json-only-responses">JSON-only responses</a></li><li class="level-2"><a href="#missing-images-citations-and-dynamic-content">Missing images, citations and dynamic content</a></li><li class="level-2"><a href="#icons-in-saved-layouts">Icons in saved layouts</a></li><li class="level-2"><a href="#safe-formatting-and-html-previews">Safe formatting and HTML previews</a></li><li class="level-2"><a href="#listen-to-a-message">Listen to a message</a></li><li class="level-2"><a href="#export-the-open-conversation">Export the open conversation</a></li><li class="level-2"><a href="#saved-cards-galleries-and-source-text">Saved cards, galleries and source text</a></li></ul></nav></details><h1 id="reading-navigating-and-exporting-conversations">Reading, navigating and exporting conversations</h1>
 <h2 id="open-and-orient-yourself">Open and orient yourself</h2>
 <p>Select a conversation row from the ordinary list or a search result. An ordinary open can restore a saved reading position. A passage result takes you to the matching retained turn. The header identifies the title and source, while message role labels and colored edges distinguish user, assistant, thinking and other retained messages.</p>
 <p>A displayed message count refers to the stored thread representation. It need not equal all branch nodes from a provider&apos;s original export. Reader&apos;s analytical branch controls do not rewrite the conversation you are reading.</p>
@@ -66,7 +133,7 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 <p><strong>Copy message</strong> copies the retained source text for that message. A rich card or chart can therefore copy as the original component syntax rather than as the rendered layout. This is intentional: the renderer&apos;s display transformations do not overwrite the archived message.</p>
 <p>A code block&apos;s <strong>Copy</strong> button copies that block&apos;s code. The language label is used for syntax highlighting when a bundled grammar is available; an unrecognized label still leaves readable plain text. Copying code does not execute it. Check copied commands before running them in a terminal.</p>
 <p><strong>Settings → Reading → Wrap long code lines</strong> and <strong>Show code line numbers</strong> are independent, default-off display preferences. Wrapping fits long source lines to the block width. Numbers identify logical source lines, including blank lines; wrapped continuations do not become new source lines. Numbers appear only in Code view and are never added to copied text or exports. HTML, SVG, Mermaid and chart Render views have no line-number gutter. Returning to Code restores the selected presentation.</p>
-<p><img src="../_gopher/files/dc006ad984913e586344fed4f2fa134f0a09b07f29003ea47466bc569cc0eee2.png" alt="(IMAGE) Local Reader 1.5.0. Code in dark mode" loading="lazy" decoding="async"></p>
+<p data-capture-theme="dark"><span class="manual-capture" data-capture-theme="dark"><a href="../Images/reader-150-native-code-options-dark.png.html"><img src="../_gopher/files/dc006ad984913e586344fed4f2fa134f0a09b07f29003ea47466bc569cc0eee2.png" alt="ThreadShelf Local Reader 1.5.0. Code in dark mode" width="1440" height="1000" loading="lazy" decoding="async"></a></span></p>
 <h2 id="markdown-mathematics-and-diagrams">Markdown, mathematics and diagrams</h2>
 <p>The renderer supports Markdown text, headings, lists, tables, code and mathematics with bundled rendering assets, including MathJax 4. Large tables and code use contained scroll regions. Mermaid diagrams render locally where the retained source can be interpreted. The renderer can apply bounded repairs as a reading aid.</p>
 <p>A repaired Mermaid diagram can expose a <strong>Repaired / Original</strong> source toggle. The diagram-level Copy control copies the displayed Mermaid source. Whole-message Copy and conversation export preserve the original source text; they do not silently replace it with the repaired diagram code. If a diagram remains unsupported or malformed, readable source is retained instead of inventing a missing diagram.</p>
@@ -94,12 +161,12 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 <p>A citation opens a destination only when the retained message&apos;s metadata binds the citation’s exact identifier to a safe explicit URL. Otherwise the compact citation pill retains the original identifier and indicates that the source is unavailable. The renderer does not infer a URL from a similar title, unrelated message or source-list order.</p>
 <p>Automation suggestions, maps, dynamic components and unsupported markup remain passive labels or safe source where no supported local representation exists. No schedule is created by reading an old automation suggestion. No map tiles, live exchange rates or missing interactive data are invented.</p>
 <h2 id="icons-in-saved-layouts">Icons in saved layouts</h2>
-<p>The public desktop apps include 2,280 icons. To use the full set of 2,457 from a matching export, open <strong>Settings → Appearance → Import export viewer icons</strong> in Reader and select your exported <code>chat.html</code>. Reader extracts the recognized icon definitions locally. Reader and Alternative share the imported catalogue in your user profile. The conversation archive and screenshots do not need to be uploaded.</p>
+<p>The public desktop apps include 2,280 icons. To use the full set of 2,457, open <strong>Settings → Appearance → Import export viewer icons</strong> in Reader and select the standalone viewer <code>index.html</code> from a supported OpenAI export. Reader extracts the recognized icon definitions locally. Reader and Alternative share the imported catalogue in your user profile. The conversation archive and screenshots do not need to be uploaded.</p>
 <h2 id="safe-formatting-and-html-previews">Safe formatting and HTML previews</h2>
 <p>Ordinary prompts and responses can show safe inline HTML formatting, including <code>&lt;mark&gt;</code> and spans with bounded text/background colors. Scripts, event handlers, URL-bearing CSS and styles that affect the application are rejected. Numeric VeniceAI markers such as <code>^1^</code> appear as small theme-aware badges; they do not invent a source URL. Code and mathematical expressions remain protected.</p>
 <p>Complete HTML5 documents in unlabelled, <code>unknown</code>, <code>html</code>, <code>htm</code> or <code>html5</code> code blocks can offer <strong>Code / Render</strong>. The page must include its doctype and explicit html, head and body structure. Fragments, malformed or multiple documents, escaped examples and blocks labelled as programming languages stay code. The initial view is Code. Copy and download always use the original source; standalone SVG keeps its separate image-only preview.</p>
 <p>The HTML viewport uses the code block’s full interior width and a responsive 16:9 ratio, without an extra frame or surrounding margin. It stays clipped inside the reading pane during initial display, application zoom, resizing and scrolling. The loading surface is transparent against the code-block background; a failed preview shows an error with its source available. These HTML-specific dimensions do not change Code, SVG, Mermaid or chart layouts.</p>
-<p><img src="../_gopher/files/1a4e739c7362b608215c301f03c2c68ab24ef34831b4d540afaf566604ffe7b4.png" alt="(IMAGE) Local Reader 1.5.0. Native HTML preview" loading="lazy" decoding="async"></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-html-preview-light.png.html"><img src="../_gopher/files/1a4e739c7362b608215c301f03c2c68ab24ef34831b4d540afaf566604ffe7b4.png" alt="ThreadShelf Local Reader 1.5.0. Native HTML preview" width="1440" height="1000" loading="lazy" decoding="async"></a></span></p>
 <p>Render opens a temporary native sandbox. The page may run its own JavaScript, but has no Node.js or application API and cannot read the archive, settings or arbitrary local files. Permissions, popups, downloads, navigation and form submissions are restricted. Leaving the conversation or returning to Code destroys the preview and its temporary state.</p>
 <p><strong>Allow external resources in HTML previews</strong> starts enabled in the reading settings. It permits guarded public HTTPS resources only; local/private destinations and unsupported protocols are blocked. Turning it off stops active previews and blocks further external requests, while embedded scripts/assets remain usable. It does not control ordinary conversation images or configured providers and cannot undo a completed request. The standalone offline demo does not execute these native previews.</p>
 <h2 id="listen-to-a-message">Listen to a message</h2>

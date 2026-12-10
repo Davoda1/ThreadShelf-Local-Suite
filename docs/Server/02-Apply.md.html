@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-kDt4EvO5xMazwflNipb9XMDVcetFgNLH4FnHAOzVr2k=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>Server integration: check and apply — ThreadShelf Local Suite</title><meta name="description" content="Run the following commands from the extracted ThreadShelf-Local-Suite source root. Replace ../ThreadShelf with your own supported server source directory. The path is an example, not an existing user-specific directory."><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
-:root{color-scheme:light dark;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
-@media(prefers-color-scheme:dark){:root{--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-PrqNFjqi/3tocSDGd8onihulHl850n8HwXu9GEW4cHM=&apos; &apos;sha256-RY4Yw/ZkKXVawdk6ex8RnF8XcR0juZMj74StO/9TK8M=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>Server integration: check and apply — ThreadShelf Local Suite</title><meta name="description" content="Run the following commands from the extracted ThreadShelf-Local-Suite source root. Replace ../ThreadShelf with your own supported server source directory. The path is an example, not an existing user-specific directory."><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
+:root{color-scheme:light;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
+:root[data-manual-theme=dark]{color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]){color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
 html{background:var(--bg);color:var(--fg)}
 body{margin:8px;font:16px "Times New Roman",Times,serif;background:var(--bg);color:var(--fg)}
 a{color:var(--link);text-decoration:underline}a:visited{color:var(--visited)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
@@ -41,8 +42,74 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 .contents{border-left:2px solid var(--rule);padding:.5em 1em;margin:1em 0}.contents summary{cursor:pointer;font-weight:bold}.contents ul{list-style:none;padding-left:0}.contents li{margin:.2em 0}.contents .level-2{padding-left:1em}.contents .level-3,.contents .level-4,.contents .level-5,.contents .level-6{padding-left:2em}
 .integrity code{display:block;overflow-wrap:anywhere;font-size:12px}.code-language{font-size:11px;color:var(--muted);margin-bottom:-.7em!important}.task{float:left;margin-right:.6em}.image-view figcaption{font:13px/1.6 monospace;margin:.5em 0}
 @media print{.pagination,.siblings,.integrity,footer,.file-actions{display:none}.contents{break-inside:avoid}img{max-height:80vh;object-fit:contain}.document,.intro{max-width:none}body{font-size:12pt}}
-</style><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/Server/02-Apply.md.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="../_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="../_gopher/rss.xml"></head><body id="_gh-top">
-<a class="skip" href="#_gh-main">Skip to content</a><h1>Server integration: check and apply</h1><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">server top</a> / <a href="index.html">Server</a> / 02-Apply.md</nav><main id="_gh-main" tabindex="-1"><p class="notice">Run the following commands from the extracted ThreadShelf-Local-Suite source root. Replace ../ThreadShelf with your own supported server source directory. The path is an example, not an existing user-specific directory.</p><p class="notice">Tags: <a href="../_gopher/tags/aef7de28d52977f1b5cd0fecfdc151717610adf41e0aa33b4d9f7522a43337ef.html">Server</a></p><p class="file-actions">[<a href="../_gopher/files/e6cce9a141aa86a0c9b6523a32e3086cc980c61146d5c318cf629a4b9b5d3e15.txt" download="02-Apply.md">download original</a>] [<a href="../_gopher/files/e6cce9a141aa86a0c9b6523a32e3086cc980c61146d5c318cf629a4b9b5d3e15.txt">view raw text</a>] — 3,277 bytes</p><div class="document markdown"><details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul><li class="level-1"><a href="#server-integration-check-and-apply">Server integration: check and apply</a></li><li class="level-2"><a href="#1-read-only-compatibility-check">1. Read-only compatibility check</a></li><li class="level-2"><a href="#2-preview-installation">2. Preview installation</a></li><li class="level-2"><a href="#3-stop-the-server-and-install">3. Stop the server and install</a></li><li class="level-2"><a href="#4-build-and-start-the-server">4. Build and start the server</a></li><li class="level-2"><a href="#5-verify-the-live-service">5. Verify the live service</a></li><li class="level-2"><a href="#windows-command-use">Windows command use</a></li></ul></nav></details><h1 id="server-integration-check-and-apply">Server integration: check and apply</h1>
+
+.theme-control{display:block;width:fit-content;margin-left:auto;font:13px/1.5 monospace}
+.manual-capture,.capture-caption{display:block}.capture-caption{margin-top:.25em}
+:root[data-manual-theme=light] [data-capture-theme=dark],
+:root[data-manual-theme=dark] [data-capture-theme=light]{display:none!important}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=light]{display:none!important}}
+@media not all and (prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=dark]{display:none!important}}
+@media print{.theme-control{display:none}}
+</style><script>(() => {
+  'use strict';
+  const key = 'threadshelf-manual-theme';
+  const media = matchMedia('(prefers-color-scheme: dark)');
+  const root = document.documentElement;
+  const offline = location.protocol === 'file:';
+  const modes = ['system', 'light', 'dark'];
+  let storage;
+  try { storage = window.localStorage; } catch {}
+  let preference = 'system';
+  function apply(value) {
+    preference = modes.includes(value) ? value : 'system';
+    if (preference === 'system') delete root.dataset.manualTheme;
+    else root.dataset.manualTheme = preference;
+    const select = document.getElementById('manual-theme');
+    if (select) select.value = preference;
+    window.dispatchEvent(new Event('manual-theme-change'));
+  }
+  function stored() {
+    try { return storage?.getItem(key); } catch { return null; }
+  }
+  function carry(url) {
+    url.searchParams.set('appearance', preference);
+    return url;
+  }
+  apply((offline && new URL(location.href).searchParams.get('appearance')) || stored());
+  if (offline) {
+    // File origins can scope storage to one document. Keep relative offline navigation portable.
+    const addPreference = event => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || link.hasAttribute('download') || link.getAttribute('href').startsWith('#')) return;
+      const url = new URL(link.href);
+      if (url.protocol === 'file:' && /\.html$/i.test(url.pathname)) link.href = carry(url).href;
+    };
+    document.addEventListener('click', addPreference, true);
+    document.addEventListener('auxclick', addPreference, true);
+    document.addEventListener('contextmenu', addPreference, true);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const select = document.getElementById('manual-theme');
+    if (!select) return;
+    select.value = preference;
+    select.parentElement.hidden = false;
+    select.addEventListener('change', () => {
+      apply(select.value);
+      try { storage?.setItem(key, preference); } catch {}
+      if (offline) {
+        try { history.replaceState(null, '', carry(new URL(location.href))); } catch {}
+      }
+    });
+  });
+  media.addEventListener('change', () => {
+    if (preference === 'system') window.dispatchEvent(new Event('manual-theme-change'));
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) apply(stored());
+  });
+})();
+</script><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/Server/02-Apply.md.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="../_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="../_gopher/rss.xml"></head><body id="_gh-top">
+<a class="skip" href="#_gh-main">Skip to content</a><label class="theme-control" hidden>Page appearance <select id="manual-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><h1>Server integration: check and apply</h1><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">server top</a> / <a href="index.html">Server</a> / 02-Apply.md</nav><main id="_gh-main" tabindex="-1"><p class="notice">Run the following commands from the extracted ThreadShelf-Local-Suite source root. Replace ../ThreadShelf with your own supported server source directory. The path is an example, not an existing user-specific directory.</p><p class="notice">Tags: <a href="../_gopher/tags/aef7de28d52977f1b5cd0fecfdc151717610adf41e0aa33b4d9f7522a43337ef.html">Server</a></p><p class="file-actions">[<a href="../_gopher/files/e6cce9a141aa86a0c9b6523a32e3086cc980c61146d5c318cf629a4b9b5d3e15.txt" download="02-Apply.md">download original</a>] [<a href="../_gopher/files/e6cce9a141aa86a0c9b6523a32e3086cc980c61146d5c318cf629a4b9b5d3e15.txt">view raw text</a>] — 3,449 bytes</p><div class="document markdown"><details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul><li class="level-1"><a href="#server-integration-check-and-apply">Server integration: check and apply</a></li><li class="level-2"><a href="#1-read-only-compatibility-check">1. Read-only compatibility check</a></li><li class="level-2"><a href="#2-preview-installation">2. Preview installation</a></li><li class="level-2"><a href="#3-stop-the-server-and-install">3. Stop the server and install</a></li><li class="level-2"><a href="#4-build-and-start-the-server">4. Build and start the server</a></li><li class="level-2"><a href="#5-verify-the-live-service">5. Verify the live service</a></li><li class="level-2"><a href="#windows-command-use">Windows command use</a></li></ul></nav></details><h1 id="server-integration-check-and-apply">Server integration: check and apply</h1>
 <p>Run the following commands from the extracted <strong>ThreadShelf-Local-Suite</strong> source root. Replace <code>../ThreadShelf</code> with your own supported server source directory. The path is an example, not an existing user-specific directory.</p>
 <h2 id="1-read-only-compatibility-check">1. Read-only compatibility check</h2>
 <p class="code-language">sh</p><pre><code>node server-patch/manage.mjs check ../ThreadShelf</code></pre>
@@ -57,13 +124,12 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 <p>The patcher validates the target files, creates a backup and installs only the integration changes. The backup directory is <code>.threadshelf-local-suite-backup-v1</code> inside the target source tree. Keep that backup intact while the patch is installed.</p>
 <p>Run the check command again after installation to verify the recognized installed state. Repeating installation should identify the already-applied state rather than duplicating source edits.</p>
 <h2 id="4-build-and-start-the-server">4. Build and start the server</h2>
-<p>For a fresh source checkout, install the pinned upstream dependencies and build the server’s web client:</p>
-<p class="code-language">sh</p><pre><code>cd ../ThreadShelf
-npm ci
-npm run build:client
+<p>For a fresh upstream source checkout, install the Suite’s verified stable backend dependencies. Start in the complete Suite source root with Node.js 26.15.0:</p>
+<p class="code-language">sh</p><pre><code>node server-patch/stage-runtime.mjs ../ThreadShelf
+cd ../ThreadShelf
 npm start</code></pre>
-<p>For an existing checkout with correctly installed dependencies, an unnecessary reinstall is not part of patch application. Use the upstream project’s documented commands and your established environment configuration.</p>
-<p>The source server uses the TypeScript startup path. If your deployment runs compiled output, run <code>npm run build</code> after applying the patch and restart the existing compiled launch path. Editing source without rebuilding a compiled deployment leaves the old running behavior in place.</p>
+<p>The staging command checks the upstream source and installs into a new <code>node_modules</code> directory. The supported upstream lockfiles include prerelease ONNX packages. Reader and Alternative use the HTTP backend directly. If you also serve the upstream browser interface, build that client separately with its own dependencies.</p>
+<p>For an existing deployment with correctly installed dependencies, keep its service configuration and data paths. If it runs compiled output, run <code>npm run build:server</code> from the server source directory after applying the patch, then restart the existing compiled launch path.</p>
 <p>For a container deployment, patch the source build context and rebuild/recreate the service while preserving the service’s environment, data volumes, mounts and port mappings. Do not start a second server on the same port.</p>
 <h2 id="5-verify-the-live-service">5. Verify the live service</h2>
 <p>Proceed to <a href="03-Verify-and-Connect.md.html">verification and client connection</a>. A successful file patch does not itself prove that the running process is the patched source tree. Check the live capability response and a representative search.</p>

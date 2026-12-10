@@ -95,7 +95,7 @@ Automation suggestions, maps, dynamic components and unsupported markup remain p
 
 ## Icons in saved layouts
 
-The public desktop apps include 2,280 icons. To use the full set of 2,457 from a matching export, open **Settings → Appearance → Import export viewer icons** in Reader and select your exported `chat.html`. Reader extracts the recognized icon definitions locally. Reader and Alternative share the imported catalogue in your user profile. The conversation archive and screenshots do not need to be uploaded.
+The public desktop apps include 2,280 icons. To use the full set of 2,457, open **Settings → Appearance → Import export viewer icons** in Reader and select the standalone viewer `index.html` from a supported OpenAI export. Reader extracts the recognized icon definitions locally. Reader and Alternative share the imported catalogue in your user profile. The conversation archive and screenshots do not need to be uploaded.
 
 ## Safe formatting and HTML previews
 

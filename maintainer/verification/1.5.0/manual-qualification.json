@@ -3,11 +3,12 @@
   "version": "1.5.0",
   "source": {
     "manualRepository": "Davoda1/ThreadShelf-Local-Suite-Manual",
-    "manualBaselineCommit": "907fb9cbc94323d67c51f0463a92ae88758c95d5"
+    "manualBaselineCommit": "907fb9cbc94323d67c51f0463a92ae88758c95d5",
+    "revision": "Post-release manual corrections"
   },
   "frozenPayload": {
-    "files": 337,
-    "manifestSha256": "d57205cda3e3e3e93948034170355803e9deb04f26470e977c0a4240a5667c23",
+    "files": 344,
+    "manifestSha256": "6939e2addf8eacd34816e64a5484b65e3113c3e9edd74866470c3b7289b6bec4",
     "gitArchiveMemberHashesMatch": true,
     "zipRoot": "ThreadShelf-Local-Suite-1.5.0-Manual/",
     "standaloneWorkingTreeMatches": true,
@@ -16,31 +17,40 @@
   "strictOfflineBuild": {
     "publisher": "Gopher HTTP 3.0.0",
     "php": "8.4.27",
-    "htmlPages": 126,
-    "relativeLinksAndAssets": 3057,
+    "htmlPages": 129,
+    "relativeLinksAndAssets": 3437,
     "brokenLocalTargetsOrFragments": 0
   },
   "screenshots": {
     "native150": {
-      "ThreadShelf Local Reader": 18,
+      "ThreadShelf Local Reader": 19,
       "ThreadShelf Local Analytics": 13,
       "ThreadShelf Local Alternative": 13
     },
     "previewDemo150": {
       "ThreadShelf Local Reader": 2,
       "ThreadShelf Local Alternative": 2,
-      "ThreadShelf Local Analytics": 2
+      "ThreadShelf Local Analytics": 4
     },
-    "uniqueImages": 50,
+    "uniqueImages": 53,
     "captureRecord": "manual/capture-1.5.0.json",
     "previewDemoSourceHashesVerified": true,
-    "scope": "50 canonical gallery images",
+    "scope": "Post-release galleries",
     "readmeAliases": {
       "files": 5,
       "distinctImages": 5,
       "source": "extras/SCREENSHOTS.md",
       "darkCacheSha256": "dea71ce244fb6dec478d7653de8ca2aade52f65abaddb4c1111abd630150ca67"
-    }
+    },
+    "themes": {
+      "dark": 28,
+      "light": 25
+    },
+    "alternateSubjects": [
+      "Reader Audio cache",
+      "Analytics Preview Overview",
+      "Analytics Preview response evidence"
+    ]
   },
   "priorQualification": {
     "manifestSha256": "147b84ca7daa0cc7e58d1468498a635c8807ad44addb7f5480d4feca9cb511d0",
@@ -70,5 +80,31 @@
     },
     "windowsLineEndingCheckoutMatches": true,
     "fixedTimestampArchivesMatch": true
+  },
+  "publishedRelease": {
+    "tag": "v1.5.0",
+    "softwareCommit": "a730a50def686b275070fc640c3fdd112707ec98",
+    "manualCommit": "a4f73be4dd98da9df79171ec48fb0dd887d7ff9b",
+    "files": 337,
+    "manifestSha256": "d57205cda3e3e3e93948034170355803e9deb04f26470e977c0a4240a5667c23",
+    "offlineManualZipSha256": "28cb928f85de50fea50ba2f21d32306930f737974702ce620cfe27942ebaf262"
+  },
+  "themeVerification": {
+    "browser": "Chromium",
+    "transports": [
+      "local HTTP",
+      "file"
+    ],
+    "checks": {
+      "frozenGalleryPngs": 50,
+      "reusedTaggedThemeSources": 3,
+      "imageLinkOccurrences": 367,
+      "browserScreenshotDecodes": 367,
+      "articleThemeViews": 60,
+      "imageIndexModes": 4,
+      "detailPagesAndThemeModes": 106,
+      "noscriptArticleViews": 12,
+      "networkPNGsHashed": 53
+    }
   }
 }

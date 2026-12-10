@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-kDt4EvO5xMazwflNipb9XMDVcetFgNLH4FnHAOzVr2k=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>Local Reader — screenshot guide — ThreadShelf Local Suite</title><meta name="description" content="Local Reader 1.5.0 desktop workflows and Preview views using synthetic conversations."><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
-:root{color-scheme:light dark;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
-@media(prefers-color-scheme:dark){:root{--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-PrqNFjqi/3tocSDGd8onihulHl850n8HwXu9GEW4cHM=&apos; &apos;sha256-RY4Yw/ZkKXVawdk6ex8RnF8XcR0juZMj74StO/9TK8M=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>Local Reader — screenshot guide — ThreadShelf Local Suite</title><meta name="description" content="Local Reader 1.5.0 desktop workflows and Preview views using synthetic conversations."><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
+:root{color-scheme:light;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
+:root[data-manual-theme=dark]{color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]){color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
 html{background:var(--bg);color:var(--fg)}
 body{margin:8px;font:16px "Times New Roman",Times,serif;background:var(--bg);color:var(--fg)}
 a{color:var(--link);text-decoration:underline}a:visited{color:var(--visited)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
@@ -41,64 +42,109 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 .contents{border-left:2px solid var(--rule);padding:.5em 1em;margin:1em 0}.contents summary{cursor:pointer;font-weight:bold}.contents ul{list-style:none;padding-left:0}.contents li{margin:.2em 0}.contents .level-2{padding-left:1em}.contents .level-3,.contents .level-4,.contents .level-5,.contents .level-6{padding-left:2em}
 .integrity code{display:block;overflow-wrap:anywhere;font-size:12px}.code-language{font-size:11px;color:var(--muted);margin-bottom:-.7em!important}.task{float:left;margin-right:.6em}.image-view figcaption{font:13px/1.6 monospace;margin:.5em 0}
 @media print{.pagination,.siblings,.integrity,footer,.file-actions{display:none}.contents{break-inside:avoid}img{max-height:80vh;object-fit:contain}.document,.intro{max-width:none}body{font-size:12pt}}
-</style><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/Screenshots/reader-gallery.md.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="../_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="../_gopher/rss.xml"></head><body id="_gh-top">
-<a class="skip" href="#_gh-main">Skip to content</a><h1>Local Reader — screenshot guide</h1><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">server top</a> / <a href="index.html">Screenshots</a> / reader-gallery.md</nav><main id="_gh-main" tabindex="-1"><p class="notice">Local Reader 1.5.0 desktop workflows and Preview views using synthetic conversations.</p><p class="notice">Tags: <a href="../_gopher/tags/067348ce68943b630359fea7b8b9aa2f7e00bda7532fa406f0286c943261f823.html">Screenshots</a></p><p class="file-actions">[<a href="../_gopher/files/9a794a8b34a79c8fb1a49711abed8dbc4a0014770a80121f442e74c352e79cbe.txt" download="reader-gallery.md">download original</a>] [<a href="../_gopher/files/9a794a8b34a79c8fb1a49711abed8dbc4a0014770a80121f442e74c352e79cbe.txt">view raw text</a>] — 5,446 bytes</p><div class="document markdown"><details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul><li class="level-1"><a href="#local-reader-screenshot-guide">Local Reader — screenshot guide</a></li><li class="level-2"><a href="#desktop-1-5-0">Desktop 1.5.0</a></li><li class="level-3"><a href="#library-and-conversation">Library and conversation</a></li><li class="level-3"><a href="#search-and-activity">Search and activity</a></li><li class="level-3"><a href="#reading-preferences-and-code-presentation">Reading preferences and code presentation</a></li><li class="level-3"><a href="#rich-reading-and-html-previews">Rich reading and HTML previews</a></li><li class="level-3"><a href="#collections-and-cleanup">Collections and cleanup</a></li><li class="level-3"><a href="#settings-holidays-and-version">Settings, holidays and version</a></li><li class="level-3"><a href="#speech-playback-and-providers">Speech playback and providers</a></li><li class="level-3"><a href="#audio-cache">Audio cache</a></li><li class="level-2"><a href="#preview-1-5-0">Preview 1.5.0</a></li></ul></nav></details><h1 id="local-reader-screenshot-guide">Local Reader — screenshot guide</h1>
+
+.theme-control{display:block;width:fit-content;margin-left:auto;font:13px/1.5 monospace}
+.manual-capture,.capture-caption{display:block}.capture-caption{margin-top:.25em}
+:root[data-manual-theme=light] [data-capture-theme=dark],
+:root[data-manual-theme=dark] [data-capture-theme=light]{display:none!important}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=light]{display:none!important}}
+@media not all and (prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=dark]{display:none!important}}
+@media print{.theme-control{display:none}}
+</style><script>(() => {
+  'use strict';
+  const key = 'threadshelf-manual-theme';
+  const media = matchMedia('(prefers-color-scheme: dark)');
+  const root = document.documentElement;
+  const offline = location.protocol === 'file:';
+  const modes = ['system', 'light', 'dark'];
+  let storage;
+  try { storage = window.localStorage; } catch {}
+  let preference = 'system';
+  function apply(value) {
+    preference = modes.includes(value) ? value : 'system';
+    if (preference === 'system') delete root.dataset.manualTheme;
+    else root.dataset.manualTheme = preference;
+    const select = document.getElementById('manual-theme');
+    if (select) select.value = preference;
+    window.dispatchEvent(new Event('manual-theme-change'));
+  }
+  function stored() {
+    try { return storage?.getItem(key); } catch { return null; }
+  }
+  function carry(url) {
+    url.searchParams.set('appearance', preference);
+    return url;
+  }
+  apply((offline && new URL(location.href).searchParams.get('appearance')) || stored());
+  if (offline) {
+    // File origins can scope storage to one document. Keep relative offline navigation portable.
+    const addPreference = event => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || link.hasAttribute('download') || link.getAttribute('href').startsWith('#')) return;
+      const url = new URL(link.href);
+      if (url.protocol === 'file:' && /\.html$/i.test(url.pathname)) link.href = carry(url).href;
+    };
+    document.addEventListener('click', addPreference, true);
+    document.addEventListener('auxclick', addPreference, true);
+    document.addEventListener('contextmenu', addPreference, true);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const select = document.getElementById('manual-theme');
+    if (!select) return;
+    select.value = preference;
+    select.parentElement.hidden = false;
+    select.addEventListener('change', () => {
+      apply(select.value);
+      try { storage?.setItem(key, preference); } catch {}
+      if (offline) {
+        try { history.replaceState(null, '', carry(new URL(location.href))); } catch {}
+      }
+    });
+  });
+  media.addEventListener('change', () => {
+    if (preference === 'system') window.dispatchEvent(new Event('manual-theme-change'));
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) apply(stored());
+  });
+})();
+</script><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/Screenshots/reader-gallery.md.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="../_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="../_gopher/rss.xml"></head><body id="_gh-top">
+<a class="skip" href="#_gh-main">Skip to content</a><label class="theme-control" hidden>Page appearance <select id="manual-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><h1>Local Reader — screenshot guide</h1><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">server top</a> / <a href="index.html">Screenshots</a> / reader-gallery.md</nav><main id="_gh-main" tabindex="-1"><p class="notice">Local Reader 1.5.0 desktop workflows and Preview views using synthetic conversations.</p><p class="notice">Tags: <a href="../_gopher/tags/067348ce68943b630359fea7b8b9aa2f7e00bda7532fa406f0286c943261f823.html">Screenshots</a></p><p class="file-actions">[<a href="../_gopher/files/9a794a8b34a79c8fb1a49711abed8dbc4a0014770a80121f442e74c352e79cbe.txt" download="reader-gallery.md">download original</a>] [<a href="../_gopher/files/9a794a8b34a79c8fb1a49711abed8dbc4a0014770a80121f442e74c352e79cbe.txt">view raw text</a>] — 3,535 bytes</p><div class="document markdown"><details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul><li class="level-1"><a href="#local-reader-screenshot-guide">Local Reader — screenshot guide</a></li><li class="level-2"><a href="#desktop-1-5-0">Desktop 1.5.0</a></li><li class="level-3"><a href="#library-and-conversation">Library and conversation</a></li><li class="level-3"><a href="#search-and-activity">Search and activity</a></li><li class="level-3"><a href="#reading-preferences-and-code-presentation">Reading preferences and code presentation</a></li><li class="level-3"><a href="#rich-reading-and-html-previews">Rich reading and HTML previews</a></li><li class="level-3"><a href="#collections-and-cleanup">Collections and cleanup</a></li><li class="level-3"><a href="#settings-holidays-and-version">Settings, holidays and version</a></li><li class="level-3"><a href="#speech-playback-and-providers">Speech playback and providers</a></li><li class="level-3"><a href="#audio-cache">Audio cache</a></li><li class="level-2" data-capture-theme="dark"><a href="#preview-1-5-0">Preview 1.5.0</a></li></ul></nav></details><h1 id="local-reader-screenshot-guide">Local Reader — screenshot guide</h1>
 <h2 id="desktop-1-5-0">Desktop 1.5.0</h2>
 <h3 id="library-and-conversation">Library and conversation</h3>
 <p>Select a collection in Local to browse its conversations. Open a title on the shelf to read its messages.</p>
-<p>Reader displays the local harbour field notebook in light mode.</p>
-<p><img src="../_gopher/files/d2bfc2e2196b8b493e395de579d9bdd32c5f9e2518e26ba22657d47eb7a12971.png" alt="(IMAGE) Local Reader 1.5.0. Reading in light mode" loading="lazy" decoding="async"></p>
-<p>The same conversation in dark mode shows the library, user question and response.</p>
-<p><img src="../_gopher/files/c4fa19a328b2259d4345bd298a95ed4e472310adc24b732df05e40e0c525148f.png" alt="(IMAGE) Local Reader 1.5.0. Reading in dark mode" loading="lazy" decoding="async"></p>
+<p><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-light.png.html"><img src="../_gopher/files/d2bfc2e2196b8b493e395de579d9bdd32c5f9e2518e26ba22657d47eb7a12971.png" alt="ThreadShelf Local Reader 1.5.0. Reading in light mode" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Reader displays the local harbour field notebook in light mode.</span></span><span class="manual-capture" data-capture-theme="dark"><a href="../Images/reader-150-native-dark.png.html"><img src="../_gopher/files/c4fa19a328b2259d4345bd298a95ed4e472310adc24b732df05e40e0c525148f.png" alt="ThreadShelf Local Reader 1.5.0. Reading in dark mode" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">The same conversation in dark mode shows the library, user question and response.</span></span></p>
 <h3 id="search-and-activity">Search and activity</h3>
 <p><a href="../Reader/search.md.html">Search</a> opens a matching conversation. <a href="../Activity/index.md.html">Activity</a> summarizes the selected archive.</p>
-<p>Keyword search finds harbour conversations in the synthetic local collection.</p>
-<p><img src="../_gopher/files/7a0eaf9d2828c827ae794f169f59cbe19a7c9890a04f781d4951b1e2f3c1526a.png" alt="(IMAGE) Local Reader 1.5.0. Local search" loading="lazy" decoding="async"></p>
-<p>The Activity workspace summarizes conversations and passage activity in the synthetic local archive.</p>
-<p><img src="../_gopher/files/af6a8500b4240fa2266654bcf019a5a9ac4219386aa975325779a0cdd3cf27a0.png" alt="(IMAGE) Local Reader 1.5.0. Local activity" loading="lazy" decoding="async"></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-search.png.html"><img src="../_gopher/files/7a0eaf9d2828c827ae794f169f59cbe19a7c9890a04f781d4951b1e2f3c1526a.png" alt="ThreadShelf Local Reader 1.5.0. Local search" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Keyword search finds harbour conversations in the synthetic local collection.</span></span></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-activity.png.html"><img src="../_gopher/files/af6a8500b4240fa2266654bcf019a5a9ac4219386aa975325779a0cdd3cf27a0.png" alt="ThreadShelf Local Reader 1.5.0. Local activity" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">The Activity workspace summarizes conversations and passage activity in the synthetic local archive.</span></span></p>
 <h3 id="reading-preferences-and-code-presentation">Reading preferences and code presentation</h3>
 <p>In <strong>Settings → Reading</strong>, wrapping keeps a long line in view. Line numbers identify source lines and stay out of copied code.</p>
-<p>Settings → Reading shows the controls for wrapping code and numbering logical source lines.</p>
-<p><img src="../_gopher/files/700d4c99e74f5fc296ac32971d1d8ebd2b5f661cec939c3ed8fd6ce033debed9.png" alt="(IMAGE) Local Reader 1.5.0. Reading preferences" loading="lazy" decoding="async"></p>
-<p>The saved tide-report example uses line wrapping and display-only source line numbers.</p>
-<p><img src="../_gopher/files/dc006ad984913e586344fed4f2fa134f0a09b07f29003ea47466bc569cc0eee2.png" alt="(IMAGE) Local Reader 1.5.0. Code in dark mode" loading="lazy" decoding="async"></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-reading-preferences-light.png.html"><img src="../_gopher/files/700d4c99e74f5fc296ac32971d1d8ebd2b5f661cec939c3ed8fd6ce033debed9.png" alt="ThreadShelf Local Reader 1.5.0. Reading preferences" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Settings → Reading shows the controls for wrapping code and numbering logical source lines.</span></span></p>
+<p data-capture-theme="dark"><span class="manual-capture" data-capture-theme="dark"><a href="../Images/reader-150-native-code-options-dark.png.html"><img src="../_gopher/files/dc006ad984913e586344fed4f2fa134f0a09b07f29003ea47466bc569cc0eee2.png" alt="ThreadShelf Local Reader 1.5.0. Code in dark mode" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">The saved tide-report example uses line wrapping and display-only source line numbers.</span></span></p>
 <h3 id="rich-reading-and-html-previews">Rich reading and HTML previews</h3>
 <p>Open a supported HTML block in <strong>Render</strong> to see it inside the reading pane. Return to <strong>Code</strong> to read or copy its source. <a href="../Reader/reading.md.html">Reading and export</a>.</p>
-<p>Reader renders a Mermaid route and station table from the saved survey conversation.</p>
-<p><img src="../_gopher/files/83b3ce79cf89fc6174a477b5aaf95974dee51b290604bf2f5905213bf1b018d7.png" alt="(IMAGE) Local Reader 1.5.0. A saved survey route" loading="lazy" decoding="async"></p>
-<p>Reader displays the harbour reading room page within its saved HTML block.</p>
-<p><img src="../_gopher/files/1a4e739c7362b608215c301f03c2c68ab24ef34831b4d540afaf566604ffe7b4.png" alt="(IMAGE) Local Reader 1.5.0. Native HTML preview" loading="lazy" decoding="async"></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-rich-rendering.png.html"><img src="../_gopher/files/83b3ce79cf89fc6174a477b5aaf95974dee51b290604bf2f5905213bf1b018d7.png" alt="ThreadShelf Local Reader 1.5.0. A saved survey route" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Reader renders a Mermaid route and station table from the saved survey conversation.</span></span></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-html-preview-light.png.html"><img src="../_gopher/files/1a4e739c7362b608215c301f03c2c68ab24ef34831b4d540afaf566604ffe7b4.png" alt="ThreadShelf Local Reader 1.5.0. Native HTML preview" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Reader displays the harbour reading room page within its saved HTML block.</span></span></p>
 <h3 id="collections-and-cleanup">Collections and cleanup</h3>
 <p>Review cleanup candidates in <strong>Settings → Database Manager → Deduplication</strong>. Inspect the reason and the conversation Reader proposes to retain before removing a record. <a href="../Data/collections.md.html">Collection cleanup</a>.</p>
-<p>Database Manager shows the automatic cleanup choices and the control for reviewing existing conversations.</p>
-<p><img src="../_gopher/files/0553ed0bebe407238540507b8dbfadcd97914a51bcffde30cf115ca448a29041.png" alt="(IMAGE) Local Reader 1.5.0. Conversation cleanup options" loading="lazy" decoding="async"></p>
-<p>The review lists shorter synthetic conversation copies with the reasons for removal and their retained counterparts.</p>
-<p><img src="../_gopher/files/13fe8c5022502e34452835842f7e5ddbf80e7b3f725b8ccab8e1130e1fb1d567.png" alt="(IMAGE) Local Reader 1.5.0. Reviewing cleanup candidates" loading="lazy" decoding="async"></p>
+<p data-capture-theme="dark"><span class="manual-capture" data-capture-theme="dark"><a href="../Images/reader-150-native-cleanup-settings-dark.png.html"><img src="../_gopher/files/0553ed0bebe407238540507b8dbfadcd97914a51bcffde30cf115ca448a29041.png" alt="ThreadShelf Local Reader 1.5.0. Conversation cleanup options" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Database Manager shows the automatic cleanup choices and the control for reviewing existing conversations.</span></span></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-cleanup-review-light.png.html"><img src="../_gopher/files/13fe8c5022502e34452835842f7e5ddbf80e7b3f725b8ccab8e1130e1fb1d567.png" alt="ThreadShelf Local Reader 1.5.0. Reviewing cleanup candidates" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">The review lists shorter synthetic conversation copies with the reasons for removal and their retained counterparts.</span></span></p>
 <h3 id="settings-holidays-and-version">Settings, holidays and version</h3>
 <p>Use <a href="../Reader/appearance.md.html">Appearance</a> to choose a reading palette and <a href="../Reader/holidays.md.html">Holidays</a> to configure seasonal effects. About displays the public application version for support requests.</p>
-<p>Reader’s dark appearance settings show the available language, theme and palette controls.</p>
-<p><img src="../_gopher/files/5ae47654e358657b7adf621a319e2e5235a7ae838687dfaf89f54f3287477398.png" alt="(IMAGE) Local Reader 1.5.0. Appearance settings" loading="lazy" decoding="async"></p>
-<p>Appearance settings include wave backgrounds, the welcome animation and holiday controls.</p>
-<p><img src="../_gopher/files/94000d990c6390e16a11737224e526f496fecf9bba0558df0876e0b0e98eb0e6.png" alt="(IMAGE) Local Reader 1.5.0. Holiday appearance" loading="lazy" decoding="async"></p>
-<p>About identifies ThreadShelf Local Reader 1.5.0 and the Linux desktop runtime.</p>
-<p><img src="../_gopher/files/54bfc4db2d02c573cffefac924b6d6ca027beecb97ee9c4feba9b8003356d6d9.png" alt="(IMAGE) Local Reader 1.5.0. About Reader" loading="lazy" decoding="async"></p>
+<p data-capture-theme="dark"><span class="manual-capture" data-capture-theme="dark"><a href="../Images/reader-150-native-settings-dark.png.html"><img src="../_gopher/files/5ae47654e358657b7adf621a319e2e5235a7ae838687dfaf89f54f3287477398.png" alt="ThreadShelf Local Reader 1.5.0. Appearance settings" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Reader’s dark appearance settings show the available language, theme and palette controls.</span></span></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-holiday-settings.png.html"><img src="../_gopher/files/94000d990c6390e16a11737224e526f496fecf9bba0558df0876e0b0e98eb0e6.png" alt="ThreadShelf Local Reader 1.5.0. Holiday appearance" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Appearance settings include wave backgrounds, the welcome animation and holiday controls.</span></span></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-about.png.html"><img src="../_gopher/files/54bfc4db2d02c573cffefac924b6d6ca027beecb97ee9c4feba9b8003356d6d9.png" alt="ThreadShelf Local Reader 1.5.0. About Reader" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">About identifies ThreadShelf Local Reader 1.5.0 and the Linux desktop runtime.</span></span></p>
 <h3 id="speech-playback-and-providers">Speech playback and providers</h3>
 <p>Use <strong>Playback</strong> to choose which message content to speak. <strong>Audio test</strong> lets you try a voice. The message player controls playback while you read. <a href="../Reader/text-to-speech.md.html">Text-to-Speech</a>.</p>
-<p>Text-to-Speech settings control speaker buttons, playback and optional controls on the reading bar.</p>
-<p><img src="../_gopher/files/92c9721815cf76b5c45918d1fc3c11c244ea9aea981638ceb8c1f3858bf9f22d.png" alt="(IMAGE) Local Reader 1.5.0. Speech playback settings" loading="lazy" decoding="async"></p>
-<p>The provider settings show the built-in Pocket TTS CPU engine and its Alba voice.</p>
-<p><img src="../_gopher/files/9e4d1cc0b67d3c5af3a7acd97c2f3975024e874425a24187d86b4e646d4d1330.png" alt="(IMAGE) Local Reader 1.5.0. Bundled speech provider" loading="lazy" decoding="async"></p>
-<p>The Audio test shows a paused sample synthesized locally with the Pocket TTS Alba voice.</p>
-<p><img src="../_gopher/files/0f30b5c91159a3671cca1c7322c2f2335dd3db0bd2faaf93e89f4cdbd104c365.png" alt="(IMAGE) Local Reader 1.5.0. Testing speech" loading="lazy" decoding="async"></p>
-<p>The message playback bar is paused on a real Pocket TTS recording of a synthetic harbour note.</p>
-<p><img src="../_gopher/files/ee8174ef82233a4430bc9c0dbec1c65c3bebde464e0f5ce60885e5b0bb2aea5a.png" alt="(IMAGE) Local Reader 1.5.0. Message speech player" loading="lazy" decoding="async"></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-tts-playback.png.html"><img src="../_gopher/files/92c9721815cf76b5c45918d1fc3c11c244ea9aea981638ceb8c1f3858bf9f22d.png" alt="ThreadShelf Local Reader 1.5.0. Speech playback settings" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Text-to-Speech settings control speaker buttons, playback and optional controls on the reading bar.</span></span></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-tts-providers.png.html"><img src="../_gopher/files/9e4d1cc0b67d3c5af3a7acd97c2f3975024e874425a24187d86b4e646d4d1330.png" alt="ThreadShelf Local Reader 1.5.0. Bundled speech provider" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">The provider settings show the built-in Pocket TTS CPU engine and its Alba voice.</span></span></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-tts-test.png.html"><img src="../_gopher/files/0f30b5c91159a3671cca1c7322c2f2335dd3db0bd2faaf93e89f4cdbd104c365.png" alt="ThreadShelf Local Reader 1.5.0. Testing speech" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">The Audio test shows a paused sample synthesized locally with the Pocket TTS Alba voice.</span></span></p>
+<p data-capture-theme="light"><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-tts-player.png.html"><img src="../_gopher/files/ee8174ef82233a4430bc9c0dbec1c65c3bebde464e0f5ce60885e5b0bb2aea5a.png" alt="ThreadShelf Local Reader 1.5.0. Message speech player" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">The message playback bar is paused on a real Pocket TTS recording of a synthetic harbour note.</span></span></p>
 <h3 id="audio-cache">Audio cache</h3>
 <p>The <a href="../Reader/text-to-speech.md.html">speech guide</a> explains how temporary and saved recordings are counted, how pinning protects a recording and how to select a cleanup scope.</p>
-<p>Audio cache lists the locally generated Alba recording for the harbour conversation, pinned through the interface.</p>
-<p><img src="../_gopher/files/63aa25bd63a091dee7217c007376e6cf94377b4ce90813ccfd3a298196508819.png" alt="(IMAGE) Local Reader 1.5.0. Pinned speech recording" loading="lazy" decoding="async"></p>
-<h2 id="preview-1-5-0">Preview 1.5.0</h2>
-<p>Reader displays a conversation with the compact header above the messages.</p>
-<p><img src="../_gopher/files/534d7e8228ff938f2118fa4edbdd117c4de27444745af1b3fc53d3955ed96ba7.png" alt="(IMAGE) Local Reader 1.5.0 Preview. Reader displays a conversation with the compact header above the messages." loading="lazy" decoding="async"></p>
-<p>Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values.</p>
-<p><img src="../_gopher/files/af156e6ad9bca3f4da328d27613f227136ca1350d91048fe4520551ead41c2fb.png" alt="(IMAGE) Local Reader 1.5.0 Preview. Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values." loading="lazy" decoding="async"></p>
-</div><nav class="siblings" aria-label="Adjacent files"><a rel="prev" href="analytics-gallery.md.html">Previous: Local Analytics — screenshot guide</a></nav></main><hr><footer>[<a href="../index.html">server top</a>] [<a href="index.html">parent directory</a>] [<a href="../_gopher/index.html">site index / search</a>] [<a href="../_gopher/tags/index.html">browse tags</a>] [<a href="../_gopher/recent.html">recently updated</a>] [<a href="../_gopher/atom.xml">Atom</a>] [<a href="../_gopher/rss.xml">RSS</a>] [<a href="../_gopher/sitemap.xml">sitemap</a>] [<a href="#_gh-top">back to top</a>]<br>Generated by Gopher HTTP 3.0.0</footer></body></html>
+<p><span class="manual-capture" data-capture-theme="light"><a href="../Images/reader-150-native-tts-cache.png.html"><img src="../_gopher/files/63aa25bd63a091dee7217c007376e6cf94377b4ce90813ccfd3a298196508819.png" alt="ThreadShelf Local Reader 1.5.0. Pinned speech recording" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Audio cache lists the locally generated Alba recording for the harbour conversation, pinned through the interface.</span></span><span class="manual-capture" data-capture-theme="dark"><a href="../Images/reader-150-native-tts-cache-dark.png.html"><img src="../_gopher/files/c98b667fce87eb42ab5de3ffbbca5a5df3c9745dd4015495ad526632d3c5952b.png" alt="ThreadShelf Local Reader 1.5.0. Pinned speech recording" width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Reader’s dark Audio cache shows a pinned recording of the harbour conversation, generated locally with Pocket TTS and its Alba voice.</span></span></p>
+<section data-capture-theme="dark"><h2 id="preview-1-5-0">Preview 1.5.0</h2>
+<p data-capture-theme="dark"><span class="manual-capture" data-capture-theme="dark"><a href="../Images/reader-150-compact-reading.png.html"><img src="../_gopher/files/534d7e8228ff938f2118fa4edbdd117c4de27444745af1b3fc53d3955ed96ba7.png" alt="ThreadShelf Local Reader 1.5.0 Preview. Reader displays a conversation with the compact header above the messages." width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Reader displays a conversation with the compact header above the messages.</span></span></p>
+<p data-capture-theme="dark"><span class="manual-capture" data-capture-theme="dark"><a href="../Images/reader-150-rich-layout.png.html"><img src="../_gopher/files/af156e6ad9bca3f4da328d27613f227136ca1350d91048fe4520551ead41c2fb.png" alt="ThreadShelf Local Reader 1.5.0 Preview. Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values." width="1440" height="1000" loading="lazy" decoding="async"></a><span class="capture-caption">Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values.</span></span></p>
+</section></div><nav class="siblings" aria-label="Adjacent files"><a rel="prev" href="analytics-gallery.md.html">Previous: Local Analytics — screenshot guide</a></nav></main><hr><footer>[<a href="../index.html">server top</a>] [<a href="index.html">parent directory</a>] [<a href="../_gopher/index.html">site index / search</a>] [<a href="../_gopher/tags/index.html">browse tags</a>] [<a href="../_gopher/recent.html">recently updated</a>] [<a href="../_gopher/atom.xml">Atom</a>] [<a href="../_gopher/rss.xml">RSS</a>] [<a href="../_gopher/sitemap.xml">sitemap</a>] [<a href="#_gh-top">back to top</a>]<br>Generated by Gopher HTTP 3.0.0</footer></body></html>

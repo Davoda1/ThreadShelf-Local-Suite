@@ -35,7 +35,7 @@ Analytics reads Reader's committed local archive into a read-only capture. A ref
 
 The Gopher-style directory menus group related tasks into focused chapters. Parent links return to the enclosing topic. The document contents list jumps to a section, and the search index searches the documentation without sending a query to a server. Screenshots are local assets with captions; open them at their original size when inspecting a small control.
 
-The built manual works offline. Open `docs/index.html` in the source archive, or `manual/index.html` in the release archive. It can also be served by an ordinary static HTTP server. Reading the manual does not open or change your application data.
+The built manual works offline. After extracting the Suite source archive, open `docs/index.html` inside the source folder. After extracting the 1.5.0 offline manual ZIP, open `ThreadShelf-Local-Suite-1.5.0-Manual/index.html`. The manual can also be served by an ordinary static HTTP server. Reading it does not open or change your application data.
 
 Reader and Analytics preferences such as a palette normally require **Save settings** or **Save**. Alternative appearance and speech preferences save automatically; key actions use their own controls. Operations such as import, backup, moving records or refreshing a capture have their own action and confirmation rules. Closing Settings does not undo a completed database operation.
 

@@ -5,12 +5,49 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import struct
 import subprocess
 import sys
 import tempfile
+
+
+def screenshot_catalog(root: Path) -> dict:
+    receipt = json.loads((root / "capture-1.5.0.json").read_text(encoding="utf-8"))
+    catalog = {}
+    for group in receipt["applications"] + receipt["desktopApplications"]:
+        context = f'{group["app"]} {group["version"]}'
+        if group in receipt["applications"]:
+            context += " Demo" if "Demo" in group["source"] else " Preview"
+        records = {record["file"]: record for record in group["captures"]}
+        for record in group["captures"]:
+            name = record["file"]
+            if Path(name).name != name or record["theme"] not in ("light", "dark"):
+                raise ValueError(f"Invalid capture record: {name}")
+            key = "Images/" + name
+            if key in catalog:
+                raise ValueError(f"Duplicate capture record: {name}")
+            data = (root / "content" / key).read_bytes()
+            if hashlib.sha256(data).hexdigest() != record["sha256"]:
+                raise ValueError(f"Screenshot differs from its capture receipt: {name}")
+            catalog[key] = {field: record[field] for field in ("theme", "caption", "width", "height")}
+            catalog[key]["title"] = record.get("title", record["caption"])
+            catalog[key]["alt"] = f'{context}. {catalog[key]["title"]}'
+        for record in records.values():
+            if "lightCounterpart" in record:
+                dark = "Images/" + record["file"]
+                light = "Images/" + record["lightCounterpart"]
+                if (record["theme"] != "dark" or record["lightCounterpart"] not in records
+                        or catalog[light]["theme"] != "light" or "other" in catalog[light]):
+                    raise ValueError(f"Invalid same-subject capture pair: {dark}, {light}")
+                catalog[light]["other"] = dark
+                catalog[dark]["other"] = light
+    images = {f"Images/{p.name}" for p in (root / "content" / "Images").glob("*.png")}
+    if images != set(catalog):
+        raise ValueError("Screenshot files and capture receipts differ.")
+    return catalog
 
 
 def export_authoring_snapshot(root: Path, output: Path) -> None:
@@ -58,7 +95,8 @@ def main() -> int:
         parser.error("PHP CLI was not found; install PHP 8.2+ with ctype or pass --php PATH")
     command = [php, str(root / "builder" / "index.php")]
     try:
-        subprocess.run(command + ["check", "--source", str(root / "content"), "--strict"], check=True)
+        env = dict(os.environ, GOPHER_SCREENSHOTS=json.dumps(screenshot_catalog(root), ensure_ascii=False))
+        subprocess.run(command + ["check", "--source", str(root / "content"), "--strict"], check=True, env=env)
         if args.check_only:
             return 0
         output = root.parent / "docs"
@@ -75,7 +113,7 @@ def main() -> int:
                 if (output / name).is_dir():
                     shutil.copytree(output / name, preserved / name, symlinks=True)
             try:
-                subprocess.run(build, check=True)
+                subprocess.run(build, check=True, env=env)
             finally:
                 for name in ("extras", "verification"):
                     if (preserved / name).is_dir():

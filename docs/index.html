@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-kDt4EvO5xMazwflNipb9XMDVcetFgNLH4FnHAOzVr2k=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>ThreadShelf Local Suite — User manual — ThreadShelf Local Suite</title><meta name="description" content="User manual · Reader 1.5.0 · Analytics 1.5.0 · Alternative 1.5.0 · ThreadShelf 1.3.0, 1.4.1 and 1.5.0 integration"><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
-:root{color-scheme:light dark;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
-@media(prefers-color-scheme:dark){:root{--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-PrqNFjqi/3tocSDGd8onihulHl850n8HwXu9GEW4cHM=&apos; &apos;sha256-RY4Yw/ZkKXVawdk6ex8RnF8XcR0juZMj74StO/9TK8M=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>ThreadShelf Local Suite — User manual — ThreadShelf Local Suite</title><meta name="description" content="User manual · Reader 1.5.0 · Analytics 1.5.0 · Alternative 1.5.0 · ThreadShelf 1.3.0, 1.4.1 and 1.5.0 integration"><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
+:root{color-scheme:light;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
+:root[data-manual-theme=dark]{color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]){color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
 html{background:var(--bg);color:var(--fg)}
 body{margin:8px;font:16px "Times New Roman",Times,serif;background:var(--bg);color:var(--fg)}
 a{color:var(--link);text-decoration:underline}a:visited{color:var(--visited)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
@@ -41,8 +42,74 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 .contents{border-left:2px solid var(--rule);padding:.5em 1em;margin:1em 0}.contents summary{cursor:pointer;font-weight:bold}.contents ul{list-style:none;padding-left:0}.contents li{margin:.2em 0}.contents .level-2{padding-left:1em}.contents .level-3,.contents .level-4,.contents .level-5,.contents .level-6{padding-left:2em}
 .integrity code{display:block;overflow-wrap:anywhere;font-size:12px}.code-language{font-size:11px;color:var(--muted);margin-bottom:-.7em!important}.task{float:left;margin-right:.6em}.image-view figcaption{font:13px/1.6 monospace;margin:.5em 0}
 @media print{.pagination,.siblings,.integrity,footer,.file-actions{display:none}.contents{break-inside:avoid}img{max-height:80vh;object-fit:contain}.document,.intro{max-width:none}body{font-size:12pt}}
-</style><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/index.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="_gopher/rss.xml"></head><body id="_gh-top">
-<a class="skip" href="#_gh-main">Skip to content</a><h1>ThreadShelf Local Suite — User manual</h1><main id="_gh-main" tabindex="-1"><div class="intro markdown"><h1 id="threadshelf-local-suite">ThreadShelf Local Suite</h1>
+
+.theme-control{display:block;width:fit-content;margin-left:auto;font:13px/1.5 monospace}
+.manual-capture,.capture-caption{display:block}.capture-caption{margin-top:.25em}
+:root[data-manual-theme=light] [data-capture-theme=dark],
+:root[data-manual-theme=dark] [data-capture-theme=light]{display:none!important}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=light]{display:none!important}}
+@media not all and (prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=dark]{display:none!important}}
+@media print{.theme-control{display:none}}
+</style><script>(() => {
+  'use strict';
+  const key = 'threadshelf-manual-theme';
+  const media = matchMedia('(prefers-color-scheme: dark)');
+  const root = document.documentElement;
+  const offline = location.protocol === 'file:';
+  const modes = ['system', 'light', 'dark'];
+  let storage;
+  try { storage = window.localStorage; } catch {}
+  let preference = 'system';
+  function apply(value) {
+    preference = modes.includes(value) ? value : 'system';
+    if (preference === 'system') delete root.dataset.manualTheme;
+    else root.dataset.manualTheme = preference;
+    const select = document.getElementById('manual-theme');
+    if (select) select.value = preference;
+    window.dispatchEvent(new Event('manual-theme-change'));
+  }
+  function stored() {
+    try { return storage?.getItem(key); } catch { return null; }
+  }
+  function carry(url) {
+    url.searchParams.set('appearance', preference);
+    return url;
+  }
+  apply((offline && new URL(location.href).searchParams.get('appearance')) || stored());
+  if (offline) {
+    // File origins can scope storage to one document. Keep relative offline navigation portable.
+    const addPreference = event => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || link.hasAttribute('download') || link.getAttribute('href').startsWith('#')) return;
+      const url = new URL(link.href);
+      if (url.protocol === 'file:' && /\.html$/i.test(url.pathname)) link.href = carry(url).href;
+    };
+    document.addEventListener('click', addPreference, true);
+    document.addEventListener('auxclick', addPreference, true);
+    document.addEventListener('contextmenu', addPreference, true);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const select = document.getElementById('manual-theme');
+    if (!select) return;
+    select.value = preference;
+    select.parentElement.hidden = false;
+    select.addEventListener('change', () => {
+      apply(select.value);
+      try { storage?.setItem(key, preference); } catch {}
+      if (offline) {
+        try { history.replaceState(null, '', carry(new URL(location.href))); } catch {}
+      }
+    });
+  });
+  media.addEventListener('change', () => {
+    if (preference === 'system') window.dispatchEvent(new Event('manual-theme-change'));
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) apply(stored());
+  });
+})();
+</script><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/index.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="_gopher/rss.xml"></head><body id="_gh-top">
+<a class="skip" href="#_gh-main">Skip to content</a><label class="theme-control" hidden>Page appearance <select id="manual-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><h1>ThreadShelf Local Suite — User manual</h1><main id="_gh-main" tabindex="-1"><div class="intro markdown"><h1 id="threadshelf-local-suite">ThreadShelf Local Suite</h1>
 <h2 id="user-manual-public-release-1-5-0">User manual · public release 1.5.0</h2>
 <p>ThreadShelf Local Suite provides three separate desktop applications: <strong>Local Reader</strong>, <strong>Local Analytics</strong> and <strong>Local Alternative</strong>, plus a search-integration patch for <strong>ThreadShelf 1.3.0, 1.4.1 and 1.5.0</strong>. This manual covers the public 1.5.0 GUI builds. English control labels are used; changing an interface language does not translate archived conversations.</p>
 <p>The suite is an independent project maintained by <strong>davoda1</strong>. The original <a href="https://github.com/ChrystianSchutz/ThreadShelf" rel="noreferrer">ThreadShelf server</a> is a separate upstream project. Obtain the server source there, then follow this manual if you need the suite’s search integration. The suite is not a fork of that repository and does not distribute a configured server installation.</p>
@@ -54,7 +121,7 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 <div class="table-scroll"><table><thead><tr><th scope="col">Your goal</th><th scope="col">Read this</th></tr></thead><tbody><tr><td>Install a desktop application</td><td><a href="Start/installation.md.html">Installation and first session</a></td></tr><tr><td>Decide which application fits your work</td><td><a href="Start/applications.md.html">Applications and data sources</a></td></tr><tr><td>Import, organize and read an offline archive</td><td><a href="Reader/index.md.html">Reader</a></td></tr><tr><td>Learn Reader search and optional meaning search</td><td><a href="Reader/search.md.html">Archive search</a>, <a href="Reader/models.md.html">Models</a></td></tr><tr><td>Listen to a message or configure speech providers</td><td><a href="Reader/text-to-speech.md.html">Reader Text-to-Speech</a>, <a href="Alternative/08-Text-to-Speech.md.html">Alternative Text-to-Speech</a></td></tr><tr><td>Explore local statistics and contributor evidence</td><td><a href="Analytics/index.md.html">Analytics</a></td></tr><tr><td>Browse a live server with a focused reading workspace</td><td><a href="Alternative/index.md.html">Alternative</a></td></tr><tr><td>Enable complete server search pagination</td><td><a href="Server/index.md.html">Server patch and connection</a></td></tr><tr><td>Protect, move or restore an archive</td><td><a href="Data/index.md.html">Data management</a></td></tr><tr><td>See the actual public interfaces</td><td><a href="Screenshots/index.md.html">Screenshot guides</a></td></tr><tr><td>Diagnose a problem</td><td><a href="Reference/troubleshooting.md.html">Troubleshooting</a></td></tr><tr><td>Build or publish the suite</td><td><a href="Reference/development.md.html">Developer and maintainer reference</a></td></tr></tbody></table></div>
 <h2 id="reading-this-manual">Reading this manual</h2>
 <p>The Gopher-style directory menus group related tasks into focused chapters. Parent links return to the enclosing topic. The document contents list jumps to a section, and the search index searches the documentation without sending a query to a server. Screenshots are local assets with captions; open them at their original size when inspecting a small control.</p>
-<p>The built manual works offline. Open <code>docs/index.html</code> in the source archive, or <code>manual/index.html</code> in the release archive. It can also be served by an ordinary static HTTP server. Reading the manual does not open or change your application data.</p>
+<p>The built manual works offline. After extracting the Suite source archive, open <code>docs/index.html</code> inside the source folder. After extracting the 1.5.0 offline manual ZIP, open <code>ThreadShelf-Local-Suite-1.5.0-Manual/index.html</code>. The manual can also be served by an ordinary static HTTP server. Reading it does not open or change your application data.</p>
 <p>Reader and Analytics preferences such as a palette normally require <strong>Save settings</strong> or <strong>Save</strong>. Alternative appearance and speech preferences save automatically; key actions use their own controls. Operations such as import, backup, moving records or refreshing a capture have their own action and confirmation rules. Closing Settings does not undo a completed database operation.</p>
 <h2 id="keep-the-application-roles-clear">Keep the application roles clear</h2>
 <p>Reader’s <strong>Activity</strong> and <strong>Server Insights</strong> views are built into Reader. They differ from the separate Local Analytics application. Alternative keeps reading preferences and server navigation state locally; it does not create Reader’s Local conversation database. Reader and Alternative can synthesize audio for existing messages; Analytics has no speech feature. None of the three desktop applications generates new AI answers.</p>
@@ -69,7 +136,7 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 <tr><td class="icon-cell"><img class="icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg==" alt="(DIR)" width="20" height="22"></td><td class="label"><a href="Server/index.html">ThreadShelf 1.3.0, 1.4.1 and 1.5.0: search integration</a><br><span class="summary">The suite provides a patcher and integration files for an independently obtained ThreadShelf 1.3.0, 1.4.1 and 1.5.0 server. Learn how to prepare, apply, verify and roll back the search integration.</span></td><td class="type">gopher-menu</td></tr>
 <tr><td class="icon-cell"><img class="icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg==" alt="(DIR)" width="20" height="22"></td><td class="label"><a href="Data/index.html">Data, backups and privacy</a><br><span class="summary">Create backups before destructive changes. These chapters distinguish Local organization, storage maintenance, recovery and privacy.</span></td><td class="type">gopher-menu</td></tr>
 <tr><td class="icon-cell"><img class="icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg==" alt="(DIR)" width="20" height="22"></td><td class="label"><a href="Reference/index.html">Shortcuts, troubleshooting and development</a><br><span class="summary">Look up keyboard controls, action scope and diagnostic checks without changing the archive unnecessarily.</span></td><td class="type">gopher-menu</td></tr>
-<tr><td class="icon-cell"><img class="icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg==" alt="(DIR)" width="20" height="22"></td><td class="label"><a href="Screenshots/index.html">New light and dark screenshots</a><br><span class="summary">Explore the 1.5.0 desktop applications in 44 screenshots, alongside six views of the matching browser Previews and Demo.</span></td><td class="type">gopher-menu</td></tr>
+<tr><td class="icon-cell"><img class="icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg==" alt="(DIR)" width="20" height="22"></td><td class="label"><a href="Screenshots/index.html">New light and dark screenshots</a><br><span class="summary">Explore 45 desktop screenshots and eight browser Preview and Demo screenshots from 1.5.0. The galleries follow the manual&apos;s theme.</span></td><td class="type">gopher-menu</td></tr>
 <tr><td class="icon-cell"><img class="icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAmklEQVR42mNgGOyAEZtgaGjof3Sx1atXMxJjIBMxhuETx+tCmKYp85ZhKMxJiiLKpUzEGIYsTsilTMQYRoqhTNSO5ZFqICwpwJIGLkBM0mFCzwm4DEU2rKMk8j/RWQ9fkkA3rKJnOSPBMMTlHWwuw+ZSRlIDHZshyC4lOZaxeRPZErKSDT5DGSlJc9i8T1HCRncpNpdTzaVUAwC70VIcCYD4AQAAAABJRU5ErkJggg==" alt="(SEARCH)" width="20" height="22"></td><td class="label"><a href="_gopher/index.html">Search this manual</a></td><td class="type">site index</td></tr>
 <tr><td class="icon-cell"><img class="icon" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAmklEQVR42mNgGOyAEZtgaGjof3Sx1atXMxJjIBMxhuETx+tCmKYp85ZhKMxJiiLKpUzEGIYsTsilTMQYRoqhTNSO5ZFqICwpwJIGLkBM0mFCzwm4DEU2rKMk8j/RWQ9fkkA3rKJnOSPBMMTlHWwuw+ZSRlIDHZshyC4lOZaxeRPZErKSDT5DGSlJc9i8T1HCRncpNpdTzaVUAwC70VIcCYD4AQAAAABJRU5ErkJggg==" alt="(SEARCH)" width="20" height="22"></td><td class="label"><a href="_gopher/tags/index.html">Browse topic tags</a></td><td class="type">tag index</td></tr>
 </tbody></table>

@@ -4,7 +4,7 @@ function jsonSafe(mixed $value): string
 function xml(string $s): string { return htmlspecialchars($s,ENT_QUOTES|ENT_XML1|ENT_SUBSTITUTE,'UTF-8'); }
 function csp(bool $frame=false): string
 {
-    return "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'sha256-".base64_encode(hash('sha256',SEARCH_JS,true))."'; form-action 'self'; base-uri 'none'; object-src 'none'".($frame?"; frame-ancestors 'none'":'');
+    return "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'sha256-".base64_encode(hash('sha256',SEARCH_JS,true))."' 'sha256-".base64_encode(hash('sha256',THEME_JS,true))."'; form-action 'self'; base-uri 'none'; object-src 'none'".($frame?"; frame-ancestors 'none'":'');
 }
 function phrase(string $query,string $text): bool
 { return $query==='' || preg_match('~'.preg_quote($query,'~').'~iu',$text)===1; }
@@ -52,7 +52,7 @@ trait SiteFeatures
             if (!$indexed) { $omitted++; }
             $records[]=['path'=>$p,'title'=>$this->title($p),'kind'=>$kind,'description'=>$item['description'],
                 'tags'=>$item['tags'],'updated'=>$item['updated']?:$item['date'],'date'=>$item['date'],'author'=>$item['author'],
-                'text'=>$text,'body_indexed'=>$indexed,'size'=>$kind==='dir'?0:filesize($this->fs($p))];
+                'captureTheme'=>$this->screenshots[$p]['theme']??null,'text'=>$text,'body_indexed'=>$indexed,'size'=>$kind==='dir'?0:filesize($this->fs($p))];
         }
         $sorted=array_keys($records);
         usort($sorted,static fn($a,$b)=>strcmp($records[$a]['title'],$records[$b]['title'])?:strcmp($records[$a]['path'],$records[$b]['path']));
@@ -141,17 +141,116 @@ trait RendererFeatures
             $this->siblingCache[$parent]=[$paths,array_flip($paths)];
         }
         [$paths,$positions]=$this->siblingCache[$parent];
-        $i=$positions[$p]??null; if ($i===null) { return ''; } $links=[];
+        if (!isset($positions[$p])) { return ''; }
+        if (!isset($this->site->screenshots[$p])) { return $this->siblingLinks($paths,$positions[$p]); }
+        $out='';
+        foreach (['light','dark'] as $theme) {
+            $current=$p;
+            $record=$this->site->screenshots[$p];
+            if ($record['theme']!==$theme && isset($record['other'])) { $current=$record['other']; }
+            $visible=array_values(array_filter($paths,fn($file)=>$file===$current || ($this->site->screenshots[$file]['theme']??null)===$theme));
+            $out.='<div data-capture-theme="'.$theme.'">'.$this->siblingLinks($visible,array_search($current,$visible,true)).'</div>';
+        }
+        return $out;
+    }
+    private function siblingLinks(array $paths,int $i): string
+    {
+        $links=[];
         if ($i>0) { $prev=$paths[$i-1]; $links[]='<a rel="prev" href="'.esc($this->href($prev)).'">Previous: '.esc($this->site->title($prev)).'</a>'; }
         if ($i<count($paths)-1) { $next=$paths[$i+1]; $links[]='<a rel="next" href="'.esc($this->href($next)).'">Next: '.esc($this->site->title($next)).'</a>'; }
         return $links?'<nav class="siblings" aria-label="Adjacent files">'.implode(' · ',$links).'</nav>':'';
     }
-    private function contents(string $html): string
+    private function captureAttribute(string $path): string
+    {
+        $record=$this->site->screenshots[$path]??null;
+        return $record?' data-capture-theme="'.esc($record['theme']).'"':'';
+    }
+    private function capturePaths(string $path): array
+    {
+        $other=$this->site->screenshots[$path]['other']??null;
+        return $other?[$path,$other]:[$path];
+    }
+    private function captureTitle(string $path,string $fallback,bool $filename=false): string
+    {
+        $record=$this->site->screenshots[$path]??null;
+        if (!$record || !isset($record['other'])) { return esc($fallback); }
+        $out='';
+        foreach ($this->capturePaths($path) as $variant) {
+            $label=$filename?basename($variant):$this->site->screenshots[$variant]['title'];
+            $out.='<span'.$this->captureAttribute($variant).'>'.esc($label).'</span>';
+        }
+        return $out;
+    }
+    private function captureImage(string $path,bool $lazy): string
+    {
+        $r=$this->site->screenshots[$path];
+        return '<img src="'.esc($this->href($path,true)).'" alt="'.esc($r['alt']).'" width="'.(int)$r['width'].'" height="'.(int)$r['height'].'"'.($lazy?' loading="lazy"':'').' decoding="async">';
+    }
+    private function captureEmbed(string $path): string
+    {
+        $isGallery=str_starts_with($this->activePath,'Screenshots/');
+        $out='';
+        foreach ($this->capturePaths($path) as $variant) {
+            $record=$this->site->screenshots[$variant];
+            $out.='<span class="manual-capture"'.$this->captureAttribute($variant).'><a href="'.esc($this->href($variant)).'">'.$this->captureImage($variant,true).'</a>';
+            if ($isGallery) { $out.='<span class="capture-caption">'.esc($record['caption']).'</span>'; }
+            $out.='</span>';
+        }
+        return $out;
+    }
+    public function paragraph(string $html): string
+    {
+        $attribute='';
+        if (str_starts_with($html,'<span class="manual-capture"') && substr_count($html,'class="manual-capture"')===1
+            && preg_match('~^<span class="manual-capture"( data-capture-theme="(?:light|dark)")><a [^>]+><img [^>]+></a>(?:<span class="capture-caption">[^<]*</span>)?</span>$~D',$html,$match)) {
+            $attribute=$match[1];
+        }
+        return '<p'.$attribute.'>'.$html."</p>\n";
+    }
+    private function captureDetail(string $path): string
+    {
+        $out='';
+        foreach ($this->capturePaths($path) as $variant) {
+            $record=$this->site->screenshots[$variant];
+            $raw=esc($this->href($variant,true));
+            $out.='<div'.$this->captureAttribute($variant).'><p class="file-actions">[<a href="'.$raw.'" download="'.esc(basename($variant)).'">download original</a>] — '.number_format((float)filesize($this->site->fs($variant))).' bytes</p>';
+            $out.='<figure class="image-view"><a href="'.$raw.'">'.$this->captureImage($variant,false).'</a><figcaption>'.esc($record['caption']).'</figcaption></figure></div>';
+        }
+        $record=$this->site->screenshots[$path];
+        if (!isset($record['other'])) {
+            $opposite=$record['theme']==='light'?'dark':'light';
+            $out.='<p class="notice" data-capture-theme="'.$opposite.'">This screenshot was captured in '.esc($record['theme']).' mode. Choose that page appearance to see it here, or <a href="'.esc($this->href($path,true)).'">open the original PNG</a>.</p>';
+        }
+        return $out;
+    }
+    /** A capture-only heading should follow the appearance of the pictures beneath it. */
+    private function galleryHeadings(string &$html): array
+    {
+        $parts=preg_split('~(?=<h[1-6] id=")~',$html);
+        $themes=[];
+        foreach ($parts as $i=>&$part) {
+            if (!preg_match('~^<h([1-6]) id="([^"]+)">.*?</h\1>(.*)$~s',$part,$head)) { continue; }
+            $rest=trim($head[3]);
+            if ($rest==='' || !str_starts_with($rest,'<p data-capture-theme="')) { continue; }
+            $stripped=preg_replace('~<p data-capture-theme="(light|dark)">.*?</p>~s','',$rest);
+            if (trim($stripped)!=='') { continue; }
+            preg_match_all('~<p data-capture-theme="(light|dark)">~',$rest,$matches);
+            $modes=array_unique($matches[1]);
+            if (count($modes)===1) {
+                $themes[$head[2]]=$modes[0];
+                $part='<section data-capture-theme="'.$modes[0].'">'.$part.'</section>';
+            }
+        }
+        unset($part);
+        $html=implode('',$parts);
+        return $themes;
+    }
+    private function contents(string $html,array $headingThemes=[]): string
     {
         preg_match_all('~<h([1-6]) id="([^"]+)">(.*?)</h\1>~s',$html,$heads,PREG_SET_ORDER);
         if (count($heads)<3) { return ''; }
         $s='<details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul>';
-        foreach($heads as $h) { $s.='<li class="level-'.$h[1].'"><a href="#'.$h[2].'">'.esc(html_entity_decode(strip_tags($h[3]),ENT_QUOTES|ENT_HTML5,'UTF-8')).'</a></li>'; }
+        foreach($heads as $h) { $s.='<li class="level-'.$h[1].'"'.(isset($headingThemes[$h[2]])?' data-capture-theme="'.$headingThemes[$h[2]].'"':'').'><a href="#'.$h[2].'">'.esc(html_entity_decode(strip_tags($h[3]),ENT_QUOTES|ENT_HTML5,'UTF-8')).'</a></li>'; }
         return $s.'</ul></nav></details>';
     }
     public function validateFragments(): void

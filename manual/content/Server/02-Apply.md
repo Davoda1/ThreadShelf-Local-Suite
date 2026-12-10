@@ -34,18 +34,17 @@ Run the check command again after installation to verify the recognized installe
 
 ## 4. Build and start the server
 
-For a fresh source checkout, install the pinned upstream dependencies and build the server’s web client:
+For a fresh upstream source checkout, install the Suite’s verified stable backend dependencies. Start in the complete Suite source root with Node.js 26.15.0:
 
 ```sh
+node server-patch/stage-runtime.mjs ../ThreadShelf
 cd ../ThreadShelf
-npm ci
-npm run build:client
 npm start
 ```
 
-For an existing checkout with correctly installed dependencies, an unnecessary reinstall is not part of patch application. Use the upstream project’s documented commands and your established environment configuration.
+The staging command checks the upstream source and installs into a new `node_modules` directory. The supported upstream lockfiles include prerelease ONNX packages. Reader and Alternative use the HTTP backend directly. If you also serve the upstream browser interface, build that client separately with its own dependencies.
 
-The source server uses the TypeScript startup path. If your deployment runs compiled output, run `npm run build` after applying the patch and restart the existing compiled launch path. Editing source without rebuilding a compiled deployment leaves the old running behavior in place.
+For an existing deployment with correctly installed dependencies, keep its service configuration and data paths. If it runs compiled output, run `npm run build:server` from the server source directory after applying the patch, then restart the existing compiled launch path.
 
 For a container deployment, patch the source build context and rebuild/recreate the service while preserving the service’s environment, data volumes, mounts and port mappings. Do not start a second server on the same port.
 

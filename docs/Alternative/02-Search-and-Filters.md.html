@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-kDt4EvO5xMazwflNipb9XMDVcetFgNLH4FnHAOzVr2k=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>Alternative: browsing, search and filters — ThreadShelf Local Suite</title><meta name="description" content="Select Library, clear the search box and use Filters to choose the collection. With an empty query, the shelf lists conversations. The available browsing sorts are Recently updated, Oldest first, Title A–Z and Longest first.…"><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
-:root{color-scheme:light dark;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
-@media(prefers-color-scheme:dark){:root{--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src &apos;self&apos; data:; style-src &apos;unsafe-inline&apos;; script-src &apos;sha256-PrqNFjqi/3tocSDGd8onihulHl850n8HwXu9GEW4cHM=&apos; &apos;sha256-RY4Yw/ZkKXVawdk6ex8RnF8XcR0juZMj74StO/9TK8M=&apos;; form-action &apos;self&apos;; base-uri &apos;none&apos;; object-src &apos;none&apos;"><title>Alternative: browsing, search and filters — ThreadShelf Local Suite</title><meta name="description" content="Select Library, clear the search box and use Filters to choose the collection. With an empty query, the shelf lists conversations. The available browsing sorts are Recently updated, Oldest first, Title A–Z and Longest first.…"><link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAWCAYAAADAQbwGAAAAeUlEQVR42mNgGHGAEcYItlH7j0/h2iO3GIkxkAWZs2ZJC1ZFITE1RLuQhRjXEatm7ZFbjCzE2tyU4oZXvm7OLlQvT29KYWBgE8aqeM2q6XgNe33jLPYwRJYgFzBRO9mMGjhq4GAwEJ5TXj96xPDoyWvqGQjL3MMfAABu8h+7mmPgfAAAAABJRU5ErkJggg=="><style>/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
+:root{color-scheme:light;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
+:root[data-manual-theme=dark]{color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]){color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
 html{background:var(--bg);color:var(--fg)}
 body{margin:8px;font:16px "Times New Roman",Times,serif;background:var(--bg);color:var(--fg)}
 a{color:var(--link);text-decoration:underline}a:visited{color:var(--visited)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
@@ -41,8 +42,74 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 .contents{border-left:2px solid var(--rule);padding:.5em 1em;margin:1em 0}.contents summary{cursor:pointer;font-weight:bold}.contents ul{list-style:none;padding-left:0}.contents li{margin:.2em 0}.contents .level-2{padding-left:1em}.contents .level-3,.contents .level-4,.contents .level-5,.contents .level-6{padding-left:2em}
 .integrity code{display:block;overflow-wrap:anywhere;font-size:12px}.code-language{font-size:11px;color:var(--muted);margin-bottom:-.7em!important}.task{float:left;margin-right:.6em}.image-view figcaption{font:13px/1.6 monospace;margin:.5em 0}
 @media print{.pagination,.siblings,.integrity,footer,.file-actions{display:none}.contents{break-inside:avoid}img{max-height:80vh;object-fit:contain}.document,.intro{max-width:none}body{font-size:12pt}}
-</style><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/Alternative/02-Search-and-Filters.md.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="../_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="../_gopher/rss.xml"></head><body id="_gh-top">
-<a class="skip" href="#_gh-main">Skip to content</a><h1>Alternative: browsing, search and filters</h1><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">server top</a> / <a href="index.html">Alternative</a> / 02-Search-and-Filters.md</nav><main id="_gh-main" tabindex="-1"><p class="notice">Select Library, clear the search box and use Filters to choose the collection. With an empty query, the shelf lists conversations. The available browsing sorts are Recently updated, Oldest first, Title A–Z and Longest first.…</p><p class="notice">Tags: <a href="../_gopher/tags/b59b72be37f30c7aa30ce458ed9284d6af6a7a180de2b0081d384d944017387b.html">Alternative</a></p><p class="file-actions">[<a href="../_gopher/files/be8ea4e1f9fc882d3f867dd14ce626595f467ae7f2900fcc974abde82115dfa2.txt" download="02-Search-and-Filters.md">download original</a>] [<a href="../_gopher/files/be8ea4e1f9fc882d3f867dd14ce626595f467ae7f2900fcc974abde82115dfa2.txt">view raw text</a>] — 3,816 bytes</p><div class="document markdown"><details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul><li class="level-1"><a href="#alternative-browsing-search-and-filters">Alternative: browsing, search and filters</a></li><li class="level-2"><a href="#browse-without-a-query">Browse without a query</a></li><li class="level-2"><a href="#text-search">Text search</a></li><li class="level-2"><a href="#semantic-search">Semantic search</a></li><li class="level-2"><a href="#collection-role-and-ordering">Collection, role and ordering</a></li><li class="level-2"><a href="#pagination-and-exact-totals">Pagination and exact totals</a></li><li class="level-2"><a href="#save-and-revisit-a-query">Save and revisit a query</a></li></ul></nav></details><h1 id="alternative-browsing-search-and-filters">Alternative: browsing, search and filters</h1>
+
+.theme-control{display:block;width:fit-content;margin-left:auto;font:13px/1.5 monospace}
+.manual-capture,.capture-caption{display:block}.capture-caption{margin-top:.25em}
+:root[data-manual-theme=light] [data-capture-theme=dark],
+:root[data-manual-theme=dark] [data-capture-theme=light]{display:none!important}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=light]{display:none!important}}
+@media not all and (prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=dark]{display:none!important}}
+@media print{.theme-control{display:none}}
+</style><script>(() => {
+  'use strict';
+  const key = 'threadshelf-manual-theme';
+  const media = matchMedia('(prefers-color-scheme: dark)');
+  const root = document.documentElement;
+  const offline = location.protocol === 'file:';
+  const modes = ['system', 'light', 'dark'];
+  let storage;
+  try { storage = window.localStorage; } catch {}
+  let preference = 'system';
+  function apply(value) {
+    preference = modes.includes(value) ? value : 'system';
+    if (preference === 'system') delete root.dataset.manualTheme;
+    else root.dataset.manualTheme = preference;
+    const select = document.getElementById('manual-theme');
+    if (select) select.value = preference;
+    window.dispatchEvent(new Event('manual-theme-change'));
+  }
+  function stored() {
+    try { return storage?.getItem(key); } catch { return null; }
+  }
+  function carry(url) {
+    url.searchParams.set('appearance', preference);
+    return url;
+  }
+  apply((offline && new URL(location.href).searchParams.get('appearance')) || stored());
+  if (offline) {
+    // File origins can scope storage to one document. Keep relative offline navigation portable.
+    const addPreference = event => {
+      const link = event.target.closest?.('a[href]');
+      if (!link || link.hasAttribute('download') || link.getAttribute('href').startsWith('#')) return;
+      const url = new URL(link.href);
+      if (url.protocol === 'file:' && /\.html$/i.test(url.pathname)) link.href = carry(url).href;
+    };
+    document.addEventListener('click', addPreference, true);
+    document.addEventListener('auxclick', addPreference, true);
+    document.addEventListener('contextmenu', addPreference, true);
+  }
+  document.addEventListener('DOMContentLoaded', () => {
+    const select = document.getElementById('manual-theme');
+    if (!select) return;
+    select.value = preference;
+    select.parentElement.hidden = false;
+    select.addEventListener('change', () => {
+      apply(select.value);
+      try { storage?.setItem(key, preference); } catch {}
+      if (offline) {
+        try { history.replaceState(null, '', carry(new URL(location.href))); } catch {}
+      }
+    });
+  });
+  media.addEventListener('change', () => {
+    if (preference === 'system') window.dispatchEvent(new Event('manual-theme-change'));
+  });
+  window.addEventListener('storage', event => {
+    if (event.key === key || event.key === null) apply(stored());
+  });
+})();
+</script><link rel="canonical" href="https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/Alternative/02-Search-and-Filters.md.html"><link rel="alternate" type="application/atom+xml" title="Atom feed" href="../_gopher/atom.xml"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="../_gopher/rss.xml"></head><body id="_gh-top">
+<a class="skip" href="#_gh-main">Skip to content</a><label class="theme-control" hidden>Page appearance <select id="manual-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><h1>Alternative: browsing, search and filters</h1><nav class="breadcrumbs" aria-label="Breadcrumb"><a href="../index.html">server top</a> / <a href="index.html">Alternative</a> / 02-Search-and-Filters.md</nav><main id="_gh-main" tabindex="-1"><p class="notice">Select Library, clear the search box and use Filters to choose the collection. With an empty query, the shelf lists conversations. The available browsing sorts are Recently updated, Oldest first, Title A–Z and Longest first.…</p><p class="notice">Tags: <a href="../_gopher/tags/b59b72be37f30c7aa30ce458ed9284d6af6a7a180de2b0081d384d944017387b.html">Alternative</a></p><p class="file-actions">[<a href="../_gopher/files/be8ea4e1f9fc882d3f867dd14ce626595f467ae7f2900fcc974abde82115dfa2.txt" download="02-Search-and-Filters.md">download original</a>] [<a href="../_gopher/files/be8ea4e1f9fc882d3f867dd14ce626595f467ae7f2900fcc974abde82115dfa2.txt">view raw text</a>] — 3,816 bytes</p><div class="document markdown"><details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul><li class="level-1"><a href="#alternative-browsing-search-and-filters">Alternative: browsing, search and filters</a></li><li class="level-2"><a href="#browse-without-a-query">Browse without a query</a></li><li class="level-2"><a href="#text-search">Text search</a></li><li class="level-2"><a href="#semantic-search">Semantic search</a></li><li class="level-2"><a href="#collection-role-and-ordering">Collection, role and ordering</a></li><li class="level-2"><a href="#pagination-and-exact-totals">Pagination and exact totals</a></li><li class="level-2"><a href="#save-and-revisit-a-query">Save and revisit a query</a></li></ul></nav></details><h1 id="alternative-browsing-search-and-filters">Alternative: browsing, search and filters</h1>
 <h2 id="browse-without-a-query">Browse without a query</h2>
 <p>Select <strong>Library</strong>, clear the search box and use <strong>Filters</strong> to choose the collection. With an empty query, the shelf lists conversations. The available browsing sorts are <strong>Recently updated</strong>, <strong>Oldest first</strong>, <strong>Title A–Z</strong> and <strong>Longest first</strong>. Use the page arrows to move through the list.</p>
 <p>A title, source file and conversation identity may differ. Two equal titles do not mean duplicate conversations. Collection choice narrows the available source, while a content search can produce several matching passages from the same conversation.</p>

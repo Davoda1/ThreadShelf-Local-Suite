@@ -31,7 +31,7 @@ The Windows executable is unsigned. Native packages contain the application runt
 
 The search extension is detected automatically. It provides complete cursor-paged results with exact totals. Stock ThreadShelf search remains usable with an explicit best-50 limitation. If a result snapshot expires, restart the search from the first page. The app does not install server patches or change server configuration.
 
-To explore without a server, select **Explore demo**. Fourteen synthetic conversations include three conversational guides, rich-rendering showcases, and an archived Grok/ChatGPT compatibility example. The demo semantic mode is a labelled approximation and makes no server requests.
+To explore without a server, select **Explore demo**. Thirteen synthetic conversations include three conversational guides, rich-rendering showcases, and an archived Grok/ChatGPT compatibility example. The demo semantic mode is a labelled approximation and makes no server requests.
 
 ## Read and organize
 

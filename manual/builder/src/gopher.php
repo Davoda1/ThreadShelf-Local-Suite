@@ -9,6 +9,7 @@ namespace GopherHTTP;
 
 const VERSION = '3.0.0';
 const CSS = '__GH_CSS__';
+const THEME_JS = '__GH_THEME_JS__';
 const SEARCH_JS = '__GH_SEARCH_JS__';
 const ICONS_JSON = '__GH_ICONS_JSON__';
 const PROJECT = 'gopher-http';
@@ -107,6 +108,7 @@ final class Site
 {
     use SiteFeatures;
     public readonly string $root;
+    public readonly array $screenshots;
     public array $config = [
         'site_name' => 'Gopher', 'gopher_host' => 'localhost', 'gopher_port' => 70,
         'external_gopher' => 'disabled', 'max_text_bytes' => 2097152,
@@ -121,6 +123,8 @@ final class Site
     public array $warnings = [];
     public function __construct(string $root)
     {
+        $captures=getenv('GOPHER_SCREENSHOTS');
+        $this->screenshots=$captures?json_decode($captures,true,16,JSON_THROW_ON_ERROR):[];
         $real = realpath($root);
         if ($real === false || !is_dir($real) || !is_readable($real)) { throw new Failure('The content directory is unavailable.', 503); }
         $this->root = rtrim(str_replace('\\', '/', $real), '/');
@@ -566,7 +570,7 @@ final class Markdown
                 if ($i+1<$count && preg_match('/^\s*(?:=+|-+)\s*$/',$lines[$i+1])) { break; }
                 $paragraph[]=$lines[$i++];
             }
-            $out.='<p>'.$this->inline(implode("\n",$paragraph))."</p>\n";
+            $out.=$this->renderer->paragraph($this->inline(implode("\n",$paragraph)));
         }
         return $out;
     }
@@ -605,6 +609,7 @@ final class Renderer
         try {
             $p=contentPath($base,$u['path']??'',true); $kind=$this->site->kind($p);
             if ($fragment!=='' && !$image) { $this->fragments[]=[$p,rawurldecode(substr($fragment,1))]; }
+            if ($image && isset($this->site->screenshots[$p])) { return $this->captureEmbed($p); }
             if ($image && $kind==='image') { return '<img src="'.esc($this->href($p,true)).'" alt="'.esc('(IMAGE) '.$label).'" loading="lazy" decoding="async">'; }
             return '<a href="'.esc($this->href($p).$fragment).'">'.($image?'(IMAGE) ':'').$labelHtml.'</a>';
         } catch (Failure) {
@@ -618,7 +623,7 @@ final class Renderer
         $bits=['<a href="'.esc($this->href('')).'">server top</a>']; $prefix=''; $parts=explode('/',$p);
         foreach($parts as $i=>$part) {
             $prefix=joined($prefix,$part);
-            $bits[]=$i===count($parts)-1?esc($part):'<a href="'.esc($this->href($prefix)).'">'.esc($part).'</a>';
+            $bits[]=$i===count($parts)-1?$this->captureTitle($p,$part,true):'<a href="'.esc($this->href($prefix)).'">'.esc($part).'</a>';
         }
         return '<nav class="breadcrumbs" aria-label="Breadcrumb">'.implode(' / ',$bits).'</nav>';
     }
@@ -634,7 +639,7 @@ final class Renderer
             $description=$r['description']??(isset($r['path']) && $this->site->config['show_details']?$this->site->item($r['path'])['description']:'');
             if ($description!=='') { $label.='<br><span class="summary">'.esc($description).'</span>'; }
             $icon=$info?'':'<img class="icon" src="'.esc($icons[in_array($kind,['markdown','tags'],true)?($kind==='tags'?'search':'file'):$kind]).'" alt="('.$tag.')" width="20" height="22">';
-            $out.='<tr'.($info?' class="info"':'').'><td class="icon-cell">'.$icon.'</td><td class="label">'.($label===''?'&#160;':$label).'</td><td class="type">'.($this->site->config['show_types']?esc($type):'')."</td></tr>\n";
+            $out.='<tr'.$this->captureAttribute($r['path']??'').($info?' class="info"':'').'><td class="icon-cell">'.$icon.'</td><td class="label">'.($label===''?'&#160;':$label).'</td><td class="type">'.($this->site->config['show_types']?esc($type):'')."</td></tr>\n";
         }
         return $out."</tbody></table>\n";
     }
@@ -642,20 +647,20 @@ final class Renderer
     {
         try { $s=$this->site->text($p); }
         catch (Failure $e) { if (in_array($e->status,[413,415],true)) { return '<p class="notice">'.esc($e->getMessage()).'</p>'; } throw $e; }
-        if ($this->site->kind($p)==='markdown') { $html=(new Markdown($this,parentPath($p)))->render($s); return '<div class="'.$class.' markdown">'.($class==='document'?$this->contents($html):'').$html.'</div>'; }
+        if ($this->site->kind($p)==='markdown') { $html=(new Markdown($this,parentPath($p)))->render($s); $themes=str_starts_with($p,'Screenshots/')?$this->galleryHeadings($html):[]; return '<div class="'.$class.' markdown">'.($class==='document'?$this->contents($html,$themes):'').$html.'</div>'; }
         return '<div class="'.$class.'"><pre class="plain">'.esc($s).'</pre></div>';
     }
     private int $activePage=1;
     private function layout(string $title,string $body,string $p='',bool $index=false): string
     {
         $favicon=json_decode(ICONS_JSON,true)['dir']; $desc=$this->site->item($p)['description']?:$this->site->config['description'];
-        $html='<!doctype html>' . "\n" . '<html lang="'.esc($this->site->config['language']).'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="'.esc(csp()).'"><title>'.esc($title.($title!==$this->site->config['site_name']?' — '.$this->site->config['site_name']:'')).'</title><meta name="description" content="'.esc($desc).'"><link rel="icon" type="image/png" href="'.esc($favicon).'"><style>'.CSS.'</style>';
+        $html='<!doctype html>' . "\n" . '<html lang="'.esc($this->site->config['language']).'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="'.esc(csp()).'"><title>'.esc($title.($title!==$this->site->config['site_name']?' — '.$this->site->config['site_name']:'')).'</title><meta name="description" content="'.esc($desc).'"><link rel="icon" type="image/png" href="'.esc($favicon).'"><style>'.CSS.'</style><script>'.THEME_JS.'</script>';
         if ($this->site->config['base_url']!=='') {
             if ($this->static || !$index) { $canonical=$this->static?$this->site->config['base_url'].encodePath($this->current):$this->absolute($p).($this->activePage>1?($p===''?'?':'&').'page='.$this->activePage:''); $html.='<link rel="canonical" href="'.esc($canonical).'">'; }
             $html.='<link rel="alternate" type="application/atom+xml" title="Atom feed" href="'.esc($this->generatedHref('atom')).'"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="'.esc($this->generatedHref('rss')).'">';
         }
         $html.='</head><body id="_gh-top">' . "\n";
-        $html.='<a class="skip" href="#_gh-main">Skip to content</a><h1>'.esc($title).'</h1>'.($index?'':$this->breadcrumbs($p)).'<main id="_gh-main" tabindex="-1">'.$body.'</main><hr><footer>';
+        $html.='<a class="skip" href="#_gh-main">Skip to content</a><label class="theme-control" hidden>Page appearance <select id="manual-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><h1>'.$this->captureTitle($p,$title).'</h1>'.($index?'':$this->breadcrumbs($p)).'<main id="_gh-main" tabindex="-1">'.$body.'</main><hr><footer>';
         $links=['<a href="'.esc($this->href('')).'">server top</a>'];
         if ($p!=='') { $links[]='<a href="'.esc($this->href(parentPath($p))).'">parent directory</a>'; }
         $links[]='<a href="'.esc($this->indexHref()).'">site index / search</a>';
@@ -677,6 +682,8 @@ final class Renderer
             if ($intro!==null && $number===1) { $body.=$this->document($intro,'intro'); }
             $pager=$this->pager($p,$number,$count);
             $body.=$pager.$this->rows(array_slice($this->site->menu($p),($number-1)*$this->site->config['page_size'],$this->site->config['page_size'])).$pager;
+        } elseif (isset($this->site->screenshots[$p])) {
+            $body.=$this->captureDetail($p);
         } else {
             $body.='<p class="file-actions">[<a href="'.esc($this->href($p,true)).'" download="'.esc(basename($p)).'">download original</a>]';
             if (in_array($kind,['file','markdown'],true)) { $body.=' [<a href="'.esc($this->href($p,true)).'">view raw text</a>]'; }
@@ -690,7 +697,7 @@ final class Renderer
         $item=$this->site->item($p); $extra='';
         if ($item['description']!=='') { $extra.='<p class="notice">'.esc($item['description']).'</p>'; }
         if ($item['tags']) { $extra.='<p class="notice">Tags: '.implode(' · ',array_map(fn($tag)=>'<a href="'.esc($this->tagsHref($tag)).'">'.esc($tag).'</a>',$item['tags'])).'</p>'; }
-        $html=$this->layout($this->site->title($p),$extra.$this->extras($p).$body.$this->siblings($p),$p);
+        $html=$this->layout($this->site->title($p),(isset($this->site->screenshots[$p])?'':$extra.$this->extras($p)).$body.$this->siblings($p),$p);
         if ($number===1) { preg_match_all('/\bid="([^"]+)"/',$html,$ids); $this->pageIds[$p]=array_fill_keys(array_map(static fn($id)=>html_entity_decode($id,ENT_QUOTES|ENT_HTML5,'UTF-8'),$ids[1]),true); }
         return $html;
     }

@@ -9,8 +9,9 @@ namespace GopherHTTP;
 
 const VERSION = '3.0.0';
 const CSS = '/* Gopher HTTP 3.0.0: compact directory styling; no webfonts. */
-:root{color-scheme:light dark;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
-@media(prefers-color-scheme:dark){:root{--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
+:root{color-scheme:light;--bg:#fff;--fg:#111;--link:#0000ee;--visited:#551a8b;--rule:#777;--muted:#444}
+:root[data-manual-theme=dark]{color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]){color-scheme:dark;--bg:#181a1a;--fg:#eee;--link:#309cff;--visited:#c29aff;--rule:#aaa;--muted:#c3c3c3}}
 html{background:var(--bg);color:var(--fg)}
 body{margin:8px;font:16px "Times New Roman",Times,serif;background:var(--bg);color:var(--fg)}
 a{color:var(--link);text-decoration:underline}a:visited{color:var(--visited)}a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid currentColor;outline-offset:3px}
@@ -50,6 +51,73 @@ button{cursor:pointer;padding:.3em .7em;min-height:30px}select{max-width:100%;pa
 .contents{border-left:2px solid var(--rule);padding:.5em 1em;margin:1em 0}.contents summary{cursor:pointer;font-weight:bold}.contents ul{list-style:none;padding-left:0}.contents li{margin:.2em 0}.contents .level-2{padding-left:1em}.contents .level-3,.contents .level-4,.contents .level-5,.contents .level-6{padding-left:2em}
 .integrity code{display:block;overflow-wrap:anywhere;font-size:12px}.code-language{font-size:11px;color:var(--muted);margin-bottom:-.7em!important}.task{float:left;margin-right:.6em}.image-view figcaption{font:13px/1.6 monospace;margin:.5em 0}
 @media print{.pagination,.siblings,.integrity,footer,.file-actions{display:none}.contents{break-inside:avoid}img{max-height:80vh;object-fit:contain}.document,.intro{max-width:none}body{font-size:12pt}}
+
+.theme-control{display:block;width:fit-content;margin-left:auto;font:13px/1.5 monospace}
+.manual-capture,.capture-caption{display:block}.capture-caption{margin-top:.25em}
+:root[data-manual-theme=light] [data-capture-theme=dark],
+:root[data-manual-theme=dark] [data-capture-theme=light]{display:none!important}
+@media(prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=light]{display:none!important}}
+@media not all and (prefers-color-scheme:dark){:root:not([data-manual-theme]) [data-capture-theme=dark]{display:none!important}}
+@media print{.theme-control{display:none}}
+';
+const THEME_JS = '(() => {
+  \'use strict\';
+  const key = \'threadshelf-manual-theme\';
+  const media = matchMedia(\'(prefers-color-scheme: dark)\');
+  const root = document.documentElement;
+  const offline = location.protocol === \'file:\';
+  const modes = [\'system\', \'light\', \'dark\'];
+  let storage;
+  try { storage = window.localStorage; } catch {}
+  let preference = \'system\';
+  function apply(value) {
+    preference = modes.includes(value) ? value : \'system\';
+    if (preference === \'system\') delete root.dataset.manualTheme;
+    else root.dataset.manualTheme = preference;
+    const select = document.getElementById(\'manual-theme\');
+    if (select) select.value = preference;
+    window.dispatchEvent(new Event(\'manual-theme-change\'));
+  }
+  function stored() {
+    try { return storage?.getItem(key); } catch { return null; }
+  }
+  function carry(url) {
+    url.searchParams.set(\'appearance\', preference);
+    return url;
+  }
+  apply((offline && new URL(location.href).searchParams.get(\'appearance\')) || stored());
+  if (offline) {
+    // File origins can scope storage to one document. Keep relative offline navigation portable.
+    const addPreference = event => {
+      const link = event.target.closest?.(\'a[href]\');
+      if (!link || link.hasAttribute(\'download\') || link.getAttribute(\'href\').startsWith(\'#\')) return;
+      const url = new URL(link.href);
+      if (url.protocol === \'file:\' && /\\.html$/i.test(url.pathname)) link.href = carry(url).href;
+    };
+    document.addEventListener(\'click\', addPreference, true);
+    document.addEventListener(\'auxclick\', addPreference, true);
+    document.addEventListener(\'contextmenu\', addPreference, true);
+  }
+  document.addEventListener(\'DOMContentLoaded\', () => {
+    const select = document.getElementById(\'manual-theme\');
+    if (!select) return;
+    select.value = preference;
+    select.parentElement.hidden = false;
+    select.addEventListener(\'change\', () => {
+      apply(select.value);
+      try { storage?.setItem(key, preference); } catch {}
+      if (offline) {
+        try { history.replaceState(null, \'\', carry(new URL(location.href))); } catch {}
+      }
+    });
+  });
+  media.addEventListener(\'change\', () => {
+    if (preference === \'system\') window.dispatchEvent(new Event(\'manual-theme-change\'));
+  });
+  window.addEventListener(\'storage\', event => {
+    if (event.key === key || event.key === null) apply(stored());
+  });
+})();
 ';
 const SEARCH_JS = '(()=>{\'use strict\';
 const host=document.getElementById(\'search-data\'),form=document.getElementById(\'search-form\');
@@ -65,8 +133,9 @@ function read(){try{const p=new URLSearchParams(location.search);q.value=(p.get(
 function update(write=false){
 const query=Array.from(q.value.trim()).slice(0,200).join(\'\');q.value=query;
 const re=query?new RegExp(escape(query),\'iu\'):null;let found=[];
+const theme=document.documentElement.dataset.manualTheme||(matchMedia(\'(prefers-color-scheme:dark)\').matches?\'dark\':\'light\');
 for(let i=0;i<data.records.length;i++){
- const r=data.records[i];if(!query&&!r.path)continue;if(kind.value&&r.kind!==kind.value)continue;if(tag.value&&!r.tags.includes(tag.value))continue;
+ const r=data.records[i];if(r.captureTheme&&r.captureTheme!==theme)continue;if(!query&&!r.path)continue;if(kind.value&&r.kind!==kind.value)continue;if(tag.value&&!r.tags.includes(tag.value))continue;
  let score=0;for(const [key,weight]of Object.entries({title:8,path:6,description:4,tags:3,text:1})){const t=key===\'tags\'?r.tags.join(\' \'):r[key];if(re&&re.test(t))score+=weight}
  if(re&&!score)continue;found.push({...r,score,ordinal:i});
 }
@@ -87,11 +156,12 @@ pager.replaceChildren();if(pages>1){
  const button=(label,target)=>{const b=el(\'button\',label);b.type=\'button\';b.addEventListener(\'click\',()=>{page=target;update(true);status.scrollIntoView({block:\'nearest\'});status.focus({preventScroll:true})});return b};
  if(page>1)pager.append(button(\'Previous\',page-1));pager.append(el(\'span\',` Page ${page} of ${pages} `));if(page<pages)pager.append(button(\'Next\',page+1));
 }
-if(write)try{const params=new URLSearchParams({index:\'1\'});if(query)params.set(\'q\',query);if(kind.value)params.set(\'kind\',kind.value);if(tag.value)params.set(\'filter_tag\',tag.value);if(sort.value!==\'relevance\')params.set(\'sort\',sort.value);if(page>1)params.set(\'page\',String(page));history.replaceState(null,\'\',location.pathname+\'?\'+params.toString()+location.hash)}catch{}
+if(write)try{const params=new URLSearchParams({index:\'1\'});const appearance=new URLSearchParams(location.search).get(\'appearance\');if(appearance)params.set(\'appearance\',appearance);if(query)params.set(\'q\',query);if(kind.value)params.set(\'kind\',kind.value);if(tag.value)params.set(\'filter_tag\',tag.value);if(sort.value!==\'relevance\')params.set(\'sort\',sort.value);if(page>1)params.set(\'page\',String(page));history.replaceState(null,\'\',location.pathname+\'?\'+params.toString()+location.hash)}catch{}
 }
 status.tabIndex=-1;form.hidden=false;read();update();
 form.addEventListener(\'submit\',e=>{e.preventDefault();page=1;update(true)});
 for(const control of [kind,tag,sort])control.addEventListener(\'change\',()=>{page=1;update(true)});
+addEventListener(\'manual-theme-change\',()=>{page=1;update()});
 addEventListener(\'popstate\',()=>{read();update()});
 })();
 ';
@@ -193,7 +263,7 @@ function jsonSafe(mixed $value): string
 function xml(string $s): string { return htmlspecialchars($s,ENT_QUOTES|ENT_XML1|ENT_SUBSTITUTE,'UTF-8'); }
 function csp(bool $frame=false): string
 {
-    return "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'sha256-".base64_encode(hash('sha256',SEARCH_JS,true))."'; form-action 'self'; base-uri 'none'; object-src 'none'".($frame?"; frame-ancestors 'none'":'');
+    return "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'sha256-".base64_encode(hash('sha256',SEARCH_JS,true))."' 'sha256-".base64_encode(hash('sha256',THEME_JS,true))."'; form-action 'self'; base-uri 'none'; object-src 'none'".($frame?"; frame-ancestors 'none'":'');
 }
 function phrase(string $query,string $text): bool
 { return $query==='' || preg_match('~'.preg_quote($query,'~').'~iu',$text)===1; }
@@ -241,7 +311,7 @@ trait SiteFeatures
             if (!$indexed) { $omitted++; }
             $records[]=['path'=>$p,'title'=>$this->title($p),'kind'=>$kind,'description'=>$item['description'],
                 'tags'=>$item['tags'],'updated'=>$item['updated']?:$item['date'],'date'=>$item['date'],'author'=>$item['author'],
-                'text'=>$text,'body_indexed'=>$indexed,'size'=>$kind==='dir'?0:filesize($this->fs($p))];
+                'captureTheme'=>$this->screenshots[$p]['theme']??null,'text'=>$text,'body_indexed'=>$indexed,'size'=>$kind==='dir'?0:filesize($this->fs($p))];
         }
         $sorted=array_keys($records);
         usort($sorted,static fn($a,$b)=>strcmp($records[$a]['title'],$records[$b]['title'])?:strcmp($records[$a]['path'],$records[$b]['path']));
@@ -330,17 +400,116 @@ trait RendererFeatures
             $this->siblingCache[$parent]=[$paths,array_flip($paths)];
         }
         [$paths,$positions]=$this->siblingCache[$parent];
-        $i=$positions[$p]??null; if ($i===null) { return ''; } $links=[];
+        if (!isset($positions[$p])) { return ''; }
+        if (!isset($this->site->screenshots[$p])) { return $this->siblingLinks($paths,$positions[$p]); }
+        $out='';
+        foreach (['light','dark'] as $theme) {
+            $current=$p;
+            $record=$this->site->screenshots[$p];
+            if ($record['theme']!==$theme && isset($record['other'])) { $current=$record['other']; }
+            $visible=array_values(array_filter($paths,fn($file)=>$file===$current || ($this->site->screenshots[$file]['theme']??null)===$theme));
+            $out.='<div data-capture-theme="'.$theme.'">'.$this->siblingLinks($visible,array_search($current,$visible,true)).'</div>';
+        }
+        return $out;
+    }
+    private function siblingLinks(array $paths,int $i): string
+    {
+        $links=[];
         if ($i>0) { $prev=$paths[$i-1]; $links[]='<a rel="prev" href="'.esc($this->href($prev)).'">Previous: '.esc($this->site->title($prev)).'</a>'; }
         if ($i<count($paths)-1) { $next=$paths[$i+1]; $links[]='<a rel="next" href="'.esc($this->href($next)).'">Next: '.esc($this->site->title($next)).'</a>'; }
         return $links?'<nav class="siblings" aria-label="Adjacent files">'.implode(' · ',$links).'</nav>':'';
     }
-    private function contents(string $html): string
+    private function captureAttribute(string $path): string
+    {
+        $record=$this->site->screenshots[$path]??null;
+        return $record?' data-capture-theme="'.esc($record['theme']).'"':'';
+    }
+    private function capturePaths(string $path): array
+    {
+        $other=$this->site->screenshots[$path]['other']??null;
+        return $other?[$path,$other]:[$path];
+    }
+    private function captureTitle(string $path,string $fallback,bool $filename=false): string
+    {
+        $record=$this->site->screenshots[$path]??null;
+        if (!$record || !isset($record['other'])) { return esc($fallback); }
+        $out='';
+        foreach ($this->capturePaths($path) as $variant) {
+            $label=$filename?basename($variant):$this->site->screenshots[$variant]['title'];
+            $out.='<span'.$this->captureAttribute($variant).'>'.esc($label).'</span>';
+        }
+        return $out;
+    }
+    private function captureImage(string $path,bool $lazy): string
+    {
+        $r=$this->site->screenshots[$path];
+        return '<img src="'.esc($this->href($path,true)).'" alt="'.esc($r['alt']).'" width="'.(int)$r['width'].'" height="'.(int)$r['height'].'"'.($lazy?' loading="lazy"':'').' decoding="async">';
+    }
+    private function captureEmbed(string $path): string
+    {
+        $isGallery=str_starts_with($this->activePath,'Screenshots/');
+        $out='';
+        foreach ($this->capturePaths($path) as $variant) {
+            $record=$this->site->screenshots[$variant];
+            $out.='<span class="manual-capture"'.$this->captureAttribute($variant).'><a href="'.esc($this->href($variant)).'">'.$this->captureImage($variant,true).'</a>';
+            if ($isGallery) { $out.='<span class="capture-caption">'.esc($record['caption']).'</span>'; }
+            $out.='</span>';
+        }
+        return $out;
+    }
+    public function paragraph(string $html): string
+    {
+        $attribute='';
+        if (str_starts_with($html,'<span class="manual-capture"') && substr_count($html,'class="manual-capture"')===1
+            && preg_match('~^<span class="manual-capture"( data-capture-theme="(?:light|dark)")><a [^>]+><img [^>]+></a>(?:<span class="capture-caption">[^<]*</span>)?</span>$~D',$html,$match)) {
+            $attribute=$match[1];
+        }
+        return '<p'.$attribute.'>'.$html."</p>\n";
+    }
+    private function captureDetail(string $path): string
+    {
+        $out='';
+        foreach ($this->capturePaths($path) as $variant) {
+            $record=$this->site->screenshots[$variant];
+            $raw=esc($this->href($variant,true));
+            $out.='<div'.$this->captureAttribute($variant).'><p class="file-actions">[<a href="'.$raw.'" download="'.esc(basename($variant)).'">download original</a>] — '.number_format((float)filesize($this->site->fs($variant))).' bytes</p>';
+            $out.='<figure class="image-view"><a href="'.$raw.'">'.$this->captureImage($variant,false).'</a><figcaption>'.esc($record['caption']).'</figcaption></figure></div>';
+        }
+        $record=$this->site->screenshots[$path];
+        if (!isset($record['other'])) {
+            $opposite=$record['theme']==='light'?'dark':'light';
+            $out.='<p class="notice" data-capture-theme="'.$opposite.'">This screenshot was captured in '.esc($record['theme']).' mode. Choose that page appearance to see it here, or <a href="'.esc($this->href($path,true)).'">open the original PNG</a>.</p>';
+        }
+        return $out;
+    }
+    /** A capture-only heading should follow the appearance of the pictures beneath it. */
+    private function galleryHeadings(string &$html): array
+    {
+        $parts=preg_split('~(?=<h[1-6] id=")~',$html);
+        $themes=[];
+        foreach ($parts as $i=>&$part) {
+            if (!preg_match('~^<h([1-6]) id="([^"]+)">.*?</h\1>(.*)$~s',$part,$head)) { continue; }
+            $rest=trim($head[3]);
+            if ($rest==='' || !str_starts_with($rest,'<p data-capture-theme="')) { continue; }
+            $stripped=preg_replace('~<p data-capture-theme="(light|dark)">.*?</p>~s','',$rest);
+            if (trim($stripped)!=='') { continue; }
+            preg_match_all('~<p data-capture-theme="(light|dark)">~',$rest,$matches);
+            $modes=array_unique($matches[1]);
+            if (count($modes)===1) {
+                $themes[$head[2]]=$modes[0];
+                $part='<section data-capture-theme="'.$modes[0].'">'.$part.'</section>';
+            }
+        }
+        unset($part);
+        $html=implode('',$parts);
+        return $themes;
+    }
+    private function contents(string $html,array $headingThemes=[]): string
     {
         preg_match_all('~<h([1-6]) id="([^"]+)">(.*?)</h\1>~s',$html,$heads,PREG_SET_ORDER);
         if (count($heads)<3) { return ''; }
         $s='<details class="contents" open><summary>On this page</summary><nav aria-label="Document contents"><ul>';
-        foreach($heads as $h) { $s.='<li class="level-'.$h[1].'"><a href="#'.$h[2].'">'.esc(html_entity_decode(strip_tags($h[3]),ENT_QUOTES|ENT_HTML5,'UTF-8')).'</a></li>'; }
+        foreach($heads as $h) { $s.='<li class="level-'.$h[1].'"'.(isset($headingThemes[$h[2]])?' data-capture-theme="'.$headingThemes[$h[2]].'"':'').'><a href="#'.$h[2].'">'.esc(html_entity_decode(strip_tags($h[3]),ENT_QUOTES|ENT_HTML5,'UTF-8')).'</a></li>'; }
         return $s.'</ul></nav></details>';
     }
     public function validateFragments(): void
@@ -435,6 +604,7 @@ final class Site
 {
     use SiteFeatures;
     public readonly string $root;
+    public readonly array $screenshots;
     public array $config = [
         'site_name' => 'Gopher', 'gopher_host' => 'localhost', 'gopher_port' => 70,
         'external_gopher' => 'disabled', 'max_text_bytes' => 2097152,
@@ -449,6 +619,8 @@ final class Site
     public array $warnings = [];
     public function __construct(string $root)
     {
+        $captures=getenv('GOPHER_SCREENSHOTS');
+        $this->screenshots=$captures?json_decode($captures,true,16,JSON_THROW_ON_ERROR):[];
         $real = realpath($root);
         if ($real === false || !is_dir($real) || !is_readable($real)) { throw new Failure('The content directory is unavailable.', 503); }
         $this->root = rtrim(str_replace('\\', '/', $real), '/');
@@ -894,7 +1066,7 @@ final class Markdown
                 if ($i+1<$count && preg_match('/^\s*(?:=+|-+)\s*$/',$lines[$i+1])) { break; }
                 $paragraph[]=$lines[$i++];
             }
-            $out.='<p>'.$this->inline(implode("\n",$paragraph))."</p>\n";
+            $out.=$this->renderer->paragraph($this->inline(implode("\n",$paragraph)));
         }
         return $out;
     }
@@ -933,6 +1105,7 @@ final class Renderer
         try {
             $p=contentPath($base,$u['path']??'',true); $kind=$this->site->kind($p);
             if ($fragment!=='' && !$image) { $this->fragments[]=[$p,rawurldecode(substr($fragment,1))]; }
+            if ($image && isset($this->site->screenshots[$p])) { return $this->captureEmbed($p); }
             if ($image && $kind==='image') { return '<img src="'.esc($this->href($p,true)).'" alt="'.esc('(IMAGE) '.$label).'" loading="lazy" decoding="async">'; }
             return '<a href="'.esc($this->href($p).$fragment).'">'.($image?'(IMAGE) ':'').$labelHtml.'</a>';
         } catch (Failure) {
@@ -946,7 +1119,7 @@ final class Renderer
         $bits=['<a href="'.esc($this->href('')).'">server top</a>']; $prefix=''; $parts=explode('/',$p);
         foreach($parts as $i=>$part) {
             $prefix=joined($prefix,$part);
-            $bits[]=$i===count($parts)-1?esc($part):'<a href="'.esc($this->href($prefix)).'">'.esc($part).'</a>';
+            $bits[]=$i===count($parts)-1?$this->captureTitle($p,$part,true):'<a href="'.esc($this->href($prefix)).'">'.esc($part).'</a>';
         }
         return '<nav class="breadcrumbs" aria-label="Breadcrumb">'.implode(' / ',$bits).'</nav>';
     }
@@ -962,7 +1135,7 @@ final class Renderer
             $description=$r['description']??(isset($r['path']) && $this->site->config['show_details']?$this->site->item($r['path'])['description']:'');
             if ($description!=='') { $label.='<br><span class="summary">'.esc($description).'</span>'; }
             $icon=$info?'':'<img class="icon" src="'.esc($icons[in_array($kind,['markdown','tags'],true)?($kind==='tags'?'search':'file'):$kind]).'" alt="('.$tag.')" width="20" height="22">';
-            $out.='<tr'.($info?' class="info"':'').'><td class="icon-cell">'.$icon.'</td><td class="label">'.($label===''?'&#160;':$label).'</td><td class="type">'.($this->site->config['show_types']?esc($type):'')."</td></tr>\n";
+            $out.='<tr'.$this->captureAttribute($r['path']??'').($info?' class="info"':'').'><td class="icon-cell">'.$icon.'</td><td class="label">'.($label===''?'&#160;':$label).'</td><td class="type">'.($this->site->config['show_types']?esc($type):'')."</td></tr>\n";
         }
         return $out."</tbody></table>\n";
     }
@@ -970,20 +1143,20 @@ final class Renderer
     {
         try { $s=$this->site->text($p); }
         catch (Failure $e) { if (in_array($e->status,[413,415],true)) { return '<p class="notice">'.esc($e->getMessage()).'</p>'; } throw $e; }
-        if ($this->site->kind($p)==='markdown') { $html=(new Markdown($this,parentPath($p)))->render($s); return '<div class="'.$class.' markdown">'.($class==='document'?$this->contents($html):'').$html.'</div>'; }
+        if ($this->site->kind($p)==='markdown') { $html=(new Markdown($this,parentPath($p)))->render($s); $themes=str_starts_with($p,'Screenshots/')?$this->galleryHeadings($html):[]; return '<div class="'.$class.' markdown">'.($class==='document'?$this->contents($html,$themes):'').$html.'</div>'; }
         return '<div class="'.$class.'"><pre class="plain">'.esc($s).'</pre></div>';
     }
     private int $activePage=1;
     private function layout(string $title,string $body,string $p='',bool $index=false): string
     {
         $favicon=json_decode(ICONS_JSON,true)['dir']; $desc=$this->site->item($p)['description']?:$this->site->config['description'];
-        $html='<!doctype html>' . "\n" . '<html lang="'.esc($this->site->config['language']).'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="'.esc(csp()).'"><title>'.esc($title.($title!==$this->site->config['site_name']?' — '.$this->site->config['site_name']:'')).'</title><meta name="description" content="'.esc($desc).'"><link rel="icon" type="image/png" href="'.esc($favicon).'"><style>'.CSS.'</style>';
+        $html='<!doctype html>' . "\n" . '<html lang="'.esc($this->site->config['language']).'"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark"><meta http-equiv="Content-Security-Policy" content="'.esc(csp()).'"><title>'.esc($title.($title!==$this->site->config['site_name']?' — '.$this->site->config['site_name']:'')).'</title><meta name="description" content="'.esc($desc).'"><link rel="icon" type="image/png" href="'.esc($favicon).'"><style>'.CSS.'</style><script>'.THEME_JS.'</script>';
         if ($this->site->config['base_url']!=='') {
             if ($this->static || !$index) { $canonical=$this->static?$this->site->config['base_url'].encodePath($this->current):$this->absolute($p).($this->activePage>1?($p===''?'?':'&').'page='.$this->activePage:''); $html.='<link rel="canonical" href="'.esc($canonical).'">'; }
             $html.='<link rel="alternate" type="application/atom+xml" title="Atom feed" href="'.esc($this->generatedHref('atom')).'"><link rel="alternate" type="application/rss+xml" title="RSS feed" href="'.esc($this->generatedHref('rss')).'">';
         }
         $html.='</head><body id="_gh-top">' . "\n";
-        $html.='<a class="skip" href="#_gh-main">Skip to content</a><h1>'.esc($title).'</h1>'.($index?'':$this->breadcrumbs($p)).'<main id="_gh-main" tabindex="-1">'.$body.'</main><hr><footer>';
+        $html.='<a class="skip" href="#_gh-main">Skip to content</a><label class="theme-control" hidden>Page appearance <select id="manual-theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><h1>'.$this->captureTitle($p,$title).'</h1>'.($index?'':$this->breadcrumbs($p)).'<main id="_gh-main" tabindex="-1">'.$body.'</main><hr><footer>';
         $links=['<a href="'.esc($this->href('')).'">server top</a>'];
         if ($p!=='') { $links[]='<a href="'.esc($this->href(parentPath($p))).'">parent directory</a>'; }
         $links[]='<a href="'.esc($this->indexHref()).'">site index / search</a>';
@@ -1005,6 +1178,8 @@ final class Renderer
             if ($intro!==null && $number===1) { $body.=$this->document($intro,'intro'); }
             $pager=$this->pager($p,$number,$count);
             $body.=$pager.$this->rows(array_slice($this->site->menu($p),($number-1)*$this->site->config['page_size'],$this->site->config['page_size'])).$pager;
+        } elseif (isset($this->site->screenshots[$p])) {
+            $body.=$this->captureDetail($p);
         } else {
             $body.='<p class="file-actions">[<a href="'.esc($this->href($p,true)).'" download="'.esc(basename($p)).'">download original</a>]';
             if (in_array($kind,['file','markdown'],true)) { $body.=' [<a href="'.esc($this->href($p,true)).'">view raw text</a>]'; }
@@ -1018,7 +1193,7 @@ final class Renderer
         $item=$this->site->item($p); $extra='';
         if ($item['description']!=='') { $extra.='<p class="notice">'.esc($item['description']).'</p>'; }
         if ($item['tags']) { $extra.='<p class="notice">Tags: '.implode(' · ',array_map(fn($tag)=>'<a href="'.esc($this->tagsHref($tag)).'">'.esc($tag).'</a>',$item['tags'])).'</p>'; }
-        $html=$this->layout($this->site->title($p),$extra.$this->extras($p).$body.$this->siblings($p),$p);
+        $html=$this->layout($this->site->title($p),(isset($this->site->screenshots[$p])?'':$extra.$this->extras($p)).$body.$this->siblings($p),$p);
         if ($number===1) { preg_match_all('/\bid="([^"]+)"/',$html,$ids); $this->pageIds[$p]=array_fill_keys(array_map(static fn($id)=>html_entity_decode($id,ENT_QUOTES|ENT_HTML5,'UTF-8'),$ids[1]),true); }
         return $html;
     }

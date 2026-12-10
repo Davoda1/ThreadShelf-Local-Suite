@@ -78,4 +78,4 @@ An exported code or writing block retains its original content for copying. JSON
 
 ## Icons in saved layouts
 
-To add the complete 2,457-icon catalogue from your matching exported `chat.html`, open **Settings → Reading & appearance → Export viewer icons** and choose **Import viewer icons…**. The desktop apps include 2,280 icons and share the imported catalogue on the same computer under your user profile.
+To add the complete 2,457-icon catalogue, open **Settings → Reading & appearance → Export viewer icons**, choose **Import viewer icons…**, and select the standalone viewer `index.html` from a supported OpenAI export. The desktop apps include 2,280 icons and share the imported catalogue on the same computer under your user profile.

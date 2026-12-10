@@ -63,9 +63,10 @@ underscore-prefixed assets when using branch-based GitHub Pages. See
 
 ## Screenshot provenance
 
-The galleries show 44 screenshots from the 1.5.0 desktop applications and six from
-their matching offline Previews and Demo. The desktop set covers 18 Reader views,
-13 Analytics views and 13 Alternative views. Every capture uses synthetic data.
+This edition’s galleries contain 53 screenshots from version 1.5.0. The 45 native
+screenshots comprise 19 from Reader, 13 from Analytics and 13 from Alternative.
+Eight browser screenshots show the Reader and Analytics Previews and the
+Alternative Demo. Every capture uses synthetic data.
 
 Read `SCREENSHOTS.md` for the capture methods and `content/Screenshots/` for the
 illustrated workflows. `capture-1.5.0.json` identifies the sources, capture

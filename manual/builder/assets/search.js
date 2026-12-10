@@ -12,8 +12,9 @@ function read(){try{const p=new URLSearchParams(location.search);q.value=(p.get(
 function update(write=false){
 const query=Array.from(q.value.trim()).slice(0,200).join('');q.value=query;
 const re=query?new RegExp(escape(query),'iu'):null;let found=[];
+const theme=document.documentElement.dataset.manualTheme||(matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light');
 for(let i=0;i<data.records.length;i++){
- const r=data.records[i];if(!query&&!r.path)continue;if(kind.value&&r.kind!==kind.value)continue;if(tag.value&&!r.tags.includes(tag.value))continue;
+ const r=data.records[i];if(r.captureTheme&&r.captureTheme!==theme)continue;if(!query&&!r.path)continue;if(kind.value&&r.kind!==kind.value)continue;if(tag.value&&!r.tags.includes(tag.value))continue;
  let score=0;for(const [key,weight]of Object.entries({title:8,path:6,description:4,tags:3,text:1})){const t=key==='tags'?r.tags.join(' '):r[key];if(re&&re.test(t))score+=weight}
  if(re&&!score)continue;found.push({...r,score,ordinal:i});
 }
@@ -34,10 +35,11 @@ pager.replaceChildren();if(pages>1){
  const button=(label,target)=>{const b=el('button',label);b.type='button';b.addEventListener('click',()=>{page=target;update(true);status.scrollIntoView({block:'nearest'});status.focus({preventScroll:true})});return b};
  if(page>1)pager.append(button('Previous',page-1));pager.append(el('span',` Page ${page} of ${pages} `));if(page<pages)pager.append(button('Next',page+1));
 }
-if(write)try{const params=new URLSearchParams({index:'1'});if(query)params.set('q',query);if(kind.value)params.set('kind',kind.value);if(tag.value)params.set('filter_tag',tag.value);if(sort.value!=='relevance')params.set('sort',sort.value);if(page>1)params.set('page',String(page));history.replaceState(null,'',location.pathname+'?'+params.toString()+location.hash)}catch{}
+if(write)try{const params=new URLSearchParams({index:'1'});const appearance=new URLSearchParams(location.search).get('appearance');if(appearance)params.set('appearance',appearance);if(query)params.set('q',query);if(kind.value)params.set('kind',kind.value);if(tag.value)params.set('filter_tag',tag.value);if(sort.value!=='relevance')params.set('sort',sort.value);if(page>1)params.set('page',String(page));history.replaceState(null,'',location.pathname+'?'+params.toString()+location.hash)}catch{}
 }
 status.tabIndex=-1;form.hidden=false;read();update();
 form.addEventListener('submit',e=>{e.preventDefault();page=1;update(true)});
 for(const control of [kind,tag,sort])control.addEventListener('change',()=>{page=1;update(true)});
+addEventListener('manual-theme-change',()=>{page=1;update()});
 addEventListener('popstate',()=>{read();update()});
 })();
