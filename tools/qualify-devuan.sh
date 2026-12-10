@@ -28,8 +28,10 @@ actual=$(gpg --homedir "$stage/gpg" --batch --with-colons --show-keys "$stage/ke
   awk -F: '$1=="pub"{nextf=1; next} nextf && $1=="fpr"{print $10; nextf=0}')
 [[ "$actual" == "$fingerprint" ]]
 gpg --batch --dearmor < "$stage/key.asc" > "$stage/devuan.gpg"
-mmdebstrap --variant=minbase --architectures=amd64 --keyring="$stage/devuan.gpg" \
-  --include=openrc,sysvinit-core,dbus-x11,xauth,xvfb,sway,swaybg,fonts-dejavu-core,libgl1-mesa-dri,python3,ca-certificates \
+# minbase adds every Priority: required package, including sysv-rc. Devuan's
+# sysvinit-core accepts OpenRC as its service manager when selected explicitly.
+mmdebstrap --variant=apt --architectures=amd64 --keyring="$stage/devuan.gpg" \
+  --include=openrc,sysvinit-core,passwd,dbus-x11,xauth,xvfb,sway,swaybg,fonts-dejavu-core,libgl1-mesa-dri,python3,ca-certificates \
   excalibur "$root" http://deb.devuan.org/merged
 install -m 644 "$stage/devuan.gpg" "$root/etc/apt/trusted.gpg.d/devuan-excalibur.gpg"
 mkdir -p "$root"/{work,inputs,outputs,sys,proc,dev}

@@ -18,7 +18,16 @@ gpg() {
     echo 'pub:::::::::'; echo 'fpr:::::::::9F8D6C74DE661075FD171BE3B3982868D104092C'
   else cat; fi
 }
-mmdebstrap() { mkdir -p "$root/etc/apt/trusted.gpg.d" "$root/usr/local/bin"; }
+mmdebstrap() {
+  local arg packages=""
+  [[ " $* " == *" --variant=apt "* ]] || return 92
+  for arg in "$@"; do
+    if [[ $arg == --include=* ]]; then packages=,${arg#--include=},; fi
+  done
+  for arg in openrc sysvinit-core passwd; do [[ $packages == *",$arg,"* ]] || return 93; done
+  [[ $packages != *,sysv-rc,* ]] || return 94
+  mkdir -p "$root/etc/apt/trusted.gpg.d" "$root/usr/local/bin"
+}
 mount() { [[ " $* " != *" $root/outputs "* ]]; }
 mountpoint() { return 1; }
 chown() { echo 'unexpected host ownership change' >&2; return 90; }
