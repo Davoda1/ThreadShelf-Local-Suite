@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { ZipReader, Uint8ArrayReader, Uint8ArrayWriter } from '@zip.js/zip.js';
 import { downloadArtifact, initializeProxy } from '@electron/get';
+import { resolveRuntimeArchive } from './electron-runtime-cache.mjs';
 import { releaseFilename } from './release-filenames.mjs';
 import { selectedElectronVersion, assertSelectedNode } from './runtime-policy.mjs';
 import { writeVerifiedRuntimeExecutable, verifyRuntimeExecutable } from './runtime-executable.mjs';
@@ -176,15 +177,19 @@ async function verifyCopiedTree(source, destination, excluded = [], allowFileLin
 }
 async function getRuntime(platform) {
   const name = `electron-v${electronVersion}-${platform}-x64.zip`;
-  const cached = path.join(runtimeCache, name);
-  if (exists(cached)) {
-    const sums = await fsp.readFile(path.join(runtimeCache, 'SHASUMS256.txt'), 'utf8');
-    const line = sums.split(/\r?\n/).find(x => x.trim().split(/\s+/)[1]?.replace(/^\*/, '') === name);
-    if (!line || hash(await fsp.readFile(cached)) !== line.split(/\s+/)[0]) throw new Error(`Cached Electron SHA256 mismatch: ${name}`);
-    return cached;
-  }
-  if (process.env.HTTPS_PROXY || process.env.HTTP_PROXY) { process.env.ELECTRON_GET_USE_PROXY = '1'; initializeProxy(); }
-  return downloadArtifact({ version: electronVersion, artifactName: 'electron', platform, arch: 'x64', cacheRoot: runtimeCache });
+  // The integrity-pinned Electron npm archive includes the release's official
+  // checksums, including when installation deliberately skips the binary.
+  const official = JSON.parse(await fsp.readFile(new URL('../node_modules/electron/checksums.json', import.meta.url), 'utf8'));
+  const pinnedSums = official[name] ? Object.entries(official).map(([file, sha]) => `${sha} *${file}\n`).join('') : null;
+  const download = options => {
+    if (process.env.HTTPS_PROXY || process.env.HTTP_PROXY) { process.env.ELECTRON_GET_USE_PROXY = '1'; initializeProxy(); }
+    return downloadArtifact({version:electronVersion, cacheRoot:runtimeCache, ...options});
+  };
+  return resolveRuntimeArchive({
+    directory: runtimeCache, name, pinnedSums,
+    fetchSums: async () => fsp.readFile(await download({artifactName:'SHASUMS256.txt', isGeneric:true}), 'utf8'),
+    fetchArchive: () => download({artifactName:'electron', platform, arch:'x64'}),
+  });
 }
 async function prepareDependencies(platform) {
   const location = path.join(staging, `deps-${platform}-x64`);

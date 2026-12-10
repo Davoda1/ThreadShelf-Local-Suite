@@ -88,6 +88,24 @@ class TtsPackaging(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, 'Runtime package contains script'):
             VALIDATE.no_launchers(['launch.py'])
 
+    def test_icon_importer_is_limited_to_the_reviewed_bytes_and_exact_runtime_path(self):
+        import hashlib
+        source = VALIDATE.ICON_HELPER
+        packaged = 'resources/app/' + source
+        expected = VALIDATE.expected_files()
+        original = (VALIDATE.ROOT / source).read_bytes()
+        self.assertEqual(expected[source], hashlib.sha256(original).hexdigest())
+        for prefix in ('', 'opt/threadshelf-local-alternative/'):
+            with self.subTest(prefix=prefix):
+                path = prefix + packaged
+                VALIDATE.no_launchers([path], prefix)
+                VALIDATE.parity({path: original}.__getitem__, prefix + 'resources/app/', {source: expected[source]})
+                with self.assertRaisesRegex(AssertionError, 'Packaged source mismatch'):
+                    VALIDATE.parity({path: original + b'\n'}.__getitem__, prefix + 'resources/app/', {source: expected[source]})
+                for wrong in ('other/' + path, path.replace('/core/', '/other/'), path + '.cmd', path.upper()):
+                    with self.assertRaisesRegex(AssertionError, 'Runtime package contains script'):
+                        VALIDATE.no_launchers([wrong], prefix)
+
     def test_source_excludes_prepared_payloads(self):
         original = BUILD.ROOT
         self.addCleanup(setattr, BUILD, 'ROOT', original)

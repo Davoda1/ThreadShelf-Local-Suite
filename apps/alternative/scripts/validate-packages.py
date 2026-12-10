@@ -20,6 +20,7 @@ SLUG = 'threadshelf-local-alternative'
 VERSION = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))['version']
 PREFIX = f'ThreadShelf-Local-Alternative-{VERSION}'
 APP_ROOTS = ('core', 'renderer', 'assets', 'vendor', 'licenses')
+ICON_HELPER = 'core/extract-viewer-icons.py'
 
 def build_module():
     spec = importlib.util.spec_from_file_location('alternative_build', ROOT / 'scripts/build.py')
@@ -39,8 +40,12 @@ def document_links(document_path, data, names):
         assert exists, f'Broken packaged document link: {document_path} -> {target}'
 
 def expected_files():
-    return {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
-            for name in build_module().production_file_paths()}
+    expected = {name: hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
+                for name in build_module().production_file_paths()}
+    provenance = json.loads((ROOT / 'docs/Source-Provenance.json').read_bytes())
+    if expected.get(ICON_HELPER) != provenance['rendering']['sha256'][ICON_HELPER]:
+        raise AssertionError('The production icon importer differs from its reviewed source digest')
+    return expected
 
 def parity(read, prefix, expected):
     for name, sha in expected.items():
@@ -58,11 +63,12 @@ def verify_mermaid_bundle(app):
         raise ValueError('Packaged Mermaid bundle does not match the dependency manifest')
     return {'bytes': len(bundle), 'sha256': sha, 'matchesDependencyManifest': True}
 
-def no_launchers(names):
+def no_launchers(names, runtime_prefix=''):
+    icon_helper = runtime_prefix + 'resources/app/' + ICON_HELPER
     for name in names:
         cpu_worker = name.endswith('/resources/app/tts/cpu/voice_light.py') or name == 'resources/app/tts/cpu/voice_light.py'
         cpu_payload = '/resources/tts-assets/' in '/' + name
-        if name.endswith(('.sh', '.cmd', '.bat', '.ps1', '.py')) and not (cpu_worker or cpu_payload):
+        if name.lower().endswith(('.sh', '.cmd', '.bat', '.ps1', '.py')) and not (cpu_worker or cpu_payload or name == icon_helper):
             raise AssertionError(f'Runtime package contains script: {name}')
         if any(f'/vendor/{directory}/' in name for directory in ('build', 'highlight-source', 'reader-source')):
             raise AssertionError('Build-only tooling leaked into runtime')
@@ -218,7 +224,7 @@ def main():
                 tar_entry_type(member, None, None)
                 if member.isfile() or member.issym():
                     data_names.append(name)
-                no_launchers([name])
+                no_launchers([name], f'opt/{SLUG}/')
                 assert member.uid == 0 and member.gid == 0
                 runtime_relative = name.removeprefix(f'opt/{SLUG}/')
                 if member.isfile() and name.startswith(f'opt/{SLUG}/') and runtime_relative in linux_hashes:
