@@ -42,7 +42,7 @@
   },
   "packageManager": "npm@12.2.2",
   "overrides": {
-    "minimatch": "11.0.2",
-    "glob": "14.0.3"
+    "minimatch": "11.0.12",
+    "glob": "14.0.9"
   }
 }

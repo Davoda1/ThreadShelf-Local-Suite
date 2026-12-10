@@ -8,18 +8,18 @@
   },
   "versions": {
     "mermaid": "12.2.0",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "katex": "0.19.1",
     "esbuild": "0.28.2"
   },
   "bundle": {
     "file": "mermaid.min.js",
-    "bytes": 5504893,
-    "sha256": "c92d6ff986d851ec1a53b3424f8f90492f7fbdd85c2ba606a6ec833ab69a40d9",
+    "bytes": 5506910,
+    "sha256": "71f0c4c5afe57faadc7db897023c9f83ca2a2fd1d67df0ad76a0bd7ea2a60286",
     "externalImports": 0
   },
-  "packageLockSha256": "74364ee2b4c19f342e1e7e62adad4caf257837216bec9f86063a262ff1386aea",
-  "buildRecipeSha256": "a8222ff01710d72fc01d672dcf5d8b3bc18b0fc7acce8eca9e87c766c92cf050",
+  "packageLockSha256": "ffa308e7a690ee579b41bdb675098a43f8d3fd77188bf4e9ce5756d8bf13e399",
+  "buildRecipeSha256": "42377c505fc5cc21cf4b43dbe7f0f718a82947bca0aca40a33bc52eceb8f98fd",
   "packages": [
     {
       "name": "@braintree/sanitize-url",
@@ -671,7 +671,7 @@
     },
     {
       "name": "dompurify",
-      "version": "3.4.17",
+      "version": "3.5.1",
       "license": "(MPL-2.0 OR Apache-2.0)",
       "licenseFiles": [
         {

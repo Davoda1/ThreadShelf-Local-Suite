@@ -16,7 +16,7 @@
     "test": "node test.mjs"
   },
   "dependencies": {
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.1",
     "katex": "0.19.1",
     "mermaid": "12.2.0"
   },

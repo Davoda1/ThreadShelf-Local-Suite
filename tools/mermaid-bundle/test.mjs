@@ -141,7 +141,7 @@ app.on('window-all-closed', () => app.quit());
     } finally { delete Object.prototype.trust; }
     return results;
   });
-  assert.deepEqual(security, { dompurify: '3.4.17', katex: '0.19.1', hookRemovedHandler: true, rawtextRejected: true, inheritedTrustRejected: true });
+  assert.deepEqual(security, { dompurify: '3.5.1', katex: '0.19.1', hookRemovedHandler: true, rawtextRejected: true, inheritedTrustRejected: true });
   passed.push('DOMPurify detached-hook regression', 'DOMPurify rawtext-root regression', 'KaTeX inherited-trust regression');
   assert.deepEqual(requests, [], 'All diagram rendering must remain offline');
   passed.push('No network requests', 'Reader and Alternative bundles identical');

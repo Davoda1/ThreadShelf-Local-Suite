@@ -1,6 +1,6 @@
 # Shared offline Mermaid renderer
 
-Reader and Alternative use the same committed `mermaid.min.js`. This recipe rebuilds the renderer from the upstream Mermaid core modules and locked npm dependencies. It builds Mermaid **12.2.0** with **DOMPurify 3.4.17** and **KaTeX 0.19.1**. No manual editing of minified dependency code is required.
+Reader and Alternative use the same committed `mermaid.min.js`. This recipe rebuilds the renderer from the upstream Mermaid core modules and locked npm dependencies. It builds Mermaid **12.2.0** with **DOMPurify 3.5.1** and **KaTeX 0.19.1**. No manual editing of minified dependency code is required.
 
 These versions address DOMPurify advisories [GHSA-55q2-fjhq-7xh7](https://github.com/advisories/GHSA-55q2-fjhq-7xh7) and [GHSA-6688-9rhm-gjv2](https://github.com/advisories/GHSA-6688-9rhm-gjv2), and KaTeX advisory [GHSA-238p-pmpm-9mq7](https://github.com/advisories/GHSA-238p-pmpm-9mq7). This bundle ships in application release **1.3.0**. The applications explicitly select classic diagram appearance, Dagre layout, 200-pixel label wrapping, and content-sized flowchart/state nodes to preserve their existing behavior across Mermaid 12's changed defaults. Diagram security settings and repair behavior remain unchanged.
 
