@@ -82,3 +82,7 @@ apps/alternative/renderer/demo-data.js -text
 apps/alternative/vendor/marked.umd.js -text
 apps/reader/licenses/Export-Viewer-Notices.txt -text
 apps/alternative/vendor/licenses/Export-Viewer-Notices.txt -text
+
+# Preserve the complete frozen website payload and offline manual ZIP member bytes.
+/docs/** -text
+/maintainer/verification/1.5.0/manual-payload-sha256.txt text eol=lf

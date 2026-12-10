@@ -76,3 +76,16 @@ test('wrapped code preserves every trailing newline and never becomes an authore
   renderExportBlock(node, { document: doc, renderCode(text, language) { rendered.push({text, language}); return ''; } });
   assert.deepEqual(rendered, [{text:body, language:'powershell'}]);
 });
+
+test('mixed archive line endings retain literal code and exact neighboring rich records', () => {
+  const fenced = '```text\r\n<box>literal A</box>\r<box>literal B</box>\n```';
+  const indented = '    <box>indented A</box>\r\n    <box>indented B</box>';
+  const wrapped = '<CodeBlock language="text">first\r\nsecond\rthird\n</CodeBlock>';
+  const sibling = '<box><text>after the fence</text></box>';
+  const source = ['before\rnew line',fenced,indented,wrapped,sibling].join('\r\n\n');
+  const prepared = prepareRichMarkdown(source);
+  const items = [...prepared.records.values()];
+  assert.deepEqual(items.map(item=>item.source), [wrapped,sibling]);
+  assert.equal(items[0].text, 'first\r\nsecond\rthird\n');
+  assert.ok(prepared.content.includes(fenced) && prepared.content.includes(indented));
+});

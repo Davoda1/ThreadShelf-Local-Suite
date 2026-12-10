@@ -54,7 +54,13 @@ test('inconsistent checklist expressions, unsupported behavior or invalid select
 });
 
 test('complete checklist source stays literal inside fenced and indented code', () => {
-  for (const code of ['```text\n'+source+'\n```', source.split('\n').map(line=>'    '+line).join('\n')]) {
-    assert.deepEqual(records(code), []);
+  for (const ending of ['\n','\r\n','\r']) {
+    const lines = source.split(/\r\n?|\n/);
+    const fenced = '```text\n'+lines.join(ending)+'\r\n```';
+    for (const code of [fenced, lines.map(line=>'    '+line).join(ending)]) {
+      const result = prepareRichMarkdown(code);
+      assert.deepEqual([...result.records.values()], []);
+      assert.equal(result.content, code);
+    }
   }
 });

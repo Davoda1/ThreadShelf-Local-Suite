@@ -66,6 +66,9 @@ jobs:
         run: |
           node --test apps/reader/tests/esm-module-specifier.test.mjs
           node tools/check-browser-driver.mjs
+      - name: Check literal code and line endings with the shipped Markdown renderer
+        if: matrix.app == 'reader' || matrix.app == 'alternative'
+        run: node --test apps/alternative/test/shared-export-bundle.test.cjs
       - name: Prepare Linux display and ordinary Chromium sandbox
         if: runner.os == 'Linux'
         working-directory: tools/mermaid-bundle

@@ -503,11 +503,15 @@ class ReleaseAssemblyTests(unittest.TestCase):
             self.write_json(repository / 'apps' / app / 'package.json', {'name': app, 'version': self.version})
         self.write_json(repository / 'tools/release-versions.json', dict.fromkeys(release.APPS, self.version))
         (repository / 'docs').mkdir()
-        (repository / 'docs/index.html').write_text('<title>Synthetic offline manual</title>')
+        (repository / 'docs/index.html').write_bytes(b'<title>Synthetic offline manual</title>\n')
         def git(*args):
             return subprocess.check_output(['git', *args], cwd=repository, text=True, stderr=subprocess.DEVNULL).strip()
         git('init'); git('config', 'user.name', 'Synthetic Fixture'); git('config', 'user.email', 'fixture@example.invalid')
-        git('add', '.'); git('commit', '-m', 'Synthetic release fixture'); git('tag', 'v1.4.0')
+        git('add', '.')
+        with patch.dict(os.environ, {'GIT_COMMITTER_DATE': '2001-07-14T12:00:00Z'}):
+            git('commit', '-m', 'Synthetic release fixture')
+        git('tag', 'v1.4.0')
+        git('config', 'core.autocrlf', 'true')
         self.commit = git('rev-parse', 'HEAD')
         self.populate()
         (repository / 'untracked-private.txt').write_text('must not enter source archives')
@@ -524,7 +528,8 @@ class ReleaseAssemblyTests(unittest.TestCase):
             self.assertFalse(any('untracked-private' in name for name in archive.namelist()))
             self.assertIn('ThreadShelf-Local-Suite-1.4.0-Source/apps/reader/package.json', archive.namelist())
         with zipfile.ZipFile(output / 'ThreadShelf-Local-Suite-1.4.0-Manual.zip') as archive:
-            self.assertEqual(archive.read('ThreadShelf-Local-Suite-1.4.0-Manual/index.html'), b'<title>Synthetic offline manual</title>')
+            self.assertEqual(archive.read('ThreadShelf-Local-Suite-1.4.0-Manual/index.html'), b'<title>Synthetic offline manual</title>\n')
+            self.assertEqual(archive.getinfo('ThreadShelf-Local-Suite-1.4.0-Manual/index.html').date_time[:2], (2001, 7))
             self.assertFalse(any('apps/' in name for name in archive.namelist()))
         with self.assertRaisesRegex(ValueError, 'application version'):
             release.version_for_tag('v1.3.0', repository)

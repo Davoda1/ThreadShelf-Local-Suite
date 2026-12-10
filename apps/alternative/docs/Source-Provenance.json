@@ -23,7 +23,7 @@
     "iconProvenance": "vendor/licenses/Viewer-Icon-Provenance.json",
     "sha256": {
       "vendor/reader-source/shared/image-request.js": "20727bd8b956ea86e97e38e73dff23db5b5b765397e71d1fb907af9bf4a320f7",
-      "vendor/reader-source/shared/rich-parser.js": "af32a7ab11cd264ea3e02ebc48f286563424b92f5cf4a457ca1514daa56ac73c",
+      "vendor/reader-source/shared/rich-parser.js": "ebe182dc34494bad42d4b797f0e1358d70ca93aabbbaac7f0a71f83eae7d8b83",
       "vendor/reader-source/shared/rich-charts.js": "3a8e032998412a16f56ba60e9de8f357571f6045e970b7b0ef277778bb0d6402",
       "vendor/reader-source/shared/rich-expressions.js": "07098bdf9da330f57bf17e681b6041085b2f70160b2d5850f8acb5a2801b8420",
       "vendor/reader-source/shared/rich-products.js": "4119d57ac1277f8a1d71461545a95c9fc151cc33b4010660f85a6233804fd363",
@@ -32,7 +32,7 @@
       "vendor/reader-source/shared/grok-renderer.js": "264de6255159b44d5e4b0cc6f511f0c9a362cabc8f79ccc6e5de5acd7378ad3a",
       "vendor/reader-source/shared/official-icon-data.js": "7cacd4fe1c79601ebb6a97daa5cb9a188b987170c5cdb35111404734435dfb93",
       "vendor/reader-source/shared/rich-form-models.js": "55e73d8cf400953474c9fe904a3f42444cd11cdf4f8449b34e0bf6e0bbd3bd72",
-      "vendor/reader-source/shared/rich-export-blocks.js": "5d290b47018e8b64f13198879d1e717c0892dc34e6387e1fa8d57d13aba39a5b",
+      "vendor/reader-source/shared/rich-export-blocks.js": "4e382cfd1df72a29e5707d14eff3163cb64bf2a8354ca79a4cbdd987b0c0918b",
       "vendor/reader-source/shared/safe-html.js": "9f0ca19dd7b4b1c76a7520e75923be06a9012f639a78b371b16f2cfa00543e1f",
       "vendor/reader-source/shared/rich-renderer.js": "75261103c4a9468765c67cd9f3bd9a3f09cd21c6ec27462f45bc91c665b183a6",
       "vendor/reader-source/shared/official-icons.js": "7f5e125937dbb2d7386a407cc22fb9f0c317907077fa8b3619d49b0663dba403",
@@ -43,7 +43,7 @@
       "renderer/rich-compat.css": "6e3795440b0e7323ea81d7a8995b42baece1d6ec65dac8eb47bcdca70ef6729e",
       "renderer/demo-data.js": "82db6fd3283d0b659403bca537fcf3eba5517a69189c80c03a8525f4fc4d1a73",
       "vendor/marked.umd.js": "37cbf86d5a315ddec5bfdbe48e4faa381d58f15bd1fc8d2b304d7dd72adff6bb",
-      "vendor/reader-rich.js": "bb98166921a6cdb5596563b67e2b79aeaf5c71d3b3b0106ce9ac4c07b8bfe7c5",
+      "vendor/reader-rich.js": "f701213b055be02ecd86d61703298c1cb07634559bbdea7a7ee7a97d926574c9",
       "core/viewer-icon-extraction-map.json": "53beeeb4c01342289a904bdad78acd2b651fcc79514ea6a1c74928234ef1ba92",
       "core/extract-viewer-icons.py": "485074001719c2933e095a61e9505ce079477008fd4d979b83c9d7cc0946488f"
     }

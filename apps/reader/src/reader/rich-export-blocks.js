@@ -1,5 +1,16 @@
 /** Presentation adapters for archived ChatGPT message wrappers. The Markdown
  * lexer decides which openings are markup. Wrapper contents stay message data. */
+// Marked 18.4 preserves the separator before the closing fence when the last
+// content line is blank. The desktop code view and clipboard expose the body.
+export function markdownCodeText(token) {
+  const text = typeof token === 'string' ? token : token?.text || '';
+  if (!text.endsWith('\n') || typeof token?.raw !== 'string') return text;
+  const opening = /^ {0,3}(`{3,}|~{3,})/.exec(token.raw);
+  const closing = /\n {0,3}(`{3,}|~{3,})[ \t]*(?:\r?\n)*$/.exec(token.raw);
+  return opening && closing && opening[1][0] === closing[1][0] && closing[1].length >= opening[1].length
+    ? text.slice(0, -1) : text;
+}
+
 function startsBlock(source, at) {
   const from = Math.max(0, at - 4);
   const before = source.slice(from, at);

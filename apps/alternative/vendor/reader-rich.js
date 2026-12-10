@@ -2059,6 +2059,17 @@ window.TSARich.FormControls=Object.freeze({renderArchivedForm,mountArchivedFormI
 'use strict';
 /** Presentation adapters for archived ChatGPT message wrappers. The Markdown
  * lexer decides which openings are markup. Wrapper contents stay message data. */
+// Marked 18.4 preserves the separator before the closing fence when the last
+// content line is blank. The desktop code view and clipboard expose the body.
+function markdownCodeText(token) {
+  const text = typeof token === 'string' ? token : token?.text || '';
+  if (!text.endsWith('\n') || typeof token?.raw !== 'string') return text;
+  const opening = /^ {0,3}(`{3,}|~{3,})/.exec(token.raw);
+  const closing = /\n {0,3}(`{3,}|~{3,})[ \t]*(?:\r?\n)*$/.exec(token.raw);
+  return opening && closing && opening[1][0] === closing[1][0] && closing[1].length >= opening[1].length
+    ? text.slice(0, -1) : text;
+}
+
 function startsBlock(source, at) {
   const from = Math.max(0, at - 4);
   const before = source.slice(from, at);
@@ -2186,7 +2197,7 @@ function renderExportBlock(node, { document, renderMarkdown, renderCode, t }) {
   return article;
 }
 
-window.TSARich.ExportBlocks=Object.freeze({savedWrapperOpening,savedWrapperRanges,savedWrapperNode,savedBrowserStatus,renderExportBlock});
+window.TSARich.ExportBlocks=Object.freeze({markdownCodeText,savedWrapperOpening,savedWrapperRanges,savedWrapperNode,savedBrowserStatus,renderExportBlock});
 })();
 
 /* rich-parser.js */
@@ -2676,8 +2687,29 @@ function markdownProtectedRanges(source) {
   if (!lexicalPreflight(source)) fail('Rich lexical budget exceeded');
   return protectedRangesForAdmittedSource(source);
 }
+// Marked normalizes CRLF and lone CR before it creates token.raw. Locate its
+// tokens in that same text, then return boundaries in the untouched archive.
+function markdownCoordinates(source) {
+  if (!source.includes('\r')) return {text:source, original:offset => offset};
+  const removed = [];
+  const text = source.replace(/\r\n?/g, (ending, position) => {
+    if (ending.length === 2) removed.push(position + 1 - removed.length);
+    return '\n';
+  });
+  function original(offset) {
+    let low = 0, high = removed.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (removed[mid] <= offset) low = mid + 1;
+      else high = mid;
+    }
+    return offset + low;
+  }
+  return {text, original};
+}
 function protectedRangesForAdmittedSource(source) {
   const started = Date.now(); let visited = 0;
+  const markdown = markdownCoordinates(source);
   const ranges = [], wrapperOpenings = [];
   // Build the exact closing-tag index once. Repeated unclosed HTML tags must
   // never trigger repeated scans over the entire remaining message.
@@ -2698,11 +2730,12 @@ function protectedRangesForAdmittedSource(source) {
       if (++visited > RICH_LIMITS.values || Date.now() - started > RICH_LIMITS.milliseconds) fail('Rich Markdown budget exceeded');
       const raw = token.raw || ''; if (!raw) continue;
       const at = region.indexOf(raw, cursor); if (at < 0) continue;
-      const start = base + at, end = start + raw.length; cursor = at + raw.length;
+      const tokenAt = base + at, start = markdown.original(tokenAt), end = markdown.original(tokenAt + raw.length);
+      cursor = at + raw.length;
       if (token.type === 'link' && (/^\[\]\(grok_render_citation_card_json=/.test(raw) || (token.autolink && GROK_TAGS.has(raw.match(/^<([\w:-]+)>$/)?.[1])))) continue;
       if (['code', 'codespan', 'escape', 'link', 'image'].includes(token.type)) { add(start, end, token.type === 'code' ? (token.codeBlockStyle === 'indented' ? 'indented' : 'fence') : 'protected'); continue; }
       if (token.type === 'html') {
-        const openingAt = start + raw.length - raw.trimStart().length;
+        const openingAt = markdown.original(tokenAt + raw.length - raw.trimStart().length);
         const wrapper = savedWrapperOpening(source, openingAt);
         if (wrapper) { wrapperOpenings.push({ ...wrapper, tokenEnd: end }); continue; }
         const root = raw.match(/^\s*<\/?([A-Za-z][A-Za-z0-9:_-]*)/);
@@ -2717,16 +2750,16 @@ function protectedRangesForAdmittedSource(source) {
         }
         continue;
       }
-      if (token.tokens) walk(token.tokens, start, raw);
-      if (token.items) walk(token.items, start, raw);
+      if (token.tokens) walk(token.tokens, tokenAt, raw);
+      if (token.items) walk(token.items, tokenAt, raw);
       if (token.type === 'table') {
         // The cell lexer retains its own source; seek within this table only.
         const cells = [...(token.header || []), ...(token.rows || []).flat()]; let pos = 0;
-        for (const cell of cells) { const p = raw.indexOf(cell.text, pos); if (p >= 0) { walk(cell.tokens || [], start + p, cell.text); pos = p + cell.text.length; } }
+        for (const cell of cells) { const p = raw.indexOf(cell.text, pos); if (p >= 0) { walk(cell.tokens || [], tokenAt + p, cell.text); pos = p + cell.text.length; } }
       }
     }
   }
-  walk(marked.lexer(source, { gfm: true }), 0, source);
+  walk(marked.lexer(markdown.text, { gfm: true }), 0, markdown.text);
   ranges.sort((a, b) => a[0] - b[0]);
   if (wrapperOpenings.length) {
     wrapperOpenings.sort((a, b) => a.at - b.at);
@@ -2876,8 +2909,9 @@ class ComponentParser {
       const token = marked.Lexer.lexInline(this.source.slice(at))[0];
       if (token?.type === 'codespan') return at + token.raw.length;
     }
-    if ((at === 0 || this.source[at - 1] === '\n') && /^ {0,3}(?:`{3,}|~{3,})/.test(this.source.slice(at))) {
-      const token = marked.lexer(this.source.slice(at))[0]; if (token?.type === 'code') return at + token.raw.length;
+    if ((at === 0 || /[\r\n]/.test(this.source[at - 1])) && /^ {0,3}(?:`{3,}|~{3,})/.test(this.source.slice(at))) {
+      const markdown = markdownCoordinates(this.source.slice(at));
+      const token = marked.lexer(markdown.text)[0]; if (token?.type === 'code') return at + markdown.original(token.raw.length);
     }
     return at;
   }

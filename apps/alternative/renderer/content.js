@@ -237,7 +237,7 @@
     renderer.html = token => window.TSASafeHtml?.renderSafeHtml(token.raw || token.text || token) ?? escape(token.raw || token.text || token);
     renderer.code = token => {
       const rawFence = String(token.lang || '');
-      const source = String(token.text || '');
+      const source = rich?.ExportBlocks?.markdownCodeText(token) ?? String(token.text || '');
       // Preserve fence eligibility before the highlighter infers/normalizes a
       // language. Explicit text/html fences must never gain an SVG preview.
       const svgFence = /^(?:svg|xml)?$/i.test(rawFence.trim());

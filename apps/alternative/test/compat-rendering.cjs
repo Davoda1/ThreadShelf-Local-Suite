@@ -62,6 +62,18 @@ const thread={provider:'chatgpt',raw:{mapping:{n:{message:{id:'m',metadata:{cont
   assert.deepEqual(wrapped.display,[...wrapped.texts,wrapped.texts.at(-1)]);
   assert.deepEqual(wrapped.copied,wrapped.display);
   assert.deepEqual(wrapped.fence,[false,false,false,false,false,true]);
+  const fences=await page.evaluate(async()=>{
+   window.cleanup?.();
+   const host=document.getElementById('content');
+   const bodies=['', 'a', 'a\n', 'a\n\n', '\n', '\n\n'];
+   host.innerHTML=TSAContent.renderThread({turns:bodies.map(body=>({ai:'```js\n'+body+'\n```'}))}).html;
+   const copied=[];window.cleanup=TSAContent.bind(host,{copy:text=>copied.push(text),imageMode:'click'});await cleanup.ready;
+   const blocks=[...host.querySelectorAll('.tsa-code-block')];
+   for(const block of blocks){block.querySelector('[data-copy-code]').click();await Promise.resolve();}
+   return {bodies,display:blocks.map(block=>block.querySelector('code').textContent),copied};
+  });
+  assert.deepEqual(fences.display,fences.bodies);
+  assert.deepEqual(fences.copied,fences.bodies);
   assert.deepEqual(await page.evaluate(()=>cspViolations),[]);assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
   console.log(JSON.stringify({passed:true,checks:results.length,productionCsp:true,networkRequests:0,pageErrors:0,results},null,2));
  }finally{await browser.close();}

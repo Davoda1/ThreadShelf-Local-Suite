@@ -5,7 +5,11 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const source = (await readFile(new URL('./fixtures/saved-progress-checklist.txt', import.meta.url), 'utf8')).trimEnd();
+const fixture = (await readFile(new URL('./fixtures/saved-progress-checklist.txt', import.meta.url), 'utf8')).trimEnd();
+// The source exposed to Copy can contain line endings from several export editors.
+const endings = ['\r\n', '\n', '\r'];
+let line = 0;
+const source = fixture.replace(/\r\n?|\n/g, () => endings[line++ % endings.length]);
 const css = await readFile(new URL('../src/reader/rich-form-controls.css', import.meta.url), 'utf8');
 const bundle = await build({absWorkingDir:root, stdin:{
   contents:"export {ConversationRenderer} from './src/reader/renderer.js';", resolveDir:root

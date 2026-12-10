@@ -1,5 +1,6 @@
 import { PROMPT_EXPAND_STYLES } from '../core/reader-appearance.mjs';
 import { isHiddenThoughtsMessage, timestampMillis } from './messages.js';
+import { markdownCodeText } from './rich-export-blocks.js';
 import { formatJsonResponse } from './json-response.js';
 import { createFileCitationExtension } from './file-citations.js';
 import './safe-html.css';
@@ -74,7 +75,7 @@ function createMarkedRenderer() {
   const defaultLink = renderer.link.bind(renderer);
 
   renderer.code = function code(token) {
-    const text = typeof token === 'string' ? token : token?.text || '';
+    const text = markdownCodeText(token);
     const lang = typeof token === 'object' ? token?.lang || '' : '';
     const language = normalizeCodeLanguage(lang);
     const svgFence = ['', 'svg', 'xml'].includes(String(lang).trim().toLowerCase())

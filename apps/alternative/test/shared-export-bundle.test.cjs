@@ -14,6 +14,31 @@ for (const file of ['vendor/marked.umd.js', 'vendor/reader-rich.js']) {
 const rich = browser.TSARich;
 const inPage = value => vm.runInContext('JSON.parse(' + JSON.stringify(JSON.stringify(value)) + ')', browser);
 
+test('complete Markdown fences preserve the code body and its exact trailing blank lines', () => {
+  for (const fence of ['```','~~~~']) {
+    for (const body of ['', 'a', 'a\n', 'a\n\n', '\n', '\n\n']) {
+      const token = browser.marked.lexer(fence + 'text\n' + body + '\n' + fence)[0];
+      assert.equal(rich.ExportBlocks.markdownCodeText(token), body);
+      assert.equal(rich.ExportBlocks.markdownCodeText({text:body}), body);
+    }
+  }
+  const unclosed = browser.marked.lexer('```text\na\n\n')[0];
+  assert.equal(rich.ExportBlocks.markdownCodeText(unclosed), unclosed.text);
+});
+
+test('fenced diagram examples retain their original line endings in the shipped renderer', () => {
+  const diagram = ['<svg viewBox="0 0 16 8">', '{#each Array.from({length:2}) as _,n}',
+    '<rect x={n*8} y="0" width="8" height="8" fill="#111"/>', '{/each}</svg>'];
+  for (const ending of ['\n', '\r\n', '\r']) {
+    const body = diagram.join(ending);
+    const example = ['```text', body, '```'].join(ending);
+    const prepared = rich.Parser.prepareRichMarkdown(example);
+    assert.equal(prepared.records.size, 0);
+    assert.equal(prepared.content, example);
+    assert.equal(rich.Parser.prepareRichMarkdown(body).records.size, 1);
+  }
+});
+
 test('the shipped bundle links the official catalog, weight and its namespace precedence', () => {
   for (const [name, route] of [
     ['folder','folder'], ['refresh-cw','regenerate'], ['swords','lucide:swords'],

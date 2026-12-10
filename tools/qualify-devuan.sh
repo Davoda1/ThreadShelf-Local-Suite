@@ -10,10 +10,10 @@ commit=$6
 stage=$(mktemp -d)
 root="$stage/root"
 cleanup() {
-  for m in /work /inputs /outputs /sys /proc /dev; do
+  for m in /work /inputs /sys /proc /dev; do
     mountpoint -q "$root$m" && umount -R "$root$m"
   done
-  for m in /work /inputs /outputs /sys /proc /dev; do
+  for m in /work /inputs /sys /proc /dev; do
     if mountpoint -q "$root$m"; then return 1; fi
   done
   rm -rf "$stage"
@@ -40,14 +40,17 @@ mount --rbind /sys "$root/sys"
 mount --make-rslave "$root/sys"
 mount --bind "$checkout" "$root/work"
 mount --bind "$input" "$root/inputs"
-mount --bind "$output" "$root/outputs"
 mount -o remount,bind,ro "$root/work"
 mount -o remount,bind,ro "$root/inputs"
 install -m 755 "$node_bin" "$root/usr/local/bin/node"
-chroot "$root" useradd --create-home --uid 20000 desktopqa
-chown 20000:20000 "$root/outputs"
+chroot "$root" useradd --create-home --user-group desktopqa
+chroot "$root" install -d -o desktopqa -g desktopqa -m 0700 /outputs
 chroot "$root" /bin/sh -eu -c 'export DEBIAN_FRONTEND=noninteractive; apt-get update; apt-get install -y --no-install-recommends /inputs/*.deb'
 chroot "$root" runuser -u desktopqa -- env -i HOME=/home/desktopqa USER=desktopqa PATH=/usr/local/bin:/usr/bin:/bin \
   dbus-run-session -- python3 /work/tools/qualify-package-set.py exercise devuan-deb \
   --input /inputs --output /outputs --version "$version" --commit "$commit"
-chown --reference="$checkout" "$root/outputs" "$root/outputs/devuan-deb.json"
+# Keep the host artifact directory owned by the runner, including on failure.
+receipt="$root/outputs/devuan-deb.json"
+[[ -f "$receipt" && ! -L "$receipt" && -s "$receipt" ]]
+install -o "$(stat -c %u "$output")" -g "$(stat -c %g "$output")" -m 0644 \
+  "$receipt" "$output/devuan-deb.json"

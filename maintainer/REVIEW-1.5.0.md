@@ -6,15 +6,21 @@ Reviewed on 2026-12-10 against public Suite 1.4.7. Reader, Analytics and Alterna
 
 | Scope | Observed result |
 | --- | --- |
-| Reader source tests | 1,018 passed, four skipped, zero failures. The 1,022-test run covered the promoted rendering and archive changes. |
-| Alternative source tests | 254 passed, zero skips or failures. The offline Demo supplied all 13 authored synthetic conversations. |
+| Reader source tests | 1,021 passed, four skipped, zero failures. The 1,025-test run covered the promoted rendering and archive changes. |
+| Alternative source tests | 256 passed, zero skips or failures. The offline Demo supplied all 13 authored synthetic conversations. |
 | Analytics source tests | 445 passed, zero skips or failures. The full run exercised the public capture and evidence paths after aligning the product marker with the package version. |
-| Release tooling | 100 tests passed, including compatibility-receipt validation and preservation of historical release behavior. |
+| Release tooling | 101 tests passed, including compatibility-receipt validation and preservation of historical release behavior. |
 | Reader rendering | The component browser run exercised 193 synthetic cases across the recorded appearance settings, including 19 themes, five locales and ten code themes. Archive and Analytics evidence digests matched before and after the rendering checks. |
 | Desktop startup preflight | The pinned Electron 45.7.0 opened an isolated, sandboxed BrowserWindow. The full packaged application is qualified in the native jobs. |
 | Semantic search | The configured multilingual model ran through the production native and portable workers. Both 7z and ZIP/deflate level 6 retained-index checks preserved the 1.4.7 generation, vector bytes, rankings and scores on the recorded synthetic passages. [Model results](verification/1.5.0/real-model.json) · [7z results](verification/1.5.0/retained-index-7z.json) · [ZIP results](verification/1.5.0/retained-index-zip6.json) |
 | Servers | The installer and integrity checks passed 86 tests. All three upstream baselines passed TypeScript checks and byte-for-byte rollback. On Linux, patched upstream 1.5.0 and unmodified Enhanced 1.5.0 each passed 19 search checks using the source adapters and 210 embedded passages. [Server results](../server-patch/validation-1.5.0.json) |
 | Manual and screenshots | The 337-file payload matched across the Suite, the standalone site, an independent offline rebuild and Git ZIP members. Validation covered 126 HTML pages, 3,066 relative targets and fragments, 80 browser page loads, eight interactive searches and 400 image decodes. Six current public renderer captures and 44 historical native images are identified individually. [Qualification](verification/1.5.0/manual-qualification.json) · [Manifest](verification/1.5.0/manual-payload-sha256.txt) |
+
+The Windows source and package jobs exposed a CRLF offset mismatch in fenced Markdown. The corrected Reader preserves the original LF, CRLF and mixed line endings. On both platforms, the native Alternative clipboard assertion also caught an extra newline after fenced code. The regression checks preserve the number of trailing blank lines. The packaged Markdown bundle now exercises both cases before native builds. All four Linux Reader native renderer harnesses passed. Alternative’s code-options harness also passed against its staged Linux payload with the local single-instance test shim. Hosted qualification exercises the production application lock.
+
+The frozen manual passed its 337 file-hash checks on a Windows-style Git checkout. Two release-format manual ZIP builds from the same commit produced identical bytes. The local workflow review covered the actual working directories, Bash command syntax and repository script paths, including a checkout path containing spaces.
+
+The Linux Alternative TAR.GZ and DEB were built with the normal Suite commands. All 7,209 runtime files matched across the two packages. The DEB provides its executable under /usr/bin and its helper with mode 4755. Native display and installed-package receipts are collected on the hosted lanes.
 
 ## Distribution and dependencies
 

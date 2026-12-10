@@ -5,7 +5,7 @@
       "app": "ThreadShelf Local Reader",
       "version": "1.5.0",
       "source": "ThreadShelf-Local-Reader-1.5.0-Preview.html",
-      "sourceSha256": "6be19a77ac6ce83d01dd6d1512d462e511f9f876802931f29dacdbfe83587f1d",
+      "sourceSha256": "851bb21208ccf836bf185880d126bd4a18699ae9d86dcefe9dfb81f7edaec7d9",
       "browser": "Chrome for Testing headless shell 160.0.8195.19",
       "method": "Unaltered 1440 × 1000 screenshot of the compiled public Preview with its synthetic local data. Browser profile isolated, timezone UTC, zoom 100%.",
       "offline": true,
@@ -17,7 +17,7 @@
           "caption": "Reader displays a conversation with the compact header above the messages.",
           "width": 1440,
           "height": 1000,
-          "sha256": "9bb246b19085f639610b0485758cde4c39f6d7693fafdba7436111d7eebc30e4"
+          "sha256": "26a4943e641ed382d0cb8148f8b4666f87ada698bcdf58750c13a3a62e86de51"
         },
         {
           "file": "reader-150-rich-layout.png",
@@ -32,7 +32,7 @@
       "app": "ThreadShelf Local Alternative",
       "version": "1.5.0",
       "source": "ThreadShelf-Local-Alternative-1.5.0-Demo.html",
-      "sourceSha256": "1b1aec1722a4a4ad37589afd0d853c6814aeabb86b23dcc0763c3c30c5378371",
+      "sourceSha256": "7725cc53253fe7081867d1a5773c91ee3b7afc29521be4f8494f948322bf6554",
       "browser": "Chrome for Testing headless shell 160.0.8195.19",
       "method": "Unaltered 1440 × 1000 screenshot of the compiled public Demo with its synthetic local data. Browser profile isolated, timezone UTC, zoom 100%.",
       "offline": true,

@@ -7,7 +7,7 @@
   },
   "frozenPayload": {
     "files": 337,
-    "manifestSha256": "2bc0b6d59117d05944132169125b2eb9e8e895b084addfb5c9538bfae6812aa7",
+    "manifestSha256": "86691c78a26535cf7df195e219221a1ce3b5559bbabfe7214cf075416e823044",
     "gitArchiveMemberHashesMatch": true,
     "zipRoot": "ThreadShelf-Local-Suite-1.5.0-Manual/",
     "standaloneWorkingTreeMatches": true,

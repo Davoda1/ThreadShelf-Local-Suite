@@ -599,7 +599,10 @@ def assemble(artifacts, output, tag, repository, run_url, root=ROOT):
     for fmt, suffix in [('zip', '.zip'), ('tar.gz', '.tar.gz')]:
         run('git', 'archive', f'--format={fmt}', f'--prefix={stem}-Source/',
             f'--output={output / (stem + "-Source" + suffix)}', commit, cwd=root)
-    run('git', 'archive', '--format=zip', f'--prefix={stem}-Manual/',
+    # A subtree archive lacks the parent attributes and commit timestamp.
+    # Preserve the frozen bytes and reuse the tag's commit time on retries.
+    tagged_time = run('git', 'show', '-s', '--format=%cI', commit, cwd=root)
+    run('git', '-c', 'core.autocrlf=false', 'archive', '--format=zip', f'--mtime={tagged_time}', f'--prefix={stem}-Manual/',
         f'--output={output / (stem + "-Manual.zip")}', f'{commit}:docs', cwd=root)
     with zipfile.ZipFile(output / (stem + '-Verification-Evidence.zip'), 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         write_verification_evidence(archive, evidence, version, commit)

@@ -33,6 +33,13 @@ test('an unfamiliar behavior or incomplete layout keeps the entire original read
 });
 
 test('form-shaped examples stay literal in Markdown fences and indentation', () => {
-  assert.equal(prepared('```text\n'+scorecard+'\n```').length,0);
-  assert.equal(prepared(checklist.split('\n').map(l=>'    '+l).join('\n')).length,0);
+  for (const ending of ['\n','\r\n','\r']) {
+    const fenced = '```text\n'+scorecard.split(/\r\n?|\n/).join(ending)+'\r\n```';
+    const indented = checklist.split(/\r\n?|\n/).map(line=>'    '+line).join(ending);
+    for (const code of [fenced, indented]) {
+      const result = prepareRichMarkdown(code);
+      assert.equal(result.records.size,0);
+      assert.equal(result.content,code);
+    }
+  }
 });
