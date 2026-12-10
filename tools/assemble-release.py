@@ -157,6 +157,8 @@ def collect_inputs(artifacts, version, commit):
             ledger = publication.get('assets', [])
             if len(ledger) != len(names) or {a.get('name') for a in ledger} != names:
                 raise ValueError(f'{prefix}: incomplete publication ledger.')
+            if tuple(map(int,version.split('.'))) >= (1,5,0):
+                require_150_platform_evidence(prefix,app,platform,version,records,gui,ledger)
             for asset in ledger:
                 path = directory / asset['name']
                 if path.is_symlink() or not path.is_file() or path.stat().st_size != asset.get('bytes') or digest(path) != asset.get('sha256'):
@@ -288,6 +290,105 @@ def collect_inputs(artifacts, version, commit):
     return assets, evidence, summaries
 
 
+def compatibility_receipts(directory, assets, version, commit, source_root=ROOT):
+    lanes = ('windows-zip','linux-tar','devuan-deb')
+    if directory.is_symlink() or not directory.is_dir() or {p.name for p in directory.iterdir()} != {lane+'.json' for lane in lanes}:
+        raise ValueError('Three exact compatibility receipts are required.')
+    result = {}
+    for lane in lanes:
+        file = directory/(lane+'.json')
+        receipt = read_verification_report(file)
+        if (receipt.get('lane'),receipt.get('version'),receipt.get('commit')) != (lane,version,commit):
+            raise ValueError('Compatibility receipt differs from the release identity.')
+        linux = lane != 'windows-zip'
+        products = APPS if linux else ('reader','analytics')
+        names = [expected_names(app,'linux' if linux else 'windows',version)[1 if lane=='devuan-deb' else 0] for app in products]
+        if receipt.get('packages') != {name:digest(assets[name]) for name in names}:
+            raise ValueError(f'{lane}: paired package bytes differ from the release.')
+        name = expected_names('analytics','linux' if linux else 'windows','1.4.7')[0]
+        baseline = ('a81545407023e45505c3fbc57ca860e499ef00cb762d1a322b86c2cdf91c35e5' if linux else
+                    'e5a48ef67e857659f2cdab0ba9644fd67c9654239ff94627e7b34dc9c41ec241')
+        if (receipt.get('baseline'),receipt.get('baselineDigest')) != (name,baseline):
+            raise ValueError('Historical reference differs from 1.4.7.')
+        cases = [dict(codec=codec,priorCaptureVersion='1.4.7' if codec=='7z' else version,exactEvidence=True,
+                      counts=[1,2,1],readerBytesUnchanged=True,mergeCleanup=True,offlineReindex=True,restored=True) for codec in ('7z','zip6')]
+        if receipt.get('pair') != cases:
+            raise ValueError('Incomplete native archive or capture evidence.')
+        if linux and receipt.get('wayland') != [dict(product=app,mappedFirstWindow=True,shell='xdg_shell',display='Wayland')
+                                               for app in ('reader','alternative','analytics')]:
+            raise ValueError('Missing native compositor evidence for the first window.')
+        if lane == 'linux-tar':
+            integration = receipt.get('serverIntegration',{})
+            targets = {'threadshelf':'33b824901c19cc18628f525e656f86ef7fad61a0','threadshelf-enhanced':'fdd3f9b1a6ee902e7d218981a2ef405ea5f21875'}
+            adapters = {'reader':digest(source_root/'apps/reader/src/core/server.mjs'),'alternative':digest(source_root/'apps/alternative/core/server.cjs')}
+            servers = integration.get('servers',[])
+            if (integration.get('passed') is not True or integration.get('adapterSha256') != adapters or len(servers)!=len(targets)
+                    or {s.get('package'):s.get('commit') for s in servers} != targets or any(s.get('version')!='1.5.0'
+                    or type(s.get('checks')) is not int or s['checks']<19 or s.get('adapters')!='extracted package adapters' for s in servers)):
+                raise ValueError('Require both exact server releases qualified with packaged search adapters.')
+        if lane == 'devuan-deb' and receipt.get('installed') != {a:'/usr/bin/threadshelf-local-'+a for a in APPS}:
+            raise ValueError('Missing installed native entry-point evidence on Devuan.')
+        result['compatibility-'+file.name] = file
+    return result
+
+
+def verify_offline_manual(archive_path, source_root, version):
+    folder = source_root/'maintainer/verification'/version
+    file = folder/'manual-payload-sha256.txt'
+    receipt_file = folder/'manual-qualification.json'
+    receipt = read_verification_report(receipt_file)
+    expected = {}
+    for line in file.read_text(encoding='utf-8').splitlines():
+        match = re.fullmatch(r'([a-f0-9]{64})  (.+)',line)
+        if not match:
+            raise ValueError('Malformed manual payload manifest.')
+        sha, name = match.groups()
+        if ('\\' in name or any(part in ('','.','..') for part in name.split('/')) or name in expected):
+            raise ValueError('Unsafe or duplicate manual payload path.')
+        expected[name] = sha
+    frozen = receipt.get('frozenPayload',{})
+    if (not expected or receipt.get('version')!=version or frozen.get('files')!=len(expected)
+            or any(frozen.get(check) is not True for check in ('gitArchiveMemberHashesMatch','standaloneWorkingTreeMatches',
+                                                              'standaloneOfflineRebuildMatches'))
+            or frozen.get('manifestSha256')!=digest(file)):
+        raise ValueError('The manual qualification does not match the reviewed manifest.')
+    prefix = f'ThreadShelf-Local-Suite-{version}-Manual/'
+    actual = {}
+    with zipfile.ZipFile(archive_path) as package:
+        for entry in package.infolist():
+            if not entry.filename.startswith(prefix):
+                raise ValueError('Unexpected manual ZIP path.')
+            if entry.is_dir():
+                continue
+            name = entry.filename[len(prefix):]
+            if name in actual or name not in expected or (entry.external_attr>>16)&0o170000 == 0o120000:
+                raise ValueError('Unexpected, duplicate or linked manual ZIP member.')
+            with package.open(entry) as stream:
+                actual[name] = hashlib.file_digest(stream,'sha256').hexdigest()
+    if actual != expected:
+        raise ValueError('Manual ZIP bytes differ from the reviewed full website payload.')
+    return file,receipt_file
+
+
+def require_150_platform_evidence(prefix, app, platform, version, records, gui, ledger):
+    if app in ('reader','alternative'):
+        cases = gui.get('cases',[])
+        if sorted(c.get('archiveType','') for c in cases) != (['ZIP'] if platform=='win32' else ['DEB','TAR']):
+            raise ValueError(f'{prefix}: packaged icon importer verification is required.')
+        for case in cases:
+            icons = case.get('iconImporter',{})
+            if (icons.get('publicShapes')!=2280 or icons.get('localOnlyShapes')!=177 or any(icons.get(k) is not True for k in
+                    ('settingsControl','nativePickerCancellation','invalidViewerRejected','unchangedCatalogue','packagedPython','catalogueInputs'))):
+                raise ValueError(f'{prefix}: packaged icon importer verification is required.')
+    privacy = records.get(prefix+'-package-privacy.json',{})
+    scanned = privacy.get('assets',{})
+    if (privacy.get('passed') is not True or privacy.get('application')!=app or privacy.get('platform')!=platform or
+            privacy.get('version')!=version or set(scanned)!={a['name'] for a in ledger} or any(
+            scanned[a['name']].get('sha256')!=a['sha256'] or scanned[a['name']].get('textFiles',0)<1 or
+            scanned[a['name']].get('appManifests')!=(0 if a['name'].endswith('.html') else 1) for a in ledger)):
+        raise ValueError(f'{prefix}: required privacy scan must match every package and preview.')
+
+
 def write_evidence_member(archive, name, content):
     """Keep release evidence identical across downloads and publication retries."""
     member = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
@@ -326,6 +427,7 @@ def release_title(version):
         '1.4.5': ' — Faster archive merging and improved code previews',
         '1.4.6': ' — Reliable Reader imports and bounded Analytics',
         '1.4.7': ' — Reading controls and rendering',
+        '1.5.0': ' — Rich reading, archive compatibility and server search',
     }.get(version, '')
     return f'ThreadShelf Local Suite {version}{suffix}'
 
@@ -409,7 +511,15 @@ def release_notes(version, repository):
                     else 'The offline manual includes the 1.4.4 controls and safety boundaries; existing screenshots retain their original provenance.'
                     if tuple(map(int, version.split('.'))) >= (1, 4, 4)
                     else 'The offline manual and screenshots retain their original 1.4.0 provenance; current rendering behavior is documented in the application READMEs and support notes.')
-    if tuple(map(int, version.split('.'))) >= (1, 4, 7):
+    qualified = tuple(map(int, version.split('.'))) >= (1, 5, 0)
+    if qualified:
+        manual_scope = f'The offline manual includes six new public {version} renderer screenshots and 44 labelled historical native screenshots. After extracting it, open `ThreadShelf-Local-Suite-{version}-Manual/index.html`.'
+        improvements = f'''- Reader recognizes the same server conversation across supported provider aliases and archive-member names. It retains local-only conversations, provenance, bookmarks and reading positions when reconciling copies. Its native Wayland startup path also handles a first window whose ready signal is delayed.
+- Reader and Alternative display saved charts, responsive layouts, checklists and message-specific carousels. Browse the field-kit and survey notebooks in Alternative’s offline Demo. Both desktop apps include 2,280 icons. Import a matching local export viewer from Settings to use all 2,457 on that computer.
+- Analytics reads committed Reader archives and retained public captures, including full-text evidence. Archive copying, cleanup and offline reindexing are covered by paired release checks for both supported archive compression profiles.
+- The search patch supports exact upstream ThreadShelf 1.5.0, 1.4.1 and 1.3.0 sources. ThreadShelf Enhanced 1.5.0 already serves the paginated search endpoint. Reader and Alternative use the same search contract.
+- All three applications run on Electron 45.7.0. Build with Node.js 26.15.0 and managed npm 12.2.3. Both reading applications ship the updated Mermaid, DOMPurify and KaTeX bundle.'''
+    elif tuple(map(int, version.split('.'))) >= (1, 4, 7):
         improvements = f'''- Improve archived ChatGPT link previews, badges, inline layouts, supported local widgets and slider expressions, chart rings and values, saved raster attachments and timestamps. Keep source copying, literal code, offline rendering and existing image and preview protections.
 - Add optional visual hiding of intermediate JSON-only assistant responses in Reader Local/Server and Alternative. Omit eligible search hits only after the ordinary query returns; preserve indexing, ranking, totals, dates, sorting, pagination, analytics and archived data. Work is limited to the current result page and toggling reuses its visibility decisions.
 - Add a themed Reader header with neutral, aligned SVG controls beside Close. Roll up/down over 240 ms to a 40 px title/provider/date strip and remember the last position across conversations, Local/Server switches and restarts. Respect the existing motion preference.
@@ -442,6 +552,12 @@ def release_notes(version, repository):
 - Bound repeated card metadata and parser output. Reader authorizes only referenced, exactly matched Grok image metadata through its existing image loading and network policy.
 - Fix three Reader resource-exhaustion paths: oversized Ollama responses/progress, repeated backup-content expansion and forged ZIP read lengths.
 - Refresh the selected runtime, build-tool and parser dependencies recorded in the tagged manifests. Analytics is rebuilt at **{version}** with the aligned toolchain; its application functionality and persisted formats are unchanged.'''
+    if qualified:
+        native_summary = 'The verification report and evidence ZIP identify the exact Windows ZIP, Linux TAR.GZ and installed Devuan DEB combinations, their package digests and their results.'
+        deb_scope = 'DEB qualification covers installation and the first Wayland window on the recorded Devuan environment.'
+    else:
+        native_summary = 'All six Windows/Linux package jobs passed their archive, native runtime and GUI gates before publication.'
+        deb_scope = 'DEB payloads are validated and exercised after extraction; system-wide installation and every Linux distribution are not claimed tested.'
     return f'''Reader, Analytics and Alternative are now **{version}**.
 
 {improvements}
@@ -450,14 +566,14 @@ def release_notes(version, repository):
 
 Choose one of the nine native packages for your application and OS. Analytics also has new **{version}** Windows and Linux packages. The Reader Preview and Alternative Demo HTML files provide offline demonstrations using synthetic data. Missing metadata or assets in an export cannot be reconstructed. Native packages include their runtime and do not require Node.js or npm.
 
-All six Windows/Linux package jobs passed their archive, native runtime and GUI gates before publication. See `ThreadShelf-Local-Suite-{version}-Verification.md` and the matching evidence ZIP for exact checks and limits. Independent Checks workflow results are reported separately and are not inferred here. Verify downloads using the single **SHA256SUM.txt**.
+{native_summary} See `ThreadShelf-Local-Suite-{version}-Verification.md` and the matching evidence ZIP for exact checks and limits. Independent Checks workflow results are reported separately and are not inferred here. Verify downloads using the single **SHA256SUM.txt**.
 
 The release includes the exact tagged suite source as ZIP and TAR.GZ. Versioned dependency notices identify the corresponding source coverage, exact pins and retrieval/build instructions:
 
 {source_update}- [Electron source access](https://github.com/{repository}/blob/v{version}/apps/reader/licenses/ELECTRON-SOURCE-ACCESS.md) and [ONNX source access](https://github.com/{repository}/blob/v{version}/apps/reader/licenses/ONNX-SOURCE-ACCESS.md).
 - [Native sharp/libvips sources (v1.0.0)]({base}/v1.0.0/ThreadShelf-Local-Suite-1.0.0-Native-Sources.tar.gz), with the [v1.0.0 checksum manifest]({base}/v1.0.0/SHA256SUM.txt).
 
-For multipart source companions, keep every numbered source part with its matching metadata/assembler ZIP and verify it against its original release manifest. Speech payloads include their own notices, voice attribution and corresponding GPL source archives. Windows packages remain unsigned. DEB payloads are validated and exercised after extraction; system-wide installation and every Linux distribution are not claimed tested. Remote speech services require a configured endpoint and any credentials required by that provider; their availability and output are not verified by the offline package gates.
+For multipart source companions, keep every numbered source part with its matching metadata/assembler ZIP and verify it against its original release manifest. Speech payloads include their own notices, voice attribution and corresponding GPL source archives. Windows packages remain unsigned. {deb_scope} Remote speech services require a configured endpoint and any credentials required by that provider; their availability and output are not verified by the offline package gates.
 '''
 
 
@@ -467,6 +583,9 @@ def assemble(artifacts, output, tag, repository, run_url, root=ROOT):
     if run('git', 'rev-parse', f'refs/tags/{tag}^{{commit}}', cwd=root) != commit:
         raise ValueError('Checkout HEAD must be the exact release tag.')
     assets, evidence, summaries = collect_inputs(artifacts, version, commit)
+    qualified = tuple(map(int,version.split('.'))) >= (1,5,0)
+    if qualified:
+        evidence.update(compatibility_receipts(artifacts.parent/'qualification', assets, version, commit, root))
     output.mkdir(parents=True, exist_ok=True)
     if any(output.iterdir()):
         raise ValueError('Use an empty release output directory.')
@@ -484,6 +603,9 @@ def assemble(artifacts, output, tag, repository, run_url, root=ROOT):
         f'--output={output / (stem + "-Manual.zip")}', f'{commit}:docs', cwd=root)
     with zipfile.ZipFile(output / (stem + '-Verification-Evidence.zip'), 'w', compression=zipfile.ZIP_DEFLATED) as archive:
         write_verification_evidence(archive, evidence, version, commit)
+        if qualified:
+            for file in verify_offline_manual(output/(stem+'-Manual.zip'), root, version):
+                write_evidence_member(archive,'verification/'+file.name,file.read_bytes())
         if source_update:
             write_evidence_member(archive, 'verification/runtime-source-update.json', json.dumps(source_update, indent=2) + '\n')
     rows = '\n'.join(f'| {s["application"].title()} | {s["platform"]} | PASS | Executed |'
@@ -499,6 +621,17 @@ def assemble(artifacts, output, tag, repository, run_url, root=ROOT):
     analytics_scope = ('Analytics uses incremental owned captures and disk-based exact analysis while preserving public text evidence and search. Existing public profile and Reader archive/schema identities remain supported.'
                        if tuple(map(int, version.split('.'))) >= (1, 4, 6)
                        else 'Analytics functionality and the existing application storage/schema identifiers are unchanged.')
+    if qualified:
+        qualification_report = f'''### Paired archives, servers and offline manual
+
+The three compatibility receipts bind their results to these exact package digests. Reader and Analytics opened both supported archive profiles, checked retained public captures and full-text evidence, and exercised merge, cleanup, offline reindex and restoration. The Linux TAR.GZ lane also used the extracted Reader and Alternative adapters against patched upstream ThreadShelf 1.5.0 and unmodified Enhanced 1.5.0. Both Linux packaging lanes observed the first Wayland window of each application. The Devuan lane checked the installed `/usr/bin` entry points for all three DEBs.
+
+The manual ZIP passed a member-by-member SHA-256 comparison with the frozen site. Extract the archive and open `ThreadShelf-Local-Suite-{version}-Manual/index.html`. The evidence ZIP includes the reviewed manifest and the independent offline rebuild result.
+'''
+        platform_scope = 'Windows x64, Linux portable and the recorded Devuan amd64 DEB installation were exercised with synthetic fixtures.'
+    else:
+        qualification_report = ''
+        platform_scope = 'Hosted Windows x64 and Ubuntu amd64 runners were used; other OS versions and real user archives were not exhaustively tested.\n- DEB payloads were extracted and exercised; system-wide DEB installation is not claimed.'
     report = f'''# ThreadShelf Local Suite {version} verification
 
 Tag: `{tag}`
@@ -515,13 +648,12 @@ This report is generated only after all six package jobs complete successfully. 
 
 The evidence ZIP contains each original validator, native GUI and publication ledger JSON; Reader additionally includes its packaged-storage checks. Reader and Alternative execute their packaged CPU speech module and bundled workers for buffered and streaming inference on each native host. Package jobs run the source tests, build steps and native validators. The Linux Reader and Alternative jobs also run the focused MathJax/file-citation and Grok/ChatGPT compatibility browser checks before publication. The new compatibility gates require four successful layout/theme views per suite, with no unsolicited requests or page errors. HTML previews are generated from the tagged application sources; they are demonstrations with synthetic data, not substitutes for native tests.
 {legacy_report}{preview_report}
-
+{qualification_report}
 The independent Checks workflow has its own status and is not asserted successful by this report. The local implementation review is [recorded at the tag](https://github.com/{repository}/blob/{tag}/maintainer/REVIEW-{version}.md).
 
 ## Limits
 
-- Hosted Windows x64 and Ubuntu amd64 runners were used; other OS versions and real user archives were not exhaustively tested.
-- DEB payloads were extracted and exercised; system-wide DEB installation is not claimed.
+- {platform_scope}
 - Focused rendering checks use synthetic test harnesses and test-only browser flags. The separate packaged-GUI validators check the application builds with Chromium's sandbox enabled.
 - Windows packages are unsigned. No byte-identical rebuild of Electron/ONNX is claimed.
 - {analytics_scope}

@@ -1,14 +1,18 @@
 # ThreadShelf Local Suite
 
-## User manual · public release 1.4.5
+## User manual · public release 1.5.0
 
-ThreadShelf Local Suite provides three separate desktop applications: **Local Reader**, **Local Analytics** and **Local Alternative**, plus a search-integration patch for **ThreadShelf 1.3.0 and 1.4.1**. This manual covers the public 1.4.5 GUI builds. English control labels are used; changing an interface language does not translate archived conversations.
+ThreadShelf Local Suite provides three separate desktop applications: **Local Reader**, **Local Analytics** and **Local Alternative**, plus a search-integration patch for **ThreadShelf 1.3.0, 1.4.1 and 1.5.0**. This manual covers the public 1.5.0 GUI builds. English control labels are used; changing an interface language does not translate archived conversations.
 
 The suite is an independent project maintained by **davoda1**. The original [ThreadShelf server](https://github.com/ChrystianSchutz/ThreadShelf) is a separate upstream project. Obtain the server source there, then follow this manual if you need the suite’s search integration. The suite is not a fork of that repository and does not distribute a configured server installation.
 
-## What changed since the first public manual
+## What changed in 1.5.0
 
-Reader and Alternative provide safe inline HTML formatting, VeniceAI citation badges and isolated temporary previews for complete HTML pages. The previews fit the reading pane during initial display and scrolling. Optional code wrapping and display-only line numbers apply only to Code view. Reader integrates collection-scoped merging and cleanup into imports/server copies and provides a progress-reporting review for existing Local data. Both retain per-message Text-to-Speech, bundled CPU voices, optional remote providers, streaming playback, protected credentials and audio caching. This manual also covers controlled online-image loading, Reader’s separate image resource cache, readable JSON-only responses, MathJax 4 mathematics and readable file-citation labels. Analytics retains its existing features and is versioned with the rest of the suite at **1.4.5**.
+Reader reconnects copies of the same server conversation when the server changes its provider metadata or the spelling of an export member. Import and merge retain conversations that exist only in the older collection, along with their bookmarks and reading positions. Read [server copies and collection identity](Reader/server.md) before cleaning up a collection.
+
+Both readers display saved image groups at the message that requested them. Progress intervals, weighted segments, charts, checklists and nested layouts use the values in the export. An unavailable image retains its caption and source information. The code-copy and whole-message export actions preserve the source text. See [reading a conversation](Reader/reading.md) and [Alternative rendering](Alternative/03-Reading-and-Rendering.md).
+
+Analytics reads Reader's committed local archive into a read-only capture. A refresh compares the logical records, and a disconnected capture can rebuild its own search index. The [Analytics source guide](Analytics/01-Sources.md) explains when to refresh and where the evidence comes from.
 
 ## Choose a starting point
 

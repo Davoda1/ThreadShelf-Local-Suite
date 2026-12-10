@@ -1,0 +1,33 @@
+{
+  "formatVersion": 1,
+  "patchVersion": "1.2.0",
+  "extensionVersion": 1,
+  "upstream": {
+    "name": "threadshelf",
+    "version": "1.5.0",
+    "repository": "https://github.com/ChrystianSchutz/ThreadShelf",
+    "tag": "v1.5.0",
+    "commit": "33b824901c19cc18628f525e656f86ef7fad61a0"
+  },
+  "sourceHashes": {
+    "package.json": "4efdc2a482c90040df6ef35d867c6022eca53bf14ae0062dc519754ffad53fa3",
+    "package-lock.json": "99e0c8589b18b29b18eda3afecf4c5a9e930458e75fd4211ef16c956f9e056d2",
+    "src/store.ts": "c28e385a08b01b397f7f1adae3815960cb82a29277c0a355f62baa08e899d4ba",
+    "src/routes/index.ts": "cde65a0cf529c67d9d54373ee59eb3e3c971fb7ce9fa7938d12f8e95e1bef1eb",
+    "src/routes/stream-abort.ts": "e5ff5d37dc289f4b02dc10e3fd18845126afc0e2e481c87ffd48dcbd9f03fa21",
+    "src/services/search.ts": "0171aa2e3e18f5c8de80baa227825befafe7303c02464b1cf097d971c2cd6f81",
+    "src/services/collections.ts": "977c9f25dc5ddb490d08a678edec0c7428b80d577ec186349edf7652cb3c7fb9",
+    "src/validation.ts": "1ea3772f390692cfd9635380e1c3351b3bbe6c0724b1c0d3c16e5b4c80cd7115",
+    "src/embedding.ts": "b6a892d8e1b5049e5782d9c420b9a08aece82dd38701ff2e1fd62317c3e0ccd0",
+    "src/paths.ts": "752de69a7751aca0dc7c925e4620bdf645053a581238698684f58ea386fefa07",
+    "src/chunking.ts": "b57a72f65799ea298b370df7153c33f04d25a17f0739b2936e5559c872b8769f",
+    "src/model-label.ts": "1bf466bbd77408fd18e89474c0c7a79272c4368a76e9da03338b83525605fd40",
+    "src/server.ts": "3a230f237edb4d7310e442fa329d15d9ac87a425e39f159bace8eecada33a391",
+    "src/routes/local-origin.ts": "ac5422003934b26f80cf89f7ea52c8d86d1c2db80233a41afb5794cf44430496",
+    "src/routes/search.ts": "559840993a8a0f8703d660493eb5ce139cdc663a6e50ac56ef3d0154a0f37d97"
+  },
+  "payloadHashes": {
+    "payload/reader-store.ts.inc": "b554bf3f8c709e4960fa4b9429100ac8b0beb03380b9a6433851879192eb6924",
+    "payload/reader-search.ts": "65a8d172a3e03fb0aab99ade8b28df7fea4817e557ad179eadeae9094931acc9"
+  }
+}

@@ -1,4 +1,12 @@
-# Source collections and publication verification for Suite 1.3.0
+# Runtime and ONNX source preparation
+
+## Suite 1.5.0
+
+The matching runtime source for Electron 45.7.0, Chromium 156.0.8078.129 and embedded Node.js 24.23.0 uses all six historical 1.3.0 runtime source ZIPs, their metadata ZIP and the 1.5.0 runtime source update. Retain the numbered ZIPs intact and assemble the historical source tree without applying patches. Then unpack the 1.5.0 update and run its updater with `--apply-patches` on that clean source tree. The updater verifies the changed files, complete Electron and Node source archives and release profiles before applying the ordered patch series. The corresponding app notice provides the download URLs, exact source revisions and offline commands. [Electron source access](../apps/reader/licenses/ELECTRON-SOURCE-ACCESS.md) · [Supplement recipe](runtime-source-update/README.md)
+
+The 1.3.0 ONNX 1.31.1 source parts and original metadata cover the stable runtime used by Reader’s native and portable search. The 1.5.0 suite source also includes the verified Transformers.js inputs, deterministic integration recipe and its locked package. [ONNX source access](../apps/reader/licenses/ONNX-SOURCE-ACCESS.md)
+
+## Historical 1.3.0 source collection
 
 The source collections match Electron **45.1.0**, Chromium
 **156.0.8078.49**, embedded Node.js **24.22.1**, and ONNX Runtime

@@ -25,18 +25,22 @@ export function safeMarkdownImageSource(value) {
   } catch { return null; }
 }
 
-export function wrapMarkdownImage(image, t = value => value) {
+export function wrapMarkdownImage(image, t = value => value, sourceUrl = image.getAttribute('src'), { retry = false } = {}) {
   const document = image.ownerDocument;
-  const source = safeMarkdownImageSource(image.getAttribute('src'));
+  const source = safeMarkdownImageSource(sourceUrl);
   const alt = image.getAttribute('alt') || '';
   const wrapper = document.createElement('span');
   wrapper.className = 'reader-markdown-image';
   wrapper.dataset.imageState = source ? 'deferred' : 'missing';
   wrapper.dataset.imageAlt = alt;
-  const fallback = document.createElement('span');
+  const canRetry = Boolean(retry && source);
+  const fallback = document.createElement(canRetry ? 'button' : 'span');
   fallback.className = 'reader-image-fallback';
-  fallback.setAttribute('role', 'img');
-  fallback.setAttribute('aria-label', [t('Image unavailable'), alt].filter(Boolean).join(' · '));
+  if (canRetry) {
+    fallback.type = 'button';
+    fallback.classList.add('reader-image-retry');
+  } else fallback.setAttribute('role', 'img');
+  fallback.setAttribute('aria-label', [t('Image unavailable'), alt, canRetry && t('Retry image')].filter(Boolean).join(' · '));
   const copy = document.createElement('span');
   copy.className = 'reader-image-failure-copy';
   const unavailable = document.createElement('span');
@@ -44,7 +48,7 @@ export function wrapMarkdownImage(image, t = value => value) {
   unavailable.textContent = t('Image unavailable');
   const detail = document.createElement('span');
   detail.className = 'reader-image-failure-detail';
-  detail.textContent = t('The image could not be loaded.');
+  detail.textContent = t(canRetry ? 'Retry image' : 'The image could not be loaded.');
   copy.append(unavailable, detail); fallback.append(copy);
   fallback.hidden = Boolean(source);
   if (source) {
@@ -177,7 +181,7 @@ function controllerFor(wrapper) {
   const fallback = wrapper.querySelector('.reader-image-fallback');
   const paragraph = wrapper.closest('p');
   const proseBeside = paragraph && [...paragraph.childNodes].some(node => node !== wrapper && (node.nodeType === 3 ? node.textContent.trim() : node.textContent.trim() || node.querySelector?.('.reader-markdown-image')));
-  const compact = Boolean(wrapper.closest('td,th,.rich-row') || proseBeside);
+  const compact = Boolean(wrapper.closest('td,th,.rich-row,.rich-saved-image-frame') || proseBeside);
   wrapper.dataset.imageDesign = compact ? 'compact' : 'wide';
   if (!source) {
     const label = fallback.querySelector('.reader-image-failure-label,.rich-offline-label')?.textContent || fallback.getAttribute('aria-label');
@@ -213,6 +217,9 @@ function controllerFor(wrapper) {
   const start = async manual => {
     if (state.disposed) return;
     if (state.status === 'loading' || state.status === 'loaded') return;
+    // A retry after a decoder error must not observe the previous attempt's
+    // completed image while the resolver is returning new bytes.
+    if (state.status === 'failed') cancel();
     state.manual = manual;
     state.status = 'loading';
     const epoch = ++state.epoch;
@@ -239,6 +246,7 @@ function controllerFor(wrapper) {
   image.addEventListener('error', settle);
   const activate = event => { event.preventDefault(); event.stopPropagation(); void start(true); };
   button.addEventListener('click', activate);
+  if (fallback.classList.contains('reader-image-retry')) fallback.addEventListener('click', activate);
   // Defense in depth for later app-created rich wrappers and auxiliary clicks.
   const stopNavigation = event => { event.preventDefault(); event.stopPropagation(); };
   wrapper.addEventListener('click', stopNavigation);
@@ -271,6 +279,7 @@ function controllerFor(wrapper) {
       state.disposed = true; cancel();
       image.removeEventListener('load', settle); image.removeEventListener('error', settle);
       button.removeEventListener('click', activate);
+      fallback.removeEventListener('click', activate);
       wrapper.removeEventListener('click', stopNavigation); wrapper.removeEventListener('auxclick', stopNavigation);
       controllers.delete(wrapper);
     },

@@ -1,10 +1,10 @@
 {
   "schema": "threadshelf-runtime-source-update-v1",
-  "version": "1.4.7",
-  "electron": "45.3.0",
-  "file_name": "ThreadShelf-Local-Suite-1.4.7-Runtime-Source-Update.tar.gz",
-  "bytes": 824382913,
-  "sha256": "286c13ea2e5b53550702e2bad5342a72481bd63a038be5bc5f3d0537cf61538d",
-  "manifest_sha256": "103988ef321ffe7ec0c457c7be30de61fc9d0d94c2f0e36708b2306c3c6a9713",
+  "version": "1.5.0",
+  "electron": "45.7.0",
+  "file_name": "ThreadShelf-Local-Suite-1.5.0-Runtime-Source-Update.tar.gz",
+  "bytes": 856692578,
+  "sha256": "2f7b5388c5ee7374e28b1a5e8f1be886930346ea5e04d12fcc9ce643e823ed06",
+  "manifest_sha256": "e46ae9f3269bc876c14c214627f034ff87dc0228f0518878e9004b72370caed3",
   "verified": true
 }

@@ -2,7 +2,7 @@
 
 ## Select the right package
 
-Each desktop application is released as **1.4.5** for Windows x64 and GNU/Linux amd64. The release archive contains three packages per application: Windows portable ZIP, Linux portable TAR.GZ and Debian DEB. Select one format for your system. Source archives are for development; an HTML demonstration is not a persistent desktop installation.
+Each desktop application is released as **1.5.0** for Windows x64 and GNU/Linux amd64. The release archive contains three packages per application: Windows portable ZIP, Linux portable TAR.GZ and Debian DEB. Select one format for your system. Source archives are for development; an HTML demonstration is not a persistent desktop installation.
 
 | Application | Windows executable | Linux entry point |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Each desktop application is released as **1.4.5** for Windows x64 and GNU/Linux 
 
 Use the consolidated `SHA256SUM.txt` delivered with the release packages to verify the exact bytes you downloaded. On Linux, run `sha256sum -c SHA256SUM.txt` from the package directory. Missing-file messages mean that a manifest entry is not present locally; every package you intend to install must match. On Windows, compare the full SHA-256 value from `Get-FileHash -Algorithm SHA256` with the corresponding manifest line.
 
-The release provides the suite Source archive and source-access references for its bundled dependencies. The unchanged Electron and ONNX source collections remain associated with v1.3.0; the original Native-Sources companion is reused only for its unchanged sharp/libvips scope. Do not substitute the historical Electron source collection for the current runtime. Follow [native dependency sources and runtime rebuilds](../Reference/development.md#native-dependency-sources-and-runtime-rebuilds) and the packaged source-access notices when rebuilding or redistributing. Ordinary installation uses the desktop packages and does not require these development sources.
+The release provides the Suite source archive and a matching Electron 45.7.0 runtime source update. Its instructions use the v1.3.0 runtime source parts as the base. The ONNX source collection also comes from v1.3.0, and the original Native-Sources companion supplies the unchanged sharp/libvips sources. Follow [native dependency sources and runtime rebuilds](../Reference/development.md#native-dependency-sources-and-runtime-rebuilds) and the packaged source-access notices when rebuilding or redistributing. Ordinary installation uses the desktop packages and does not require these development sources.
 
 ## Windows portable installation
 
@@ -40,7 +40,7 @@ Use an ordinary desktop account with an X11 or Wayland session and the required 
 Use the graphical package manager, or install the selected package:
 
 ```sh
-sudo apt install ./threadshelf-local-reader_1.4.5_amd64.deb
+sudo apt install ./threadshelf-local-reader_1.5.0_amd64.deb
 ```
 
 Replace `reader` with `analytics` or `alternative` for the other packages. Launch the application from the desktop menu or by running the installed command. The installed command is a regular native executable in `/usr/bin`, not a symlink or launcher script. These desktop packages do not install a server or background daemon.

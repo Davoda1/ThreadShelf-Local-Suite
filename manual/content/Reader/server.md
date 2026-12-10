@@ -34,7 +34,7 @@ This scan does not copy the records into Local storage and needs no Reader model
 
 When a server exposes only the first 50 ranked passages and no continuation cursor, the client cannot request further ranked results through that endpoint. Reader does not invent an offset parameter that merely repeats those same results. It shows a **Server search setup** explanation when continuation support is needed.
 
-The suite’s separate `server-patch/` package adds the cursor-pagination integration to the verified ThreadShelf 1.3.0 and 1.4.1 source baselines. With that extension active, Reader detects it and follows the server's result cursors for text and meaning search. Individual requests remain at most 50 passages, but the overall ranked result set can continue beyond the first 50.
+The suite’s separate `server-patch/` package adds the cursor-pagination integration to the verified ThreadShelf 1.3.0, 1.4.1 and 1.5.0 source baselines. With that extension active, Reader detects it and follows the server's result cursors for text and meaning search. Individual requests remain at most 50 passages, but the overall ranked result set can continue beyond the first 50.
 
 Open **Settings → Sources & files → Server search setup → Open setup files** for the public setup reference. Follow the [server integration manual](../Server/index.md) and obtain the separate `server-patch/` directory from the suite repository. The patcher checks the supported source and creates backups. Apply it on the server host, then rebuild/restart as directed. Reader does not patch a remote server automatically.
 
@@ -58,3 +58,9 @@ Insights uses the existing `/api/insights` endpoint and does not require the sea
 | Local data still available when server is down | Expected independent Local archive, not a live server connection |
 
 Related: [Importing and server copies](importing.md), [Applications and sources](../Start/applications.md).
+
+## Recognizing a server conversation after an update
+
+A server export can present the same conversation under a provider alias, a different archive-member name or another supported lookup form. Reader reconciles copies using provider and native identity with their source provenance. Import into the intended collection, then review the result before cleanup. Conversations present only in an earlier local copy survive a later server import. Bookmarks and reading positions stay scoped to their sources. Matching titles or similar message text alone do not establish that two conversations are the same.
+
+Public ThreadShelf Enhanced 1.5.0 already serves the Reader search API. An upstream ThreadShelf 1.5.0 installation can provide the same pagination through the [fingerprint-checked integration](../Server/index.md). Select the source before comparing search results, since a local archive can retain records that are absent from the live server.

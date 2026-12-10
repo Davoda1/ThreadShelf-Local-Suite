@@ -1,3 +1,69 @@
+diff --git a/core/fxcodec/jpeg/libjpeg_scanline_decoder.cpp b/core/fxcodec/jpeg/libjpeg_scanline_decoder.cpp
+index 8dce9d0..40c4203 100644
+--- a/core/fxcodec/jpeg/libjpeg_scanline_decoder.cpp
++++ b/core/fxcodec/jpeg/libjpeg_scanline_decoder.cpp
+@@ -326,22 +326,30 @@
+ 
+ void LibjpegScanlineDecoder::PatchUpKnownBadHeaderWithInvalidHeight(
+     size_t dimension_offset) {
+-  DCHECK(src_span_.size() > dimension_offset + 1u);
+-  auto pData = GetWritableSrcData().subspan(dimension_offset);
+-  pData[0] = (orig_height_ >> 8) & 0xff;
+-  pData[1] = orig_height_ & 0xff;
++  auto corrected_span = GetWritableSrcData().subspan(dimension_offset);
++  corrected_span[0] = (orig_height_ >> 8) & 0xff;
++  corrected_span[1] = orig_height_ & 0xff;
+ }
+ 
+ void LibjpegScanlineDecoder::PatchUpTrailer() {
+-  auto pData = GetWritableSrcData();
+-  pData[src_span_.size() - 2] = 0xff;
+-  pData[src_span_.size() - 1] = 0xd9;
++  if (src_span_.size() < 2) {
++    return;
++  }
++  auto trailer_span = src_span_.last<2>();
++  if (trailer_span[0] == 0xff && trailer_span[1] == 0xd9) {
++    return;
++  }
++  auto corrected_trailer_span = GetWritableSrcData().last<2>();
++  corrected_trailer_span[0] = 0xff;
++  corrected_trailer_span[1] = 0xd9;
+ }
+ 
+ pdfium::span<uint8_t> LibjpegScanlineDecoder::GetWritableSrcData() {
+-  // SAFETY: const_cast<> doesn't change size.
+-  return UNSAFE_BUFFERS(
+-      pdfium::span(const_cast<uint8_t*>(src_span_.data()), src_span_.size()));
++  if (corrected_src_data_.empty()) {
++    corrected_src_data_.assign(src_span_.begin(), src_span_.end());
++    src_span_ = corrected_src_data_;
++  }
++  return corrected_src_data_;
+ }
+ 
+ // static
+diff --git a/core/fxcodec/jpeg/libjpeg_scanline_decoder.h b/core/fxcodec/jpeg/libjpeg_scanline_decoder.h
+index 67c48da..47702aa 100644
+--- a/core/fxcodec/jpeg/libjpeg_scanline_decoder.h
++++ b/core/fxcodec/jpeg/libjpeg_scanline_decoder.h
+@@ -56,7 +56,7 @@
+   bool HasKnownBadHeaderWithInvalidHeight(size_t dimension_offset) const;
+   bool IsSofSegment(size_t marker_offset) const;
+   void PatchUpKnownBadHeaderWithInvalidHeight(size_t dimension_offset);
+-  // Patch up the JPEG trailer, even if it is correct.
++  // Patch up the JPEG trailer if missing.
+   void PatchUpTrailer();
+   pdfium::span<uint8_t> GetWritableSrcData();
+ 
+@@ -66,6 +66,7 @@
+   static constexpr size_t kSofMarkerByteOffset = 5;
+ 
+   JpegCommon common_ = {};
++  DataVector<uint8_t> corrected_src_data_;  // Must outlive `src_span_`.
+   pdfium::raw_span<const uint8_t> src_span_;
+   DataVector<uint8_t> scanline_buf_;
+   bool decompress_created_ = false;
 diff --git a/core/fxge/cfx_renderdevice.cpp b/core/fxge/cfx_renderdevice.cpp
 index 1ccc00e..80918be 100644
 --- a/core/fxge/cfx_renderdevice.cpp
@@ -13,6 +79,195 @@ index 1ccc00e..80918be 100644
    // `anti_alias` and `normalize` don't affect Skia rendering.
    FontAntiAliasingMode anti_alias = FontAntiAliasingMode::kMono;
    bool normalize = false;
+diff --git a/fpdfsdk/formfiller/cffl_formfield.cpp b/fpdfsdk/formfiller/cffl_formfield.cpp
+index 947fa14..790ad3e 100644
+--- a/fpdfsdk/formfiller/cffl_formfield.cpp
++++ b/fpdfsdk/formfiller/cffl_formfield.cpp
+@@ -12,6 +12,7 @@
+ #include "core/fpdfapi/page/cpdf_page.h"
+ #include "core/fxcrt/cfx_bidi_resolver.h"
+ #include "core/fxcrt/check.h"
++#include "core/fxcrt/observed_ptr.h"
+ #include "core/fxge/cfx_renderdevice.h"
+ #include "fpdfsdk/cpdfsdk_pageview.h"
+ #include "fpdfsdk/cpdfsdk_widget.h"
+@@ -289,7 +290,12 @@
+                                       Mask<FWL_EVENTFLAG> nFlag) {
+   CPDFSDK_PageView* pPageView =
+       form_filler_->GetOrCreatePageView(pWidget->GetPage());
++
++  ObservedPtr<CFFL_FormField> observed_this(this);
+   CPWL_Wnd* pWnd = CreateOrUpdatePWLWindow(pPageView);
++  if (!observed_this) {
++    return;
++  }
+   if (pWnd) {
+     pWnd->SetFocus();
+   }
+@@ -304,7 +310,15 @@
+   }
+ 
+   CPDFSDK_PageView* pPageView = form_filler_->GetPageView(widget_->GetPage());
+-  if (!pPageView || !CommitData(pPageView, nFlag)) {
++  if (!pPageView) {
++    return;
++  }
++
++  ObservedPtr<CFFL_FormField> observed_this(this);
++  if (!CommitData(pPageView, nFlag)) {
++    return;
++  }
++  if (!observed_this) {
+     return;
+   }
+   if (CPWL_Wnd* pWnd = GetPWLWindow(pPageView)) {
+@@ -510,41 +524,40 @@
+     return true;
+   }
+ 
+-  ObservedPtr<CPDFSDK_Widget> pObserved(widget_);
+-  if (!form_filler_->OnKeyStrokeCommit(pObserved, pPageView, nFlag)) {
+-    if (!pObserved) {
+-      return false;
+-    }
++  ObservedPtr<CFFL_FormField> observed_this(this);
++  ObservedPtr<CPDFSDK_Widget> observed_widget(widget_);
++  const bool keystroke_committed =
++      form_filler_->OnKeyStrokeCommit(observed_widget, pPageView, nFlag);
++  if (!observed_widget || !observed_this) {
++    return false;
++  }
++  if (!keystroke_committed) {
+     ResetPWLWindow(pPageView);
+-    return true;
+-  }
+-  if (!pObserved) {
+-    return false;
++    return observed_this.HasObservable();
+   }
+ 
+-  if (!form_filler_->OnValidate(pObserved, pPageView, nFlag)) {
+-    if (!pObserved) {
+-      return false;
+-    }
++  const bool validated =
++      form_filler_->OnValidate(observed_widget, pPageView, nFlag);
++  if (!observed_widget || !observed_this) {
++    return false;
++  }
++  if (!validated) {
+     ResetPWLWindow(pPageView);
+-    return true;
++    return observed_this.HasObservable();
+   }
+-  if (!pObserved) {
++
++  SaveData(pPageView);  // May invoke JS to delete this widget.
++  if (!observed_widget || !observed_this) {
+     return false;
+   }
+ 
+-  SaveData(pPageView);  // may invoking JS to delete this widget.
+-  if (!pObserved) {
++  form_filler_->OnCalculate(observed_widget);
++  if (!observed_widget || !observed_this) {
+     return false;
+   }
+ 
+-  form_filler_->OnCalculate(pObserved);
+-  if (!pObserved) {
+-    return false;
+-  }
+-
+-  form_filler_->OnFormat(pObserved);
+-  if (!pObserved) {
++  form_filler_->OnFormat(observed_widget);
++  if (!observed_widget || !observed_this) {
+     return false;
+   }
+ 
+diff --git a/fpdfsdk/formfiller/cffl_textobject.cpp b/fpdfsdk/formfiller/cffl_textobject.cpp
+index da6cd80..d8743ad 100644
+--- a/fpdfsdk/formfiller/cffl_textobject.cpp
++++ b/fpdfsdk/formfiller/cffl_textobject.cpp
+@@ -8,6 +8,7 @@
+ 
+ #include "core/fpdfapi/page/cpdf_page.h"
+ #include "core/fpdfdoc/cpdf_bafontmap.h"
++#include "core/fxcrt/observed_ptr.h"
+ #include "fpdfsdk/cpdfsdk_widget.h"
+ 
+ CFFL_TextObject::CFFL_TextObject(CFFL_InteractiveFormFiller* pFormFiller,
+@@ -22,18 +23,28 @@
+ 
+ CPWL_Wnd* CFFL_TextObject::ResetPWLWindow(const CPDFSDK_PageView* pPageView) {
+   DestroyPWLWindow(pPageView);
+-  ObservedPtr<CPWL_Wnd> pRet(CreateOrUpdatePWLWindow(pPageView));
+-  widget_->UpdateField();  // May invoke JS, invalidating |pRet|.
+-  return pRet.Get();
++  ObservedPtr<CFFL_FormField> observed_this(this);
++  ObservedPtr<CPWL_Wnd> observed_wnd(CreateOrUpdatePWLWindow(pPageView));
++  if (!observed_this) {
++    return nullptr;
++  }
++  // May invoke JS, invalidating `observed_wnd` and `this`.
++  widget_->UpdateField();
++  return observed_this ? observed_wnd.Get() : nullptr;
+ }
+ 
+ CPWL_Wnd* CFFL_TextObject::RestorePWLWindow(const CPDFSDK_PageView* pPageView) {
+   SavePWLWindowState(pPageView);
+   DestroyPWLWindow(pPageView);
+   RecreatePWLWindowFromSavedState(pPageView);
+-  ObservedPtr<CPWL_Wnd> pRet(GetPWLWindow(pPageView));
+-  widget_->UpdateField();  // May invoke JS, invalidating |pRet|.
+-  return pRet.Get();
++  ObservedPtr<CFFL_FormField> observed_this(this);
++  ObservedPtr<CPWL_Wnd> observed_wnd(GetPWLWindow(pPageView));
++  if (!observed_this) {
++    return nullptr;
++  }
++  // May invoke JS, invalidating `observed_wnd` and `this`.
++  widget_->UpdateField();
++  return observed_this ? observed_wnd.Get() : nullptr;
+ }
+ 
+ CPDF_BAFontMap* CFFL_TextObject::GetOrCreateFontMap() {
+diff --git a/fxjs/cjs_global.cpp b/fxjs/cjs_global.cpp
+index 1a9ff93..e23b8d4 100644
+--- a/fxjs/cjs_global.cpp
++++ b/fxjs/cjs_global.cpp
+@@ -21,6 +21,7 @@
+ #include "fxjs/fxv8.h"
+ #include "fxjs/js_define.h"
+ #include "fxjs/js_resources.h"
++#include "v8/include/v8-container.h"
+ #include "v8/include/v8-isolate.h"
+ 
+ namespace {
+@@ -258,17 +259,16 @@
+ void CJS_Global::EnumProperties(
+     CJS_Runtime* pRuntime,
+     const v8::PropertyCallbackInfo<v8::Array>& info) {
+-  v8::Local<v8::Array> result = pRuntime->NewArray();
+-  int idx = 0;
++  v8::LocalVector<v8::Value> names(pRuntime->GetIsolate());
++  names.reserve(map_global_.size());
+   for (const auto& it : map_global_) {
+     if (it.second->bDeleted) {
+       continue;
+     }
+-    v8::Local<v8::Name> name = pRuntime->NewString(it.first.AsStringView());
+-    pRuntime->PutArrayElementReentrant(result, idx, name);
+-    ++idx;
++    names.push_back(pRuntime->NewString(it.first.AsStringView()));
+   }
+-  info.GetReturnValue().Set(result);
++  info.GetReturnValue().Set(
++      v8::Array::New(pRuntime->GetIsolate(), names.data(), names.size()));
+ }
+ 
+ CJS_Result CJS_Global::setPersistent(
 diff --git a/third_party/libopenjpeg/0053-opj_copy_image_header.patch b/third_party/libopenjpeg/0053-opj_copy_image_header.patch
 new file mode 100644
 index 0000000..ee6f802

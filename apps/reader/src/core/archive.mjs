@@ -65,6 +65,43 @@ function conversationIdentity(document) {
   });
 }
 
+function serverCopyCandidate(input) {
+  const source = input?.sourceIdentity;
+  const provider = canonicalProvider(input?.provider);
+  return source && (source.serverUrl || source.kind === 'threadshelf' || source.kind === 'server') &&
+    (provider === 'openai' || provider === 'unknown');
+}
+
+// A bare UUID with no provider namespace can be qualified by a known peer
+// only at the very same server URL, collection, file and lookup key. The
+// original raw UUID takes precedence over that lookup key on both sides.
+function resolvePeerIdentities(descriptions, sources) {
+  if (!descriptions.some(item => item.serverUUIDWithOpenAI)) return;
+  const bySource = new Map(), unclassified = new Map();
+  for (const item of descriptions) if (item.serverUUIDWithOpenAI) {
+    const previous = unclassified.get(item.identity);
+    unclassified.set(item.identity, previous === undefined || previous === item.serverUUIDWithOpenAI ? item.serverUUIDWithOpenAI : null);
+  }
+  for (let i = 0; i < descriptions.length; i++) {
+    const item = descriptions[i];
+    if (item.provider !== 'openai' || !item.identity) continue;
+    const source = sources[i], known = bySource.get(source);
+    bySource.set(source, known === undefined || known === item.identity ? item.identity : null);
+  }
+  for (let i = 0; i < descriptions.length; i++) {
+    const item = descriptions[i];
+    if (!item.serverUUIDWithOpenAI) continue;
+    const identity = JSON.stringify(['openai', item.serverUUIDWithOpenAI]);
+    if (bySource.get(sources[i]) === identity) {
+      item.provider = 'openai';
+      item.identity = identity;
+    } else if (unclassified.get(item.identity) === null) {
+      // The same weak lookup key was reused for distinct raw UUIDs.
+      item.identity = stableJSON([item.identity, item.serverUUIDWithOpenAI]);
+    }
+  }
+}
+
 function parseDate(value) {
   if (value === undefined || value === null || value === '') return 0;
   if (typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value))) {
@@ -164,6 +201,7 @@ export class ArchiveStore {
     this.contentDir = resolve(options?.contentDir ?? join(this.dataDir, 'objects'));
     this.content = new ContentStore({ directory: this.contentDir, compression: options?.compression ?? '7z', cacheBytes: options?.cacheBytes, blockBytes: options?.blockBytes });
     this.cleanupPlan = null;
+    this.serverIdentityIndexDirty = false;
     this.workers = null;
   }
 
@@ -226,6 +264,9 @@ export class ArchiveStore {
           db.exec('COMMIT');
         } catch (error) { db.exec('ROLLBACK'); throw error; }
       }
+      if (!columns.has('server_identity_checked')) db.exec('ALTER TABLE conversations ADD COLUMN server_identity_checked INTEGER NOT NULL DEFAULT 0');
+      db.exec(`CREATE INDEX IF NOT EXISTS conversations_pending_server_identity ON conversations(collection_id)
+        WHERE server_identity_checked=0 AND canonical_provider IN ('openai','unknown') AND json_extract(source_identity_json,'$.kind')='threadshelf'`);
       db.exec('CREATE INDEX IF NOT EXISTS conversations_native_identity ON conversations(collection_id,native_identity); CREATE INDEX IF NOT EXISTS conversations_cleanup_group ON conversations(collection_id,canonical_provider,trim(title));');
       this.db = db;
       return this;
@@ -279,6 +320,57 @@ export class ArchiveStore {
     return this.workers ||= new ArchiveWorkPool(this.contentDir, { compression: this.content.compression, blockBytes: this.content.blockBytes });
   }
 
+  _copyRepairScope(input) {
+    if (!serverCopyCandidate(input)) return [];
+    const collection = input.collectionId ? this._collection(input.collectionId) : this._collection(scalar(input.collection, DEFAULT_COLLECTION).trim() || DEFAULT_COLLECTION, false, true);
+    return collection ? [collection.id] : [];
+  }
+
+  _pendingServerIdentities(collections) {
+    if (collections && !collections.length) return [];
+    const selected = collections?.length < 900 ? collections : null;
+    const clause = selected ? ` AND collection_id IN (${selected.map(() => '?').join(',')})` : '';
+    const rows = this._open().prepare(`SELECT id,collection_id,content_hash,content_ref FROM conversations
+      WHERE server_identity_checked=0 AND canonical_provider IN ('openai','unknown')
+      AND json_extract(source_identity_json,'$.kind')='threadshelf'${clause}`).all(...(selected || []));
+    if (selected || !collections) return rows;
+    const ids = new Set(collections);
+    return rows.filter(row => ids.has(row.collection_id));
+  }
+
+  // This is a derived index over immutable headers. No content or row IDs
+  // change. If interrupted before commit, the next copy/cleanup can retry.
+  _saveServerIdentities(rows, identities) {
+    const db = this._open();
+    const update = db.prepare('UPDATE conversations SET native_identity=?,server_identity_checked=1 WHERE id=? AND content_hash=? AND server_identity_checked=0');
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (let i = 0; i < rows.length; i++) update.run(identities[i], rows[i].id, rows[i].content_hash);
+      db.exec('COMMIT');
+      this.cleanupPlan = null;
+      this.serverIdentityIndexDirty = true;
+    } catch (error) { db.exec('ROLLBACK'); throw error; }
+  }
+
+  _repairServerIdentities(collections) {
+    const rows = this._pendingServerIdentities(collections);
+    if (rows.length) this._saveServerIdentities(rows, rows.map(row =>
+      reliableConversationIdentity(this.content.readHeader(JSON.parse(row.content_ref)))));
+  }
+
+  async _repairServerIdentitiesAsync(collections, options) {
+    const rows = this._pendingServerIdentities(collections);
+    if (!rows.length) return;
+    const pool = this._workPool(), identities = [];
+    for (let i = 0; i < rows.length; i += pool.concurrency) {
+      options.signal?.throwIfAborted();
+      identities.push(...await Promise.all(rows.slice(i, i + pool.concurrency).map(row =>
+        pool.run({ kind: 'serverIdentity', contentRef: JSON.parse(row.content_ref) }, options))));
+    }
+    options.signal?.throwIfAborted();
+    this._saveServerIdentities(rows, identities);
+  }
+
   _upsertContext(input, options = {}) {
     const document = normalize(input), record = this._record('upsert');
     let collection = input.collectionId ? this._collection(input.collectionId) : this._collection(document.collection, false, true);
@@ -288,8 +380,9 @@ export class ArchiveStore {
     const sourceIdentity = conversationIdentity(document), contentHash = this._contentHash(document), rows = new Map();
     const columns = `${SUMMARY_COLUMNS},native_identity,cleanup_version,content_hash,content_ref,source_identity_json`;
     if (nativeIdentity) for (const row of this._open().prepare(`SELECT ${columns} FROM conversations WHERE collection_id=? AND native_identity=? ORDER BY created_at,id`).all(collection.id, nativeIdentity)) rows.set(row.id, row);
-    // Provenance is only a fallback when a provider supplies no usable native ID.
-    if (!nativeIdentity && provider !== 'venice') for (const row of this._open().prepare(`SELECT ${columns} FROM conversations WHERE collection_id=? AND source_identity_json=? ORDER BY created_at,id`).all(collection.id, sourceIdentity)) rows.set(row.id, row);
+    // Matching provenance can identify an unclassified peer. Selection still
+    // compares actual native identities before reusing or removing any row.
+    if ((!nativeIdentity && provider !== 'venice') || serverCopyCandidate(document)) for (const row of this._open().prepare(`SELECT ${columns} FROM conversations WHERE collection_id=? AND source_identity_json=? ORDER BY created_at,id`).all(collection.id, sourceIdentity)) rows.set(row.id, row);
     if (provider === 'venice' || provider === 'grok') for (const row of this._open().prepare(`SELECT ${columns} FROM conversations WHERE collection_id=? AND canonical_provider=? AND trim(title)=? ORDER BY created_at,id`).all(collection.id, provider, document.title.trim())) rows.set(row.id, row);
     const candidates = [...rows.values()];
     const exact = candidates.length === 1 && candidates[0].content_hash === contentHash && candidates[0].cleanup_version === 1 && provider !== 'grok' && !options.deletePromptOnly ? candidates[0] : null;
@@ -300,20 +393,28 @@ export class ArchiveStore {
   _upsertSelection(context, descriptions) {
     const { document, record, collection, nativeIdentity, sourceIdentity, provider, candidates, options } = context;
     const incoming = descriptions.at(-1);
-    // Legacy records without a provider ID retain R12's exact source identity
+    // Legacy records without a provider ID retain their original source identity
     // update behavior. Venice deliberately never takes that fallback.
     if (!nativeIdentity && provider !== 'venice') {
       incoming.identity = `source:${sourceIdentity}`;
-      for (let i = 0; i < candidates.length; i++) if (candidates[i].source_identity_json === sourceIdentity && !descriptions[i].identity)
-        descriptions[i].identity = incoming.identity;
+      for (let i = 0; i < candidates.length; i++) if (candidates[i].source_identity_json === sourceIdentity && !descriptions[i].identity
+        && (!serverCopyCandidate(document) || descriptions[i].provider === incoming.provider)) descriptions[i].identity = incoming.identity;
     }
-    const plan = planDeduplication(descriptions, { deletePromptOnly: options.deletePromptOnly === true });
+    let eligible = descriptions;
+    if (serverCopyCandidate(document)) {
+      resolvePeerIdentities(descriptions, [...candidates.map(row => row.source_identity_json), sourceIdentity]);
+      // Looking up provenance may return an unrelated row if the server reused
+      // a transport key. Even automatic prompt cleanup must leave it alone.
+      eligible = descriptions.filter(item => item === incoming || item.provider === incoming.provider && item.identity === incoming.identity);
+    }
+    const plan = planDeduplication(eligible, { deletePromptOnly: options.deletePromptOnly === true });
     const incomingRemoval = plan.find(entry => entry.remove.id === incoming.id);
     const winner = incomingRemoval ? incomingRemoval.keep : incoming;
     const related = plan.filter(entry => entry.remove.id !== incoming.id && (!entry.keep || winner && entry.keep.id === winner.id));
     const winnerRow = winner && candidates.find(row => row.id === winner.id);
-    const previous = winnerRow || (winner ? candidates.find(row => nativeIdentity && row.native_identity === nativeIdentity)
-      || candidates.find(row => related.some(entry => entry.keep && entry.remove.id === row.id)) : null);
+    const merged = new Set(related.filter(entry => entry.keep).map(entry => entry.remove.id));
+    const previous = winnerRow || (winner ? candidates.find(row => nativeIdentity && row.native_identity === nativeIdentity
+      && (!serverCopyCandidate(document) || merged.has(row.id))) || candidates.find(row => merged.has(row.id)) : null);
     const survivorId = winner ? previous?.id || `local:${randomUUID()}` : null;
     const removeIds = related.map(entry => entry.remove.id).filter(id => id !== survivorId);
     const remap = {}, turnRemap = {};
@@ -346,11 +447,12 @@ export class ArchiveStore {
     const metadata = { provider: document.provider, sourceFile: document.sourceFile, conversationKey: document.conversationKey,
       title: document.title, turnCount: document.turns.length, lastTurnAt: document.lastTurnAt, sortTime: latestTime(document), passageCount };
     return { ...mutation, document: metadata, contentRef, sourceIdentity: conversationIdentity(document), contentHash,
-      nativeIdentity: reliableConversationIdentity(document), unchanged: previous?.content_hash === contentHash && previous.cleanup_version === 1 && !removeIds.length,
+      nativeIdentity: reliableConversationIdentity(document), serverIdentityChecked: true, unchanged: previous?.content_hash === contentHash && previous.cleanup_version === 1 && !removeIds.length,
       summary: previous ? summary(previous) : null };
   }
 
   prepareUpsert(input, options = {}) {
+    this._repairServerIdentities(this._copyRepairScope(input));
     const context = this._upsertContext(input, options); if (context.immediate) return context.immediate;
     const documents = context.candidates.map(row => this.content.readDocument(JSON.parse(row.content_ref)));
     const descriptions = documents.map((doc, index) => describeDeduplication(doc, summary(context.candidates[index])));
@@ -366,6 +468,7 @@ export class ArchiveStore {
 
   async prepareUpsertAsync(input, options = {}) {
     options.signal?.throwIfAborted();
+    await this._repairServerIdentitiesAsync(this._copyRepairScope(input), options);
     const context = this._upsertContext(input, options); if (context.immediate) return context.immediate;
     const pool = this._workPool();
     const descriptions = [];
@@ -522,13 +625,17 @@ export class ArchiveStore {
     return this.applyMutation(args.kind === 'manage' && args.opId ? args : (args.action ?? args.operation) === 'deduplicate' ? this.prepareDeduplication(args) : this.prepareMutation(args));
   }
 
-  _cleanupScope(args = {}) {
+  _cleanupCollections(args) {
     this._record('manage', args);
     let collections;
     if (args.collectionIds !== undefined) {
       if (!Array.isArray(args.collectionIds) || args.collectionIds.length > 100000 || args.collectionIds.some(id => typeof id !== 'string')) throw new TypeError('Deduplication needs valid collection IDs.');
       collections = [...new Set(args.collectionIds.map(id => this._collection(id).id))].sort();
     } else if (args.collectionId || args.collection && args.collection !== 'all') collections = [this._collection(args.collectionId || args.collection).id];
+    return collections;
+  }
+
+  _cleanupScope(args, collections) {
     const key = stableJSON({ collections: collections ?? null, deletePromptOnly: args.deletePromptOnly === true });
     const revision = this.revision();
     if (this.cleanupPlan?.revision === revision && this.cleanupPlan.key === key) return { cached: this.cleanupPlan };
@@ -538,12 +645,14 @@ export class ArchiveStore {
       .filter(row => !selected || selected.has(row.collection_id));
     // Only connected identity/content groups can interact. Unique, already
     // repaired stable-ID conversations do not need body decompression again.
-    const parent = rows.map((_, i) => i), identities = new Map(), contentGroups = new Map(), unresolved = new Map();
+    const parent = rows.map((_, i) => i), identities = new Map(), contentGroups = new Map(), unresolved = new Map(), serverSources = new Map();
     const find = value => { while (parent[value] !== value) { parent[value] = parent[parent[value]]; value = parent[value]; } return value; };
     const unite = (map, key, index) => { if (map.has(key)) parent[find(index)] = find(map.get(key)); else map.set(key, index); };
     for (let i = 0; i < rows.length; i++) {
       const row = rows[i], provider = row.canonical_provider || canonicalProvider(row.provider);
       const identity = row.native_identity || (provider !== 'venice' ? `source:${row.source_identity_json}` : null);
+      if (['openai', 'unknown'].includes(provider) && JSON.parse(row.source_identity_json).kind === 'threadshelf')
+        unite(serverSources, stableJSON([row.collection_id, row.source_identity_json]), i);
       if (identity) unite(identities, stableJSON([row.collection_id, identity]), i);
       if (!row.native_identity && provider !== 'venice') unite(unresolved, stableJSON([row.collection_id, provider]), i);
       if (provider === 'venice' || provider === 'grok') unite(contentGroups, stableJSON([row.collection_id, provider, row.title.trim()]), i);
@@ -570,7 +679,9 @@ export class ArchiveStore {
   }
 
   _deduplicationPlan(args = {}) {
-    const scope = this._cleanupScope(args); if (scope.cached) return this._selectCleanupPlan(scope.cached, args);
+    const collections = this._cleanupCollections(args);
+    this._repairServerIdentities(collections);
+    const scope = this._cleanupScope(args, collections); if (scope.cached) return this._selectCleanupPlan(scope.cached, args);
     const entries = [], histories = [], inspectedIds = [];
     for (const group of scope.groups) {
       const descriptions = group.map(row => {
@@ -579,6 +690,7 @@ export class ArchiveStore {
         if (hasDeduplicationHistory(document)) histories.push(description);
         inspectedIds.push(row.id); return description;
       });
+      resolvePeerIdentities(descriptions, group.map(row => row.source_identity_json));
       entries.push(...planDeduplication(descriptions, { deletePromptOnly: args.deletePromptOnly === true }));
     }
     return this._selectCleanupPlan(this._finishCleanupPlan(scope, entries, histories, inspectedIds), args);
@@ -586,7 +698,9 @@ export class ArchiveStore {
 
   async _deduplicationPlanAsync(args = {}, options = {}) {
     options.signal?.throwIfAborted();
-    const scope = this._cleanupScope(args);
+    const collections = this._cleanupCollections(args);
+    await this._repairServerIdentitiesAsync(collections, options);
+    const scope = this._cleanupScope(args, collections);
     if (scope.cached) { options.onProgress?.({ phase: 'deduplicating', current: scope.cached.scanned, total: scope.cached.scanned, message: 'Review ready' }); return this._selectCleanupPlan(scope.cached, args); }
     const pool = this._workPool(), entries = [], histories = [], inspectedIds = [];
     let current = scope.scanned - scope.inspectCount, next = 0;
@@ -607,6 +721,7 @@ export class ArchiveStore {
             inspectedIds.push(row.id); current++; progress();
           }
         }
+        resolvePeerIdentities(descriptions, group.map(row => row.source_identity_json));
         entries.push(...planDeduplication(descriptions, { deletePromptOnly: args.deletePromptOnly === true }));
       }
     };
@@ -656,7 +771,7 @@ export class ArchiveStore {
     if (!previous) throw new Error('A retained conversation changed. Review cleanup again.');
     let passageCount = 0; for (const ignored of passageRows(document, id)) passageCount++;
     return { id, collection: this._collection(previous.collection_id), sourceIdentity: previous.source_identity_json,
-      nativeIdentity: reliableConversationIdentity(document), contentHash: this._contentHash(document), contentRef,
+      nativeIdentity: reliableConversationIdentity(document), serverIdentityChecked: true, contentHash: this._contentHash(document), contentRef,
       document: { provider: document.provider, sourceFile: document.sourceFile, conversationKey: document.conversationKey,
         title: document.title, turnCount: document.turns.length, lastTurnAt: document.lastTurnAt, sortTime: latestTime(document), passageCount } };
   }
@@ -711,26 +826,26 @@ export class ArchiveStore {
     if (collection.create) this._open().prepare('INSERT INTO collections VALUES (?,?,?,?)').run(collection.id, collection.name, at, at);
   }
 
-  _insertDocument({ id, collection, document, contentRef, sourceIdentity, contentHash, nativeIdentity, at, previous }) {
+  _insertDocument({ id, collection, document, contentRef, sourceIdentity, contentHash, nativeIdentity, serverIdentityChecked, at, previous }) {
     const db = this._open();
     validateContentRef(contentRef);
     this.content.assertPresent(contentRef);
     if (document.turnCount !== contentRef.turnCount) throw new Error('Mutation metadata and content turn counts differ.');
     db.prepare(`INSERT INTO conversations
-      (id,identity_json,collection_id,source_identity_json,collection,provider,source_file,conversation_key,title,turn_count,passage_count,last_turn_at,sort_time,content_hash,content_ref,created_at,updated_at,native_identity,canonical_provider,cleanup_version)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+      (id,identity_json,collection_id,source_identity_json,collection,provider,source_file,conversation_key,title,turn_count,passage_count,last_turn_at,sort_time,content_hash,content_ref,created_at,updated_at,native_identity,canonical_provider,cleanup_version,server_identity_checked)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET
         collection_id=excluded.collection_id,source_identity_json=excluded.source_identity_json,
         collection=excluded.collection,provider=excluded.provider,source_file=excluded.source_file,
         conversation_key=excluded.conversation_key,title=excluded.title,turn_count=excluded.turn_count,
         passage_count=excluded.passage_count,last_turn_at=excluded.last_turn_at,sort_time=excluded.sort_time,content_hash=excluded.content_hash,
         content_ref=excluded.content_ref,updated_at=excluded.updated_at,native_identity=excluded.native_identity,
-        canonical_provider=excluded.canonical_provider,cleanup_version=excluded.cleanup_version
+        canonical_provider=excluded.canonical_provider,cleanup_version=excluded.cleanup_version,server_identity_checked=excluded.server_identity_checked
     `).run(id, previous?.identity_json ?? stableJSON({ localId: id }), collection.id, sourceIdentity,
       collection.name, document.provider, document.sourceFile, document.conversationKey, document.title,
       document.turnCount, document.passageCount, document.lastTurnAt === undefined ? null : JSON.stringify(document.lastTurnAt),
       document.sortTime, contentHash, JSON.stringify(contentRef), previous?.created_at ?? at, at,
-      nativeIdentity ?? reliableConversationIdentity(document), canonicalProvider(document.provider), 1);
+      nativeIdentity ?? reliableConversationIdentity(document), canonicalProvider(document.provider), 1, serverIdentityChecked === true ? 1 : 0);
   }
 
   _applyUpsert(record) {

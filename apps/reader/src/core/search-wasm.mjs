@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { randomUUID } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
+import { SEMANTIC_MODEL, MODEL_REVISION, verifyModelCache } from './semantic-model.mjs';
 
 const require = createRequire(import.meta.url);
 export function wasmDirectoryUrl(runtimeEntry, options) {
@@ -18,7 +19,8 @@ async function modelFile(cacheDir, model, filename, allowRemote, progress) {
   if (fs.existsSync(target) && fs.statSync(target).size > 0) return target;
   if (!allowRemote) throw new Error(`Cached semantic model file is missing: ${filename}. Run semantic model setup again.`);
   progress({ phase: 'download', message: `Downloading ${filename} for the multilingual model.` });
-  const response = await fetch(`https://huggingface.co/${model}/resolve/main/${filename}`);
+  const revision = model === SEMANTIC_MODEL ? MODEL_REVISION : 'main';
+  const response = await fetch(`https://huggingface.co/${model}/resolve/${revision}/${filename}`);
   if (!response.ok || !response.body) throw new Error(`Model download failed for ${filename}: HTTP ${response.status}.`);
   const total = Number(response.headers.get('content-length')) || undefined;
   fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -50,6 +52,7 @@ export async function createWasmExtractor({ cacheDir, model, allowRemote = false
   for (const filename of ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx']) {
     files[filename] = await modelFile(cacheDir, model, filename, allowRemote, onProgress);
   }
+  if (model === SEMANTIC_MODEL) await verifyModelCache(cacheDir);
   const configuration = JSON.parse(fs.readFileSync(files['config.json'], 'utf8'));
   const tokenizer = new Tokenizer(JSON.parse(fs.readFileSync(files['tokenizer.json'], 'utf8')),
     JSON.parse(fs.readFileSync(files['tokenizer_config.json'], 'utf8')));

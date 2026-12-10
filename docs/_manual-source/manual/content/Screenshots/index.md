@@ -1,6 +1,6 @@
 # Screenshot guides
 
-All 44 screenshots show the current public 1.4.5 interfaces with synthetic demonstration content: 18 Reader, 13 Analytics and 13 Alternative images. The galleries cover normal workflows, appearance and speech controls, plus code presentation, native HTML previews and Reader conversation cleanup. Every image is an unaltered capture of the current application interface.
+The galleries show 6 public 1.5.0 renderer screenshots and 44 historical native 1.4.5 screenshots. All use synthetic demonstration conversations. The current galleries show what each application displays when you open its bundled Preview or Demo. The historical captures cover additional desktop workflows, including native HTML previews, collection cleanup and speech controls.
 
 - [Local Reader](reader-gallery.md)
 - [Local Analytics](analytics-gallery.md)

@@ -93,6 +93,10 @@ A citation opens a destination only when the retained message's metadata binds t
 
 Automation suggestions, maps, dynamic components and unsupported markup remain passive labels or safe source where no supported local representation exists. No schedule is created by reading an old automation suggestion. No map tiles, live exchange rates or missing interactive data are invented.
 
+## Icons in saved layouts
+
+The public desktop apps include 2,280 icons. To use the full set of 2,457 from a matching export, open **Settings → Appearance → Import export viewer icons** in Reader and select your exported `chat.html`. Reader extracts the recognized icon definitions locally. Reader and Alternative share the imported catalogue in your user profile. The conversation archive and screenshots do not need to be uploaded.
+
 ## Safe formatting and HTML previews
 
 Ordinary prompts and responses can show safe inline HTML formatting, including `<mark>` and spans with bounded text/background colors. Scripts, event handlers, URL-bearing CSS and styles that affect the application are rejected. Numeric VeniceAI markers such as `^1^` appear as small theme-aware badges; they do not invent a source URL. Code and mathematical expressions remain protected.
@@ -122,3 +126,11 @@ Enable the optional [Text-to-Speech](text-to-speech.md) feature to add speaker b
 Markdown preserves the retained message/code text in a readable document. The JSON option serializes the open conversation object, including retained source fields where available. Despite the interface wording, it is not guaranteed to be a byte-for-byte reconstruction of the provider's original entire export file. Neither option is a complete Local backup with all collections, bookmarks and reading positions.
 
 Related: [Search](search.md), [Appearance](appearance.md), [Backup](../Data/backup.md).
+
+## Saved cards, galleries and source text
+
+A saved carousel belongs to its requesting message. Each card keeps its recorded position, caption and resource reference. Rich layouts can contain nested Markdown, responsive tables, weighted segments, partial intervals, scorecards, numbered timelines and typed charts. Expand the message or its reasoning section to read long content. A recovered resource can change the layout after the conversation opens.
+
+Use the image preferences to allow remote image loading. If access fails, the rest of the message remains readable. Retry after restoring access and check whether the same host is reachable from your machine. Use Copy on a code block or export the whole message when you need the exact underlying text, including line endings retained in the block.
+
+The compact conversation header remembers its expanded or collapsed position. The option to hide intermediate JSON-only responses changes which messages and matching hits are displayed. It keeps the stored conversation, ranked order, totals and Analytics capture intact.

@@ -162,7 +162,7 @@ function visibleMessages(messages, enabled = false) {
     const decision=searchDecision(item,classification);
     if(!decision.classified)return null;
     const role=normalizedRole(item.role);
-    const matches=shown.filter(message=>message.turnIndex===decision.turnIndex&&(!role||normalizedRole(message.role)===role));
+    const matches=shown.filter(message=>message.turnIndex===decision.turnIndex&&(!role||normalizedRole(message.role)===role||normalizedRole(message.sourceRole)===role));
     return matches.length===1?matches[0]:null;
   }
   // Normalize only the fields needed for visibility. Unlike full rendering,

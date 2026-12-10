@@ -29,11 +29,12 @@ function watch(page) {
 }
 async function fixturePage(context) {
   const page = await context.newPage(); watch(page);
+  await page.goto(pathToFileURL(path.join(root, 'test/empty.html')).href);
   await page.setContent('<!doctype html><html data-theme="light"><head></head><body><main id="content"></main></body></html>');
   // Use the exact production dependency order, including the offline highlighter.
   const html = fs.readFileSync(path.join(root, 'renderer/index.html'), 'utf8');
   const sources = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map(match => match[1]).filter(source => !['demo-data.js', 'app.js'].includes(source));
-  for (const source of sources) await page.addScriptTag({ path: path.resolve(root, 'renderer', source) });
+  for (const source of sources) await page.addScriptTag({ url: pathToFileURL(path.resolve(root, 'renderer', source)).href });
   const styles = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="([^"]+)"/g)].map(match => match[1]);
   for (const source of styles) await page.addStyleTag({ path: path.resolve(root, 'renderer', source) });
   await page.addStyleTag({ content: 'html,body{height:auto;overflow:auto}#content{max-width:920px;margin:24px auto;padding:12px}' });

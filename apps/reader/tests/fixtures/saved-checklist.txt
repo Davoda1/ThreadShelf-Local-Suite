@@ -1,0 +1,29 @@
+<box border radius="xl" padding={3} gap={3}>
+  <row align="center" justify="between">
+    **Card checklist**
+    <text color="secondary" size="xs">Sample collection</text>
+  </row>
+  {@body const priorities = [{"title": "Prepare cards", "detail": "Choose three sample cards.", "priority": "First"}, {"title": "Review cards", "detail": "Check each label.", "priority": "Second"}, {"title": "File cards", "detail": "Keep related cards together.", "priority": "Third"}]}
+  {@body const [completed,setCompleted] = DIL.useState([1])}
+  <box gap={2}>
+    {#each priorities as item,i}
+      <row key={i} align="start" gap={2}>
+        <checkbox checked={completed.includes(i)} onChange={v=>setCompleted(old=>v?[...old,i]:old.filter(x=>x!==i))} lineThrough={false}/>
+        <box flex="1" gap="2px">
+          <row align="center" justify="between">
+            <text weight="medium" color={completed.includes(i)?"tertiary":"default"}>{item.title}</text>
+            <text size="2xs" color="secondary">{item.priority}</text>
+          </row>
+          <text size="xs" color="secondary">{item.detail}</text>
+        </box>
+      </row>
+    {/each}
+  </box>
+  <divider color="subtle"/>
+  <row align="center" justify="between">
+    <text color="secondary" size="xs" tabularNums>{completed.length} of {priorities.length} completed</text>
+    <button color="secondary" variant="outline" size="sm" onClick={()=>GenUI.copy(priorities.map((p,i)=>`${completed.includes(i)?"[x]":"[ ]"} ${p.title}: ${p.detail}`).join("\n"))}>
+      <icon name="copy" size="xs"/> Copy list
+    </button>
+  </row>
+</box>

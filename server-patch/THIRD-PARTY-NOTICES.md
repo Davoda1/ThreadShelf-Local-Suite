@@ -5,8 +5,9 @@ Original patcher, extension, tests and suite integration:
 
 The extension integrates with and reuses interfaces and behavior from
 [ThreadShelf](https://github.com/ChrystianSchutz/ThreadShelf),
-**Copyright (c) 2026 Chrystian Schutz**, MIT. The reviewed new baseline is tag
-`v1.4.1`, commit `d8e59473e465180fcdd7d690cfb61b35c00a6efe`.
+**Copyright (c) 2026 Chrystian Schutz**, MIT. The 1.5.0 baseline is tag
+`v1.5.0`, commit `33b824901c19cc18628f525e656f86ef7fad61a0`. The 1.4.1 target uses
+`d8e59473e465180fcdd7d690cfb61b35c00a6efe`.
 The upstream license is reproduced in `ThreadShelf-LICENSE.txt`. The reviewable
 diff retains small upstream context passages; the full upstream server is not
 redistributed in this directory.

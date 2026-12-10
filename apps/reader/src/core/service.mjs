@@ -1,5 +1,6 @@
 import path from 'node:path';
 import fs from 'node:fs/promises';
+import release from '../../package.json' with { type: 'json' };
 import { ResourceCache, RESOURCE_CACHE_LIMITS } from './resource-cache.mjs';
 import { RESOURCE_CACHE_DEFAULTS, RESOURCE_CACHE_PREFERENCES_FILE, validateResourceCacheSettings } from './resource-cache-settings.mjs';
 import { RESOURCE_ACTIONS, validateResourceRequest } from './resource-requests.mjs';
@@ -239,9 +240,16 @@ export class ApplicationService {
     const legacyVectors=this.storage.migrationNeeded && await fs.stat(this.storage.vectorPath).catch(()=>null);
     const vectorDb=this.searcher?._db || (legacyVectors?this.storage.vectorPath:undefined);
     const options={archiveDb:this.store.db,vectorDb,reading:localReadingOnly(this.reading.snapshot()),reclaimLegacy};
-    const result=await (compact?this.storage.compact(options):this.storage.checkpoint(options));
-    this.sinceCheckpoint=0;this.lastDurableRevision=this.store.revision();
-    return result;
+    const pendingServerIndex=this.store.serverIdentityIndexDirty;
+    this.store.serverIdentityIndexDirty=false;
+    try {
+      const result=await (compact?this.storage.compact(options):this.storage.checkpoint(options));
+      this.sinceCheckpoint=0;this.lastDurableRevision=this.store.revision();
+      return result;
+    } catch(error) {
+      if(pendingServerIndex)this.store.serverIdentityIndexDirty=true;
+      throw error;
+    }
   }
   async finishClearPurge(){
     await this.closeActivity({discard:true});
@@ -279,7 +287,7 @@ export class ApplicationService {
       // Direct ArchiveStore callers (test/embedding integrations) also receive a
       // durable close. Normal GUI mutations have already been committed.
       try{
-        if(this.store&&!this.storage.poisoned&&this.store.revision()!==this.lastDurableRevision)await this.checkpoint(false);
+        if(this.store&&!this.storage.poisoned&&(this.store.serverIdentityIndexDirty||this.store.revision()!==this.lastDurableRevision))await this.checkpoint(false);
       }finally{try{try{await this.closeActivity();}finally{await this.searcher?.close();}}finally{
         try{await this.store?.close();}finally{
           await this.pendingRestore?.dispose?.();await this.storage?.close();
@@ -295,7 +303,7 @@ export class ApplicationService {
     switch(action) {
       case 'bootstrap': {
         const searchStatus=await this.localStatus();
-        return {settings:{...this.settings.snapshot(),...this.interfaceSettings.snapshot(),...this.appearanceSettings.snapshot(),...this.layoutSettings.snapshot(),...this.readerAppearanceSettings.snapshot(),...this.extendedSettings.snapshot(),...this.remoteImageSettings.snapshot(),...this.htmlPreviewSettings.snapshot(),...this.codePresentationSettings.snapshot(),...this.readingDisplaySettings.snapshot()},reading:this.reading.snapshot(),dataDir:this.dataDir,version:'1.4.7',resources:await this.resourceStatus(),searchStatus,notice:[this.settings.notice,this.interfaceSettings.notice,this.appearanceSettings.notice,this.layoutSettings.notice,this.readerAppearanceSettings.notice,this.extendedSettings.notice,this.remoteImageSettings.notice,this.htmlPreviewSettings.notice,this.codePresentationSettings.notice,this.readingDisplaySettings.notice,this.reading.notice,this.storageError].filter(Boolean).join(' ')};
+        return {settings:{...this.settings.snapshot(),...this.interfaceSettings.snapshot(),...this.appearanceSettings.snapshot(),...this.layoutSettings.snapshot(),...this.readerAppearanceSettings.snapshot(),...this.extendedSettings.snapshot(),...this.remoteImageSettings.snapshot(),...this.htmlPreviewSettings.snapshot(),...this.codePresentationSettings.snapshot(),...this.readingDisplaySettings.snapshot()},reading:this.reading.snapshot(),dataDir:this.dataDir,version:release.version,resources:await this.resourceStatus(),searchStatus,notice:[this.settings.notice,this.interfaceSettings.notice,this.appearanceSettings.notice,this.layoutSettings.notice,this.readerAppearanceSettings.notice,this.extendedSettings.notice,this.remoteImageSettings.notice,this.htmlPreviewSettings.notice,this.codePresentationSettings.notice,this.readingDisplaySettings.notice,this.reading.notice,this.storageError].filter(Boolean).join(' ')};
       }
       case 'settings.save': {
         const values=validateSettings(args.values),core=validateCoreSettings(values);

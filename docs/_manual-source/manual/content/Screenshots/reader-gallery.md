@@ -1,8 +1,20 @@
-# Local Reader 1.4.5 — screenshot guide
+# Local Reader — screenshot guide
+
+## Public 1.5.0
+
+Reader displays a conversation with the compact header above the messages.
+
+![ThreadShelf Local Reader 1.5.0. Reader displays a conversation with the compact header above the messages.](../Images/reader-150-compact-reading.png)
+
+Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values.
+
+![ThreadShelf Local Reader 1.5.0. Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values.](../Images/reader-150-rich-layout.png)
+
+## Historical native captures · 1.4.5
 
 ## Code and cleanup features
 
-These screenshots show the public **Local Reader 1.4.5** native Linux interface with synthetic conversations at 1440 × 1000 and 100% zoom. They cover the current controls and rendering, using the actual local backend. No live server is connected.
+These screenshots show the public **Local Reader 1.4.5** native Linux interface with synthetic conversations at 1440 × 1000 and 100% zoom. They cover the 1.4.5 controls and rendering, using the actual local backend. No live server is connected.
 
 ### Reading preferences and code presentation
 
@@ -34,7 +46,7 @@ See [reading and export](../Reader/reading.md) and [collection cleanup](../Data/
 
 ## Library and workflow controls
 
-The following captures show the current public 1.4.5 native interface with synthetic demonstration records. They illustrate the actual controls without connecting a live server or using a private conversation archive.
+The following captures show the historical public 1.4.5 native interface with synthetic demonstration records. They illustrate the actual controls without connecting a live server or using a private conversation archive.
 
 ### Library and conversation: light and dark
 
@@ -76,7 +88,7 @@ The screenshot shows the real dependent settings for optional holidays and appea
 
 ### About and version
 
-Use About when preparing a support report. The public application version is 1.4.5; internal storage schema labels can legitimately use different numbers.
+Use About when preparing a support report. This historical About view shows 1.4.5; internal storage schema labels can legitimately use different numbers.
 
 The footer lists the inherited rendering adapters and their own source versions; those attribution numbers are independent of Local Reader’s public version at the top.
 

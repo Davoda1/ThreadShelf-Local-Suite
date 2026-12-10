@@ -1,0 +1,4308 @@
+diff --git a/include/llvm/Analysis/ConstantFolding.h b/include/llvm/Analysis/ConstantFolding.h
+index 292d0a0..5239580 100644
+--- a/include/llvm/Analysis/ConstantFolding.h
++++ b/include/llvm/Analysis/ConstantFolding.h
+@@ -49,21 +49,35 @@
+   ConstantFoldConstantExpression(const ConstantExpr *CE, const DataLayout &DL,
+                                  const TargetLibraryInfo *TLI = nullptr);
+ 
+-/// ConstantFoldInstOperands - Attempt to constant fold an instruction with the
+-/// specified operands.  If successful, the constant result is returned, if not,
+-/// null is returned.  Note that this function can fail when attempting to
+-/// fold instructions like loads and stores, which have no constant expression
+-/// form.
+-///
++  /// ConstantFoldInstOperands - Attempt to constant fold an instruction with
++  /// the specified operands.  If successful, the constant result is returned,
++  /// if not, null is returned.  Note that this function can fail when
++  /// attempting to fold instructions like loads and stores, which have no
++  /// constant expression form.
++  ///
++  // HLSL Change Begin - Backports
++  // https://github.com/llvm/llvm-project/commit/b6e102e08cd35543175459494211a3a15f793302
++  /// In some cases, constant folding may return one value chosen from a set of
++  /// multiple legal return values. For example, the exact bit pattern of NaN
++  /// results is not guaranteed. Using such a result is usually only valid if
++  /// all uses of the original operation are replaced by the constant-folded
++  /// result. The \p AllowNonDeterministic parameter controls whether this is
++  /// allowed.
++  // Upstream adds the parameter to an overload that takes the instruction. This
++  // LLVM only has this opcode-based function, so the instruction, which is used
++  // to read fast-math flags, is passed as the optional \p I.
+   Constant *ConstantFoldInstOperands(unsigned Opcode, Type *DestTy,
+                                      ArrayRef<Constant *> Ops,
+                                      const DataLayout &DL,
+-                                     const TargetLibraryInfo *TLI = nullptr);
++                                     const TargetLibraryInfo *TLI = nullptr,
++                                     const Instruction *I = nullptr,
++                                     bool AllowNonDeterministic = true);
++  // HLSL Change End
+ 
+-/// ConstantFoldCompareInstOperands - Attempt to constant fold a compare
+-/// instruction (icmp/fcmp) with the specified operands.  If it fails, it
+-/// returns a constant expression of the specified operands.
+-///
++  /// ConstantFoldCompareInstOperands - Attempt to constant fold a compare
++  /// instruction (icmp/fcmp) with the specified operands.  If it fails, it
++  /// returns a constant expression of the specified operands.
++  ///
+   Constant *
+   ConstantFoldCompareInstOperands(unsigned Predicate, Constant *LHS,
+                                   Constant *RHS, const DataLayout &DL,
+@@ -109,8 +123,12 @@
+ 
+ /// ConstantFoldCall - Attempt to constant fold a call to the specified function
+ /// with the specified arguments, returning null if unsuccessful.
++// HLSL Change Begin - Backports
++// https://github.com/llvm/llvm-project/commit/b6e102e08cd35543175459494211a3a15f793302
+ Constant *ConstantFoldCall(Function *F, ArrayRef<Constant *> Operands,
+-                           const TargetLibraryInfo *TLI = nullptr);
++                           const TargetLibraryInfo *TLI = nullptr,
++                           bool AllowNonDeterministic = true);
++// HLSL Change End
+ 
+ /// HLSL Change - make these functions external so we can call them from 
+ /// DxilConstantFolding.cpp.
+diff --git a/include/llvm/Analysis/DxilValueCache.h b/include/llvm/Analysis/DxilValueCache.h
+index 355baae..6731b8f 100644
+--- a/include/llvm/Analysis/DxilValueCache.h
++++ b/include/llvm/Analysis/DxilValueCache.h
+@@ -21,7 +21,7 @@
+ class ConstantInt;
+ class PHINode;
+ 
+-struct DxilValueCache : public ImmutablePass {
++struct DxilValueCache : public FunctionPass {
+   static char ID;
+ 
+   // Special Weak Value to Weak Value map.
+@@ -42,6 +42,8 @@
+     };
+     ValueMap<const Value *, ValueEntry> Map;
+     Value *Get(Value *V);
++    // Returns the cached value for V, or null, without computing anything.
++    Value *Lookup(const Value *V) const;
+     void Set(Value *Key, Value *V);
+     bool Seen(Value *v);
+     void SetSentinel(Value *V);
+@@ -57,6 +59,7 @@
+ private:
+   WeakValueMap Map;
+   bool (*ShouldSkipCallback)(Value *V) = nullptr;
++  Function *F = nullptr;
+ 
+   void MarkUnreachable(BasicBlock *BB);
+   bool IsUnreachable_(BasicBlock *BB);
+@@ -74,6 +77,9 @@
+   StringRef getPassName() const override;
+   DxilValueCache();
+   void getAnalysisUsage(AnalysisUsage &) const override;
++  bool runOnFunction(Function &F) override;
++  void releaseMemory() override { ResetAll(); }
++  void print(raw_ostream &OS, const Module *M = nullptr) const override;
+ 
+   void dump() const;
+   Value *GetValue(Value *V, DominatorTree *DT = nullptr);
+diff --git a/include/llvm/Analysis/ScalarEvolution.h b/include/llvm/Analysis/ScalarEvolution.h
+index d47cab8..53d6ddd 100644
+--- a/include/llvm/Analysis/ScalarEvolution.h
++++ b/include/llvm/Analysis/ScalarEvolution.h
+@@ -270,7 +270,14 @@
+ 
+       /*implicit*/ ExitLimit(const SCEV *E) : Exact(E), Max(E) {}
+ 
+-      ExitLimit(const SCEV *E, const SCEV *M) : Exact(E), Max(M) {}
++      // HLSL Change Begin - Backport PR26207
++      // https://github.com/llvm/llvm-project/commit/29a4b5dc0d754c9a45f62a8af0cc36e8de4f968d
++      ExitLimit(const SCEV *E, const SCEV *M) : Exact(E), Max(M) {
++        assert((isa<SCEVCouldNotCompute>(Exact) ||
++                !isa<SCEVCouldNotCompute>(Max)) &&
++               "Exact is not allowed to be less precise than Max");
++      }
++      // HLSL Change End
+ 
+       /// hasAnyInfo - Test whether this ExitLimit contains any computed
+       /// information, or whether it's all SCEVCouldNotCompute values.
+diff --git a/include/llvm/Analysis/ScalarEvolutionExpander.h b/include/llvm/Analysis/ScalarEvolutionExpander.h
+index c70529d..637e4ee 100644
+--- a/include/llvm/Analysis/ScalarEvolutionExpander.h
++++ b/include/llvm/Analysis/ScalarEvolutionExpander.h
+@@ -132,8 +132,19 @@
+     Instruction *getIVIncOperand(Instruction *IncV, Instruction *InsertPos,
+                                  bool allowScale);
+ 
+-    /// \brief Utility for hoisting an IV increment.
+-    bool hoistIVInc(Instruction *IncV, Instruction *InsertPos);
++    // HLSL Change Begin - Partial backport of PR57187:
++    // https://github.com/llvm/llvm-project/commit/86d5586d78d813a6921d786f7ddb1a41c6fb56e0
++    // Dropped flags are not re-inferred with ScalarEvolution, which can
++    // re-derive them from the very flags being dropped.
++    /// \brief Utility for hoisting \p IncV (with all subexpressions required
++    /// for its computation) before \p InsertPos. If \p DropPoisonFlags is set,
++    /// drops all poison-generating flags from the instructions being hoisted.
++    /// It should be used when we are going to introduce a new use in the new
++    /// position that didn't exist before, and may trigger new UB in case of
++    /// poison.
++    bool hoistIVInc(Instruction *IncV, Instruction *InsertPos,
++                    bool DropPoisonFlags = false);
++    // HLSL Change End - Partial backport of PR57187.
+ 
+     /// \brief replace congruent phis with their most canonical
+     /// representative. Return the number of phis eliminated.
+diff --git a/include/llvm/IR/InstrTypes.h b/include/llvm/IR/InstrTypes.h
+index 198d136..74f27df 100644
+--- a/include/llvm/IR/InstrTypes.h
++++ b/include/llvm/IR/InstrTypes.h
+@@ -695,6 +695,13 @@
+   /// Values in the range 0-31 are reserved for FCmpInst, while values in the
+   /// range 32-64 are reserved for ICmpInst. This is necessary to ensure the
+   /// predicate values are not overlapping between the classes.
++  // HLSL Change Begin - Backport (D21775)
++  // https://github.com/llvm/llvm-project/commit/aec68b263dc195424519a21c9f7570388c55d390
++  ///
++  /// Some passes (e.g. InstCombine) depend on the bit-wise characteristics of
++  /// FCMP_* values. Changing the bit patterns requires a potential change to
++  /// those passes.
++  // HLSL Change End
+   enum Predicate {
+     // Opcode              U L G E    Intuitive operation
+     FCMP_FALSE =  0,  ///< 0 0 0 0    Always false (always folded)
+diff --git a/include/llvm/IR/Instruction.h b/include/llvm/IR/Instruction.h
+index 79d4a77..aca1543 100644
+--- a/include/llvm/IR/Instruction.h
++++ b/include/llvm/IR/Instruction.h
+@@ -241,6 +241,13 @@
+   /// getDebugLoc - Return the debug location for this node as a DebugLoc.
+   const DebugLoc &getDebugLoc() const { return DbgLoc; }
+ 
++  // HLSL Change Begin - Backport of aa722ae84c25:
++  // https://github.com/llvm/llvm-project/commit/aa722ae84c258b069db2009670e3dfb13f356de6
++  /// Drops flags that may cause this instruction to evaluate to poison despite
++  /// having non-poison inputs.
++  void dropPoisonGeneratingFlags();
++  // HLSL Change End - Backport of aa722ae84c25.
++
+   /// Set or clear the unsafe-algebra flag on this instruction, which must be an
+   /// operator which supports this flag. See LangRef.html for the meaning of
+   /// this flag.
+diff --git a/lib/Analysis/ConstantFolding.cpp b/lib/Analysis/ConstantFolding.cpp
+index 0167bdf..6a4037a 100644
+--- a/lib/Analysis/ConstantFolding.cpp
++++ b/lib/Analysis/ConstantFolding.cpp
+@@ -1004,18 +1004,65 @@
+ /// information, due to only being passed an opcode and operands. Constant
+ /// folding using this function strips this information.
+ ///
++// HLSL Change Begin - Backports
++// https://github.com/llvm/llvm-project/commit/b6e102e08cd35543175459494211a3a15f793302
++// Upstream calls Constant::isNaN(), which this LLVM does not have. This does
++// the same check for scalars and for vectors with a NaN element.
++static bool isConstantNaN(const Constant *C) {
++  if (const ConstantFP *CFP = dyn_cast<ConstantFP>(C))
++    return CFP->isNaN();
++  if (C->getType()->isVectorTy()) {
++    for (unsigned I = 0, E = C->getType()->getVectorNumElements(); I != E;
++         ++I) {
++      const Constant *Elt = C->getAggregateElement(I);
++      if (Elt && isConstantNaN(Elt))
++        return true;
++    }
++  }
++  return false;
++}
++
+ Constant *llvm::ConstantFoldInstOperands(unsigned Opcode, Type *DestTy,
+                                          ArrayRef<Constant *> Ops,
+                                          const DataLayout &DL,
+-                                         const TargetLibraryInfo *TLI) {
++                                         const TargetLibraryInfo *TLI,
++                                         const Instruction *I,
++                                         bool AllowNonDeterministic) {
++  // HLSL Change End
+   // Handle easy binops first.
+   if (Instruction::isBinaryOp(Opcode)) {
++    // HLSL Change Begin - Backports
++    // https://github.com/llvm/llvm-project/commit/b6e102e08cd35543175459494211a3a15f793302
++    // Upstream has these checks in ConstantFoldFPInstOperands, which this LLVM
++    // does not have. They only affect FP operators: integer operators are not
++    // FPMathOperators and never fold to NaN.
++    // If nsz or an algebraic FMF flag is set, the result of the FP operation
++    // may change due to future optimization. Don't constant fold them if
++    // non-deterministic results are not allowed.
++    // Upstream checks hasAllowReassoc() and hasAllowContract(). This LLVM has
++    // neither flag; hasUnsafeAlgebra() (`fast`) is the flag that permits both.
++    if (!AllowNonDeterministic)
++      if (const FPMathOperator *FP = dyn_cast_or_null<FPMathOperator>(I))
++        if (FP->hasNoSignedZeros() || FP->hasUnsafeAlgebra() ||
++            FP->hasAllowReciprocal())
++          return nullptr;
++    // HLSL Change End
++
+     if (isa<ConstantExpr>(Ops[0]) || isa<ConstantExpr>(Ops[1])) {
+       if (Constant *C = SymbolicallyEvaluateBinop(Opcode, Ops[0], Ops[1], DL))
+         return C;
+     }
+ 
+-    return ConstantExpr::get(Opcode, Ops[0], Ops[1]);
++    // HLSL Change Begin - Backports
++    // https://github.com/llvm/llvm-project/commit/b6e102e08cd35543175459494211a3a15f793302
++    Constant *C = ConstantExpr::get(Opcode, Ops[0], Ops[1]);
++
++    // The precise NaN value is non-deterministic.
++    if (!AllowNonDeterministic && isConstantNaN(C))
++      return nullptr;
++
++    return C;
++    // HLSL Change End
+   }
+ 
+   switch (Opcode) {
+@@ -1025,7 +1072,8 @@
+   case Instruction::Call:
+     if (Function *F = dyn_cast<Function>(Ops.back()))
+       if (canConstantFoldCallTo(F))
+-        return ConstantFoldCall(F, Ops.slice(0, Ops.size() - 1), TLI);
++        return ConstantFoldCall(F, Ops.slice(0, Ops.size() - 1), TLI,
++                                AllowNonDeterministic); // HLSL Change
+     return nullptr;
+   case Instruction::PtrToInt:
+     // If the input is a inttoptr, eliminate the pair.  This requires knowing
+@@ -1066,11 +1114,18 @@
+     }
+ 
+     return ConstantExpr::getCast(Opcode, Ops[0], DestTy);
++  // HLSL Change Begin
++  case Instruction::FPTrunc:
++  case Instruction::FPExt: {
++    Constant *C = ConstantExpr::getCast(Opcode, Ops[0], DestTy);
++    if (!AllowNonDeterministic && isConstantNaN(C))
++      return nullptr;
++    return C;
++  }
++  // HLSL Change End
+   case Instruction::Trunc:
+   case Instruction::ZExt:
+   case Instruction::SExt:
+-  case Instruction::FPTrunc:
+-  case Instruction::FPExt:
+   case Instruction::UIToFP:
+   case Instruction::SIToFP:
+   case Instruction::FPToUI:
+@@ -1785,14 +1840,30 @@
+ 
+ /// Attempt to constant fold a call to the specified function
+ /// with the specified arguments, returning null if unsuccessful.
+-Constant *
+-llvm::ConstantFoldCall(Function *F, ArrayRef<Constant *> Operands,
+-                       const TargetLibraryInfo *TLI) {
++// HLSL Change Begin - Backports
++// https://github.com/llvm/llvm-project/commit/b6e102e08cd35543175459494211a3a15f793302
++Constant *llvm::ConstantFoldCall(Function *F, ArrayRef<Constant *> Operands,
++                                 const TargetLibraryInfo *TLI,
++                                 bool AllowNonDeterministic) {
++  // HLSL Change End
+   if (!F->hasName())
+     return nullptr;
+   StringRef Name = F->getName();
+ 
+   Type *Ty = F->getReturnType();
++  // HLSL Change Begin - Backports
++  // https://github.com/llvm/llvm-project/commit/b6e102e08cd35543175459494211a3a15f793302
++  // Conservatively assume that floating-point libcalls may be
++  // non-deterministic.
++  if (!AllowNonDeterministic && Ty->isFPOrFPVectorTy())
++    return nullptr;
++  // Not part of the upstream commit: convert.to.fp16 returns the bits of a
++  // half as an integer, so the NaN bit pattern it produces is not caught above.
++  if (!AllowNonDeterministic &&
++      F->getIntrinsicID() == Intrinsic::convert_to_fp16 &&
++      isConstantNaN(Operands[0]))
++    return nullptr;
++  // HLSL Change End
+ 
+   if (VectorType *VTy = dyn_cast<VectorType>(Ty))
+     return ConstantFoldVectorCall(Name, F->getIntrinsicID(), VTy, Operands, TLI);
+diff --git a/lib/Analysis/DxilConstantFolding.cpp b/lib/Analysis/DxilConstantFolding.cpp
+index d30595e..143530c 100644
+--- a/lib/Analysis/DxilConstantFolding.cpp
++++ b/lib/Analysis/DxilConstantFolding.cpp
+@@ -144,10 +144,13 @@
+   return true;
+ }
+ 
+-// Check that the op is non-null and finite.
++// Check that the op is non-null and finite. Do not fold 32-bit float denormal
++// operands which depend on device and denorm mode.
+ static bool IsValidOp(ConstantFP *C) {
+   if (!C || !IsFinite(C))
+     return false;
++  if (C->getType()->isFloatTy() && C->getValueAPF().isDenormal())
++    return false;
+ 
+   return true;
+ }
+@@ -192,11 +195,14 @@
+   case OP::OpCode::Exp:
+     return DxilConstantFoldFP(exp2, Op, Ty);
+   case OP::OpCode::Frc: {
+-    NativeFPUnaryOp f = [](double x) {
+-      double unused;
+-      return fabs(modf(x, &unused));
+-    };
+-    return DxilConstantFoldFP(f, Op, Ty);
++    NativeFPUnaryOp f = [](double x) { return x - floor(x); };
++    Constant *Result = DxilConstantFoldFP(f, Op, Ty);
++    // DXIL defines Frc's result to be in [0, 1). Tiny negative inputs round
++    // to 1.0 in the result type, where device results differ, so don't fold.
++    if (auto *CFP = dyn_cast_or_null<ConstantFP>(Result))
++      if (CFP->isExactlyValue(1.0))
++        return nullptr;
++    return Result;
+   }
+   case OP::OpCode::Log:
+     return DxilConstantFoldFP(log2, Op, Ty);
+diff --git a/lib/Analysis/DxilValueCache.cpp b/lib/Analysis/DxilValueCache.cpp
+index 0eeb83a..a866f13 100644
+--- a/lib/Analysis/DxilValueCache.cpp
++++ b/lib/Analysis/DxilValueCache.cpp
+@@ -376,6 +376,22 @@
+   return Result;
+ }
+ 
++Value *DxilValueCache::WeakValueMap::Lookup(const Value *V) const {
++  auto FindIt = Map.find(V);
++  if (FindIt == Map.end())
++    return nullptr;
++
++  const ValueEntry &Entry = FindIt->second;
++  if (Entry.IsStale())
++    return nullptr;
++
++  Value *Result = Entry.Value;
++  if (Sentinel && Result == Sentinel.get())
++    return nullptr;
++
++  return Result;
++}
++
+ void DxilValueCache::WeakValueMap::SetSentinel(Value *Key) {
+   Map[Key].Set(Key, GetSentinel(Key->getContext()));
+ }
+@@ -469,12 +485,35 @@
+   return V;
+ }
+ 
+-DxilValueCache::DxilValueCache() : ImmutablePass(ID) {
++DxilValueCache::DxilValueCache() : FunctionPass(ID) {
+   initializeDxilValueCachePass(*PassRegistry::getPassRegistry());
+ }
+ 
+ StringRef DxilValueCache::getPassName() const { return "Dxil Value Cache"; }
+ 
++bool DxilValueCache::runOnFunction(Function &Fn) {
++  F = &Fn;
++  // Values are computed lazily by GetValue, so just drop the previous entries.
++  ResetAll();
++  return false;
++}
++
++void DxilValueCache::print(raw_ostream &OS, const Module *) const {
++  // Print the cached entries in function order without computing new ones.
++  for (const BasicBlock &BB : *F) {
++    if (Map.Lookup(&BB)) {
++      OS << "  ";
++      BB.printAsOperand(OS, /*PrintType=*/false);
++      OS << "\n  -->  unreachable\n";
++    }
++    for (const Instruction &I : BB) {
++      if (Value *V = Map.Lookup(&I)) {
++        OS << I << "\n  -->  " << *V << "\n";
++      }
++    }
++  }
++}
++
+ Value *DxilValueCache::GetValue(Value *V, DominatorTree *DT) {
+   if (dyn_cast<Constant>(V))
+     return V;
+@@ -608,4 +647,4 @@
+ 
+ Pass *llvm::createDxilValueCachePass() { return new DxilValueCache(); }
+ 
+-INITIALIZE_PASS(DxilValueCache, DEBUG_TYPE, "Dxil Value Cache", false, false)
++INITIALIZE_PASS(DxilValueCache, DEBUG_TYPE, "Dxil Value Cache", false, true)
+diff --git a/lib/Analysis/InstructionSimplify.cpp b/lib/Analysis/InstructionSimplify.cpp
+index 96c0b33..1cdc7fc 100644
+--- a/lib/Analysis/InstructionSimplify.cpp
++++ b/lib/Analysis/InstructionSimplify.cpp
+@@ -293,6 +293,35 @@
+   return nullptr;
+ }
+ 
++// HLSL Change Begin - Do not reuse instructions with poison-generating flags in
++// ThreadBinOpOverSelect. Backports:
++// https://github.com/llvm/llvm-project/commit/425cbbc602c970e20785e005a7c9d5716a5fac68
++// https://github.com/llvm/llvm-project/commit/423f19680a4fc60c106cef102730939c3c7ab7ac
++// https://github.com/llvm/llvm-project/commit/3197f9d8b0efc3efdc531421bd11c16305d9b1ff
++static bool hasPoisonGeneratingFlags(const Instruction *I) {
++  switch (I->getOpcode()) {
++  case Instruction::Add:
++  case Instruction::Sub:
++  case Instruction::Mul:
++  case Instruction::Shl: {
++    auto *OBO = cast<OverflowingBinaryOperator>(I);
++    return OBO->hasNoUnsignedWrap() || OBO->hasNoSignedWrap();
++  }
++  case Instruction::UDiv:
++  case Instruction::SDiv:
++  case Instruction::AShr:
++  case Instruction::LShr:
++    return cast<PossiblyExactOperator>(I)->isExact();
++  case Instruction::GetElementPtr:
++    return cast<GEPOperator>(I)->isInBounds();
++  default:
++    if (const auto *FP = dyn_cast<FPMathOperator>(I))
++      return FP->hasNoNaNs() || FP->hasNoInfs();
++    return false;
++  }
++}
++// HLSL Change End
++
+ /// ThreadBinOpOverSelect - In the case of a binary operation with a select
+ /// instruction as an operand, try to simplify the binop by seeing whether
+ /// evaluating it on both branches of the select results in the same value.
+@@ -345,7 +374,11 @@
+     // Check that the simplified value has the form "X op Y" where "op" is the
+     // same as the original operation.
+     Instruction *Simplified = dyn_cast<Instruction>(FV ? FV : TV);
+-    if (Simplified && Simplified->getOpcode() == Opcode) {
++    // HLSL Change Begin - Backport (#87075)
++    // https://github.com/llvm/llvm-project/commit/3197f9d8b0efc3efdc531421bd11c16305d9b1ff
++    if (Simplified && Simplified->getOpcode() == Opcode &&
++        !hasPoisonGeneratingFlags(Simplified)) {
++      // HLSL Change End
+       // The value that didn't simplify is "UnsimplifiedLHS op UnsimplifiedRHS".
+       // We already know that "op" is the same as for the simplified value.  See
+       // if the operands match too.  If so, return the simplified value.
+diff --git a/lib/Analysis/ScalarEvolution.cpp b/lib/Analysis/ScalarEvolution.cpp
+index 72f5a24..a3e216e 100644
+--- a/lib/Analysis/ScalarEvolution.cpp
++++ b/lib/Analysis/ScalarEvolution.cpp
+@@ -127,7 +127,6 @@
+ INITIALIZE_PASS_DEPENDENCY(LoopInfoWrapperPass)
+ INITIALIZE_PASS_DEPENDENCY(DominatorTreeWrapperPass)
+ INITIALIZE_PASS_DEPENDENCY(TargetLibraryInfoWrapperPass)
+-INITIALIZE_PASS_DEPENDENCY(DxilValueCache) // HLSL Change
+ INITIALIZE_PASS_END(ScalarEvolution, "scalar-evolution",
+                 "Scalar Evolution Analysis", false, true)
+ char ScalarEvolution::ID = 0;
+@@ -5039,12 +5038,25 @@
+         // Both conditions must be true at the same time for the loop to exit.
+         // For now, be conservative.
+         assert(L->contains(FBB) && "Loop block has no successor in loop!");
+-        if (EL0.Max == EL1.Max)
+-          MaxBECount = EL0.Max;
++        // HLSL Change - Remove equal-Max shortcut (D91942):
++        // https://github.com/llvm/llvm-project/commit/48d7cc6ae23b0e5b1922457462d0f6e4582a1ae7
++        // Upstream removes it once, from a helper shared by `and` and `or`.
++        // This LLVM handles the two separately, so it is removed from both.
+         if (EL0.Exact == EL1.Exact)
+           BECount = EL0.Exact;
+       }
+ 
++      // HLSL Change Begin - Backport PR26207:
++      // https://github.com/llvm/llvm-project/commit/29a4b5dc0d754c9a45f62a8af0cc36e8de4f968d
++      // There are cases (e.g. PR26207) where computeExitLimitFromCond is able
++      // to be more aggressive when computing BECount than when computing
++      // MaxBECount.  In these cases it is possible for EL0.Exact and EL1.Exact
++      // to match, but for EL0.Max and EL1.Max to not.
++      if (isa<SCEVCouldNotCompute>(MaxBECount) &&
++          !isa<SCEVCouldNotCompute>(BECount))
++        MaxBECount = BECount;
++      // HLSL Change End
++
+       return ExitLimit(BECount, MaxBECount);
+     }
+     if (BO->getOpcode() == Instruction::Or) {
+@@ -5074,12 +5086,29 @@
+         // Both conditions must be false at the same time for the loop to exit.
+         // For now, be conservative.
+         assert(L->contains(TBB) && "Loop block has no successor in loop!");
+-        if (EL0.Max == EL1.Max)
+-          MaxBECount = EL0.Max;
++        // HLSL Change - Remove equal-Max shortcut (D91942):
++        // https://github.com/llvm/llvm-project/commit/48d7cc6ae23b0e5b1922457462d0f6e4582a1ae7
++        // Upstream removes it once, from a helper shared by `and` and `or`.
++        // This LLVM handles the two separately, so it is removed from both.
+         if (EL0.Exact == EL1.Exact)
+           BECount = EL0.Exact;
+       }
+ 
++      // HLSL Change Begin - Backport D58853:
++      // https://github.com/llvm/llvm-project/commit/98f11a7d75b54b44b3b136b537644fd3f6d77239
++      // There are cases (e.g. PR26207) where computeExitLimitFromCond is able
++      // to be more aggressive when computing BECount than when computing
++      // MaxBECount.  In these cases it is possible for EL0.Exact and EL1.Exact
++      // to match, but for EL0.Max and EL1.Max to not.
++      // Upstream assigns getConstant(getUnsignedRangeMax(BECount)) because it
++      // requires max counts to be constants by then. This LLVM has no such
++      // requirement (ExitLimit(E) uses E as the max count), so BECount is used
++      // directly, as in the PR26207 backport above.
++      if (isa<SCEVCouldNotCompute>(MaxBECount) &&
++          !isa<SCEVCouldNotCompute>(BECount))
++        MaxBECount = BECount;
++      // HLSL Change End
++
+       return ExitLimit(BECount, MaxBECount);
+     }
+   }
+@@ -5475,8 +5504,11 @@
+     if (!LI->isVolatile())
+       return ConstantFoldLoadFromConstPtr(Operands[0], DL);
+   }
++  // HLSL Change Begin - Backports
++  // https://github.com/llvm/llvm-project/commit/b6e102e08cd35543175459494211a3a15f793302
+   return ConstantFoldInstOperands(I->getOpcode(), I->getType(), Operands, DL,
+-                                  TLI);
++                                  TLI, I, /*AllowNonDeterministic=*/false);
++  // HLSL Change End
+ }
+ 
+ /// getConstantEvolutionLoopExitValue - If we know that the specified Phi is
+@@ -5573,6 +5605,25 @@
+   }
+ }
+ 
++// HLSL Change begin
++// Returns true if DxilValueCache should not fold \p V. DxilValueCache does not
++// restrict itself to deterministic folds, so nothing that computes or reads a
++// floating-point value is taken from it.
++static bool SkipFloatingPointValue(Value *V) {
++  if (V->getType()->isFPOrFPVectorTy()) {
++    return true;
++  }
++  if (CallInst *CI = dyn_cast<CallInst>(V)) {
++    for (Value *Arg : CI->arg_operands()) {
++      if (Arg->getType()->isFPOrFPVectorTy()) {
++        return true;
++      }
++    }
++  }
++  return false;
++}
++// HLSL Change end
++
+ /// ComputeExitCountExhaustively - If the loop is known to execute a
+ /// constant number of times (the condition evolves only from constants),
+ /// try to evaluate a few iterations of the loop until we get the exit
+@@ -5582,7 +5633,13 @@
+                                                           Value *Cond,
+                                                           bool ExitWhen) {
+   // PHINode *PN = getConstantEvolvingPHI(Cond, L); // HLSL Change
+-  PHINode *PN = getConstantEvolvingPHI(Cond, L, &getAnalysis<DxilValueCache>()); // HLSL Change
++  // HLSL Change begin
++  // Loop passes preserve ScalarEvolution without preserving DxilValueCache, so
++  // use a private cache that only lives for this evaluation.
++  DxilValueCache DVC;
++  DVC.SetShouldSkipCallback(SkipFloatingPointValue);
++  PHINode *PN = getConstantEvolvingPHI(Cond, L, &DVC);
++  // HLSL Change end
+   if (!PN) return getCouldNotCompute();
+ 
+   // If the loop is canonicalized, the PHI will have exactly two entries.
+@@ -5606,7 +5663,8 @@
+     // HLSL Change begin
+     // If we don't have a constant, try getting a constant from the value cache.
+     if (!StartCST)
+-      if (Constant *C = getAnalysis<DxilValueCache>().GetConstValue(PHI->getIncomingValue(!SecondIsBackedge)))
++      if (Constant *C =
++              DVC.GetConstValue(PHI->getIncomingValue(!SecondIsBackedge)))
+         StartCST = C;
+     // HLSL Change end
+ 
+@@ -5620,19 +5678,16 @@
+   SmallVector<std::pair<Instruction *, Constant *>, 4> KnownInvariantOps;
+   if (Instruction *CondI = dyn_cast<Instruction>(Cond)) {
+     SmallVector<Instruction *, 4> Worklist;
+-    DxilValueCache *DVC = &getAnalysis<DxilValueCache>();
+ 
+     Worklist.push_back(CondI);
+     while (Worklist.size()) {
+       Instruction *I = Worklist.pop_back_val();
+ 
+-      if (Constant *C = DVC->GetConstValue(I)) {
++      if (Constant *C = DVC.GetConstValue(I)) {
+         KnownInvariantOps.push_back({ I, C });
+-      }
+-      else if (CurrentIterVals.count(I)) {
++      } else if (CurrentIterVals.count(I)) {
+         continue;
+-      }
+-      else if (L->contains(I)) {
++      } else if (L->contains(I)) {
+         for (Use &U : I->operands()) {
+           if (Instruction *OpI = dyn_cast<Instruction>(U.get())) {
+             Worklist.push_back(OpI);
+@@ -5895,9 +5950,14 @@
+           else if (const LoadInst *LI = dyn_cast<LoadInst>(I)) {
+             if (!LI->isVolatile())
+               C = ConstantFoldLoadFromConstPtr(Operands[0], DL);
+-          } else
++          } else {
++            // HLSL Change Begin - Backports
++            // https://github.com/llvm/llvm-project/commit/b6e102e08cd35543175459494211a3a15f793302
+             C = ConstantFoldInstOperands(I->getOpcode(), I->getType(), Operands,
+-                                         DL, TLI);
++                                         DL, TLI, I,
++                                         /*AllowNonDeterministic=*/false);
++            // HLSL Change End
++          }
+           if (!C) return V;
+           return getSCEV(C);
+         }
+@@ -6656,13 +6716,23 @@
+   // every iteration of the loop.
+   // If LHS and RHS are both addrec, both conditions must be true in
+   // every iteration of the loop.
++  // HLSL Change Begin - Require the non-AddRec operand to be available at loop
++  // entry when proving predicates by induction. Partial backport of D42417 and
++  // D43997:
++  // https://github.com/llvm/llvm-project/commit/ec7029c286c6a8e49db52c752d87c9ff0a465996
++  // https://github.com/llvm/llvm-project/commit/2371e0a1c853ea8b9c562d34c9aba6b8f4ccc379
++  auto IsAvailableAtLoopEntry = [this](const SCEV *S, const Loop *L) {
++    return isLoopInvariant(S, L) && properlyDominates(S, L->getHeader());
++  };
++  // HLSL Change End
+   const SCEVAddRecExpr *LAR = dyn_cast<SCEVAddRecExpr>(LHS);
+   const SCEVAddRecExpr *RAR = dyn_cast<SCEVAddRecExpr>(RHS);
+   bool LeftGuarded = false;
+   bool RightGuarded = false;
+   if (LAR) {
+     const Loop *L = LAR->getLoop();
+-    if (isLoopEntryGuardedByCond(L, Pred, LAR->getStart(), RHS) &&
++    if (IsAvailableAtLoopEntry(RHS, L) && // HLSL Change
++        isLoopEntryGuardedByCond(L, Pred, LAR->getStart(), RHS) &&
+         isLoopBackedgeGuardedByCond(L, Pred, LAR->getPostIncExpr(*this), RHS)) {
+       if (!RAR) return true;
+       LeftGuarded = true;
+@@ -6670,7 +6740,8 @@
+   }
+   if (RAR) {
+     const Loop *L = RAR->getLoop();
+-    if (isLoopEntryGuardedByCond(L, Pred, LHS, RAR->getStart()) &&
++    if (IsAvailableAtLoopEntry(LHS, L) && // HLSL Change
++        isLoopEntryGuardedByCond(L, Pred, LHS, RAR->getStart()) &&
+         isLoopBackedgeGuardedByCond(L, Pred, LHS, RAR->getPostIncExpr(*this))) {
+       if (!LAR) return true;
+       RightGuarded = true;
+@@ -7253,9 +7324,16 @@
+     return false;
+ 
+   const SCEVAddExpr *AddLHS = dyn_cast<SCEVAddExpr>(LHS);
+-  if (!AddLHS || AddLHS->getOperand(1) != FoundLHS ||
++  // HLSL Change Begin - Require a two-operand add so extra terms in a
++  // multi-operand SCEVAddExpr are not ignored. Upstream fixed this
++  // incidentally in r276505 by switching to a helper that checks for a
++  // binary add:
++  // https://github.com/llvm/llvm-project/commit/a7d9ec8751b1bb045f83934e9be202a191249db8
++  if (!AddLHS || AddLHS->getNumOperands() != 2 ||
++      AddLHS->getOperand(1) != FoundLHS ||
+       !isa<SCEVConstant>(AddLHS->getOperand(0)))
+     return false;
++  // HLSL Change End
+ 
+   APInt ConstFoundRHS = cast<SCEVConstant>(FoundRHS)->getValue()->getValue();
+ 
+@@ -8183,7 +8261,6 @@
+   AU.addRequiredTransitive<LoopInfoWrapperPass>();
+   AU.addRequiredTransitive<DominatorTreeWrapperPass>();
+   AU.addRequired<TargetLibraryInfoWrapperPass>();
+-  AU.addRequired<DxilValueCache>(); // HLSL Change
+ }
+ 
+ bool ScalarEvolution::hasLoopInvariantBackedgeTakenCount(const Loop *L) {
+diff --git a/lib/Analysis/ScalarEvolutionExpander.cpp b/lib/Analysis/ScalarEvolutionExpander.cpp
+index bcc1d3e..1a591ec 100644
+--- a/lib/Analysis/ScalarEvolutionExpander.cpp
++++ b/lib/Analysis/ScalarEvolutionExpander.cpp
+@@ -911,7 +911,13 @@
+ /// hoistStep - Attempt to hoist a simple IV increment above InsertPos to make
+ /// it available to other uses in this loop. Recursively hoist any operands,
+ /// until we reach a value that dominates InsertPos.
+-bool SCEVExpander::hoistIVInc(Instruction *IncV, Instruction *InsertPos) {
++// HLSL Change Begin - Partial backport of PR57187:
++// https://github.com/llvm/llvm-project/commit/86d5586d78d813a6921d786f7ddb1a41c6fb56e0
++// Dropped flags are not re-inferred with ScalarEvolution, which can re-derive
++// them from the very flags being dropped.
++bool SCEVExpander::hoistIVInc(Instruction *IncV, Instruction *InsertPos,
++                              bool DropPoisonFlags) {
++  // HLSL Change End - Partial backport of PR57187.
+   if (SE.DT->dominates(IncV, InsertPos))
+       return true;
+ 
+@@ -936,6 +942,11 @@
+   for (SmallVectorImpl<Instruction*>::reverse_iterator I = IVIncs.rbegin(),
+          E = IVIncs.rend(); I != E; ++I) {
+     (*I)->moveBefore(InsertPos);
++    // HLSL Change Begin - Partial backport of PR57187:
++    // https://github.com/llvm/llvm-project/commit/86d5586d78d813a6921d786f7ddb1a41c6fb56e0
++    if (DropPoisonFlags)
++      (*I)->dropPoisonGeneratingFlags();
++    // HLSL Change End - Partial backport of PR57187.
+   }
+   return true;
+ }
+@@ -1772,12 +1783,16 @@
+       // is isomorphic with the original phi. It's worth eagerly cleaning up the
+       // common case of a single IV increment so that DeleteDeadPHIs can remove
+       // cycles that had postinc uses.
++      // HLSL Change Begin - Partial backport of PR57187:
++      // https://github.com/llvm/llvm-project/commit/86d5586d78d813a6921d786f7ddb1a41c6fb56e0
++      // Because we may potentially introduce a new use of OrigIV that didn't
++      // exist before at this point, its poison flags need readjustment.
+       const SCEV *TruncExpr = SE.getTruncateOrNoop(SE.getSCEV(OrigInc),
+                                                    IsomorphicInc->getType());
+-      if (OrigInc != IsomorphicInc
+-          && TruncExpr == SE.getSCEV(IsomorphicInc)
+-          && ((isa<PHINode>(OrigInc) && isa<PHINode>(IsomorphicInc))
+-              || hoistIVInc(OrigInc, IsomorphicInc))) {
++      if (OrigInc != IsomorphicInc && TruncExpr == SE.getSCEV(IsomorphicInc) &&
++          ((isa<PHINode>(OrigInc) && isa<PHINode>(IsomorphicInc)) ||
++           hoistIVInc(OrigInc, IsomorphicInc, /*DropPoisonFlags*/ true))) {
++        // HLSL Change End - Partial backport of PR57187.
+         DEBUG_WITH_TYPE(DebugType, dbgs()
+                         << "INDVARS: Eliminated congruent iv.inc: "
+                         << *IsomorphicInc << '\n');
+diff --git a/lib/Analysis/ValueTracking.cpp b/lib/Analysis/ValueTracking.cpp
+index d761299..ab41cf6 100644
+--- a/lib/Analysis/ValueTracking.cpp
++++ b/lib/Analysis/ValueTracking.cpp
+@@ -3383,7 +3383,10 @@
+     
+     // Y >s C ? ~Y : ~C == ~Y <s ~C ? ~Y : ~C = SMIN(~Y, ~C)
+     if (const auto *C2 = dyn_cast<ConstantInt>(FalseVal)) {
+-      if (C1->getType() == C2->getType() && ~C1->getValue() == C2->getValue() &&
++      // HLSL Change - Add missing sgt check. Backport of rL264996 (PR27137):
++      // https://github.com/llvm/llvm-project/commit/56df0ec61033a5bb49b3620e70cc6a61e26b3e7a
++      if (Pred == ICmpInst::ICMP_SGT && C1->getType() == C2->getType() &&
++          ~C1->getValue() == C2->getValue() &&
+           (match(TrueVal, m_Not(m_Specific(CmpLHS))) ||
+            match(CmpLHS, m_Not(m_Specific(TrueVal))))) {
+         LHS = TrueVal;
+@@ -3406,21 +3409,32 @@
+     return nullptr;
+   *CastOp = CI->getOpcode();
+ 
+-  if (isa<SExtInst>(CI) && CmpI->isSigned()) {
+-    Constant *T = ConstantExpr::getTrunc(C, CI->getSrcTy());
+-    // This is only valid if the truncated value can be sign-extended
+-    // back to the original value.
+-    if (ConstantExpr::getSExt(T, C->getType()) == C)
+-      return T;
+-    return nullptr;
+-  }
++  // HLSL Change Begin - Check round-trip cast in lookThroughCast. Backports:
++  // https://github.com/llvm/llvm-project/commit/d2a074b1f463806a2c0e6a56b950a73635350fe7
++  // https://github.com/llvm/llvm-project/commit/826e9831a7f6f1a414d83373d1207c516c88089d
++  Constant *CastedTo = nullptr;
++
+   if (isa<ZExtInst>(CI) && CmpI->isUnsigned())
+-    return ConstantExpr::getTrunc(C, CI->getSrcTy());
++    CastedTo = ConstantExpr::getTrunc(C, CI->getSrcTy());
++
++  if (isa<SExtInst>(CI) && CmpI->isSigned())
++    CastedTo = ConstantExpr::getTrunc(C, CI->getSrcTy(), true);
+ 
+   if (isa<TruncInst>(CI))
+-    return ConstantExpr::getIntegerCast(C, CI->getSrcTy(), CmpI->isSigned());
++    CastedTo =
++        ConstantExpr::getIntegerCast(C, CI->getSrcTy(), CmpI->isSigned());
+ 
+-  return nullptr;
++  if (!CastedTo)
++    return nullptr;
++
++  Constant *CastedBack =
++      ConstantExpr::getCast(CI->getOpcode(), CastedTo, C->getType(), true);
++  // Make sure the cast doesn't lose any information.
++  if (CastedBack != C)
++    return nullptr;
++
++  return CastedTo;
++  // HLSL Change End
+ }
+ 
+ SelectPatternFlavor llvm::matchSelectPattern(Value *V,
+diff --git a/lib/HLSL/DxilCondenseResources.cpp b/lib/HLSL/DxilCondenseResources.cpp
+index 09dd9ce..0ae1b8d 100644
+--- a/lib/HLSL/DxilCondenseResources.cpp
++++ b/lib/HLSL/DxilCondenseResources.cpp
+@@ -310,26 +310,21 @@
+   return false;
+ }
+ 
+-static bool LegalizeResourceArrays(Module &M, DxilValueCache *DVC) {
++static bool LegalizeResourceArrays(Function &F, DxilValueCache *DVC) {
+   SmallVector<AllocaInst *, 16> Allocas;
+ 
+   bool Changed = false;
+ 
+   // Find all allocas
+-  for (Function &F : M) {
+-    if (F.empty())
+-      continue;
+-
+-    BasicBlock &BB = F.getEntryBlock();
+-    for (Instruction &I : BB) {
+-      if (AllocaInst *AI = dyn_cast<AllocaInst>(&I)) {
+-        Type *ty = AI->getAllocatedType();
+-        // Only handle single dimentional array. Since this pass runs after
+-        // MultiDimArrayToOneDimArray, it should handle all arrays.
+-        if (ty->isArrayTy() &&
+-            hlsl::dxilutil::IsHLSLResourceType(ty->getArrayElementType()))
+-          Allocas.push_back(AI);
+-      }
++  BasicBlock &BB = F.getEntryBlock();
++  for (Instruction &I : BB) {
++    if (AllocaInst *AI = dyn_cast<AllocaInst>(&I)) {
++      Type *ty = AI->getAllocatedType();
++      // Only handle single dimentional array. Since this pass runs after
++      // MultiDimArrayToOneDimArray, it should handle all arrays.
++      if (ty->isArrayTy() &&
++          hlsl::dxilutil::IsHLSLResourceType(ty->getArrayElementType()))
++        Allocas.push_back(AI);
+     }
+   }
+ 
+@@ -405,31 +400,25 @@
+   }
+ }
+ 
+-static bool LegalizeResources(Module &M, DxilValueCache *DVC) {
+-
++static bool LegalizeResourcePHIs(Function &F, DxilValueCache *DVC,
++                                 SmallVectorImpl<Instruction *> &DCEWorklist) {
+   bool Changed = false;
+ 
+-  Changed |= LegalizeResourceArrays(M, DVC);
+-
+   // Simple pass to collect resource PHI's
+   SmallVector<PHINode *, 8> PHIs;
+ 
+-  for (Function &F : M) {
+-    for (BasicBlock &BB : F) {
+-      for (Instruction &I : BB) {
+-        if (PHINode *PN = dyn_cast<PHINode>(&I)) {
+-          if (hlsl::dxilutil::IsHLSLResourceType(PN->getType())) {
+-            PHIs.push_back(PN);
+-          }
+-        } else {
+-          break;
++  for (BasicBlock &BB : F) {
++    for (Instruction &I : BB) {
++      if (PHINode *PN = dyn_cast<PHINode>(&I)) {
++        if (hlsl::dxilutil::IsHLSLResourceType(PN->getType())) {
++          PHIs.push_back(PN);
+         }
++      } else {
++        break;
+       }
+     }
+   }
+ 
+-  SmallVector<Instruction *, 8> DCEWorklist;
+-
+   // Try to simplify those PHI's with DVC and collect them in DCEWorklist
+   for (unsigned Attempt = 0, MaxAttempt = PHIs.size(); Attempt < MaxAttempt;
+        Attempt++) {
+@@ -451,6 +440,25 @@
+       break;
+   }
+ 
++  return Changed;
++}
++
++static bool LegalizeResources(Module &M, Pass *P) {
++
++  bool Changed = false;
++
++  SmallVector<Instruction *, 8> DCEWorklist;
++
++  // Each getAnalysis(F) reruns the analysis and empties the cache, so query it
++  // once per function.
++  for (Function &F : M) {
++    if (F.empty())
++      continue;
++    DxilValueCache *DVC = &P->getAnalysis<DxilValueCache>(F);
++    Changed |= LegalizeResourceArrays(F, DVC);
++    Changed |= LegalizeResourcePHIs(F, DVC, DCEWorklist);
++  }
++
+   // Collect Resource GV loads
+   for (GlobalVariable &GV : M.globals()) {
+     Type *Ty = GV.getType()->getPointerElementType();
+@@ -560,8 +568,7 @@
+       return bChanged;
+ 
+     {
+-      DxilValueCache *DVC = &getAnalysis<DxilValueCache>();
+-      bool bLocalChanged = LegalizeResources(M, DVC);
++      bool bLocalChanged = LegalizeResources(M, this);
+       if (bLocalChanged) {
+         // Remove unused resources.
+         DM.RemoveResourcesWithUnusedSymbols();
+diff --git a/lib/HLSL/DxilNoOptLegalize.cpp b/lib/HLSL/DxilNoOptLegalize.cpp
+index 65ac1ba..1db357c 100644
+--- a/lib/HLSL/DxilNoOptLegalize.cpp
++++ b/lib/HLSL/DxilNoOptLegalize.cpp
+@@ -105,8 +105,11 @@
+ 
+   bool runOnModule(Module &M) override {
+     bool Changed = false;
+-    DxilValueCache *DVC = &getAnalysis<DxilValueCache>();
+     for (Function &F : M) {
++      if (F.empty()) {
++        continue;
++      }
++      DxilValueCache *DVC = &getAnalysis<DxilValueCache>(F);
+       for (BasicBlock &BB : F) {
+         for (auto it = BB.begin(), end = BB.end(); it != end;) {
+           Instruction *I = &*(it++);
+diff --git a/lib/HLSL/DxilSimpleGVNHoist.cpp b/lib/HLSL/DxilSimpleGVNHoist.cpp
+index 41c849f..e1ac15a 100644
+--- a/lib/HLSL/DxilSimpleGVNHoist.cpp
++++ b/lib/HLSL/DxilSimpleGVNHoist.cpp
+@@ -33,6 +33,10 @@
+   uint32_t opcode;
+   Type *type;
+   bool commutative = false;
++  // nsw, nuw, exact, inbounds and fast-math flags. Both passes in this file
++  // replace one instruction with another, so they must only treat instructions
++  // as equal if their flags hold on both paths.
++  unsigned flags = 0;
+   SmallVector<uint32_t, 4> varargs;
+ 
+   Expression(uint32_t o = ~2U) : opcode(o) {}
+@@ -44,6 +48,8 @@
+       return true;
+     if (type != other.type)
+       return false;
++    if (flags != other.flags)
++      return false;
+     if (varargs != other.varargs)
+       return false;
+     return true;
+@@ -51,7 +57,7 @@
+ 
+   friend hash_code hash_value(const Expression &Value) {
+     return hash_combine(
+-        Value.opcode, Value.type,
++        Value.opcode, Value.type, Value.flags,
+         hash_combine_range(Value.varargs.begin(), Value.varargs.end()));
+   }
+ };
+@@ -129,6 +135,7 @@
+   Expression e;
+   e.type = I->getType();
+   e.opcode = I->getOpcode();
++  e.flags = I->getRawSubclassOptionalData();
+   for (Instruction::op_iterator OI = I->op_begin(), OE = I->op_end(); OI != OE;
+        ++OI)
+     e.varargs.push_back(lookupOrAdd(*OI));
+diff --git a/lib/IR/Instruction.cpp b/lib/IR/Instruction.cpp
+index c57ba16..0b9b4c3 100644
+--- a/lib/IR/Instruction.cpp
++++ b/lib/IR/Instruction.cpp
+@@ -91,6 +91,33 @@
+                                              this);
+ }
+ 
++// HLSL Change Begin - Backport of aa722ae84c25:
++// https://github.com/llvm/llvm-project/commit/aa722ae84c258b069db2009670e3dfb13f356de6
++// LLVM 3.7 only exposes the nuw, nsw and exact setters on BinaryOperator.
++void Instruction::dropPoisonGeneratingFlags() {
++  switch (getOpcode()) {
++  case Instruction::Add:
++  case Instruction::Sub:
++  case Instruction::Mul:
++  case Instruction::Shl:
++    cast<BinaryOperator>(this)->setHasNoUnsignedWrap(false);
++    cast<BinaryOperator>(this)->setHasNoSignedWrap(false);
++    break;
++
++  case Instruction::UDiv:
++  case Instruction::SDiv:
++  case Instruction::AShr:
++  case Instruction::LShr:
++    cast<BinaryOperator>(this)->setIsExact(false);
++    break;
++
++  case Instruction::GetElementPtr:
++    cast<GetElementPtrInst>(this)->setIsInBounds(false);
++    break;
++  }
++}
++// HLSL Change End - Backport of aa722ae84c25.
++
+ /// Set or clear the unsafe-algebra flag on this instruction, which must be an
+ /// operator which supports this flag. See LangRef.html for the meaning of this
+ /// flag.
+diff --git a/lib/Transforms/InstCombine/InstCombineAndOrXor.cpp b/lib/Transforms/InstCombine/InstCombineAndOrXor.cpp
+index 1b79cd8..02dd9c7 100644
+--- a/lib/Transforms/InstCombine/InstCombineAndOrXor.cpp
++++ b/lib/Transforms/InstCombine/InstCombineAndOrXor.cpp
+@@ -38,32 +38,34 @@
+   return nullptr;
+ }
+ 
+-/// getFCmpCode - Similar to getICmpCode but for FCmpInst. This encodes a fcmp
+-/// predicate into a three bit mask. It also returns whether it is an ordered
+-/// predicate by reference.
+-static unsigned getFCmpCode(FCmpInst::Predicate CC, bool &isOrdered) {
+-  isOrdered = false;
+-  switch (CC) {
+-  case FCmpInst::FCMP_ORD: isOrdered = true; return 0;  // 000
+-  case FCmpInst::FCMP_UNO:                   return 0;  // 000
+-  case FCmpInst::FCMP_OGT: isOrdered = true; return 1;  // 001
+-  case FCmpInst::FCMP_UGT:                   return 1;  // 001
+-  case FCmpInst::FCMP_OEQ: isOrdered = true; return 2;  // 010
+-  case FCmpInst::FCMP_UEQ:                   return 2;  // 010
+-  case FCmpInst::FCMP_OGE: isOrdered = true; return 3;  // 011
+-  case FCmpInst::FCMP_UGE:                   return 3;  // 011
+-  case FCmpInst::FCMP_OLT: isOrdered = true; return 4;  // 100
+-  case FCmpInst::FCMP_ULT:                   return 4;  // 100
+-  case FCmpInst::FCMP_ONE: isOrdered = true; return 5;  // 101
+-  case FCmpInst::FCMP_UNE:                   return 5;  // 101
+-  case FCmpInst::FCMP_OLE: isOrdered = true; return 6;  // 110
+-  case FCmpInst::FCMP_ULE:                   return 6;  // 110
+-    // True -> 7
+-  default:
+-    // Not expecting FCMP_FALSE and FCMP_TRUE;
+-    llvm_unreachable("Unexpected FCmp predicate!");
+-  }
++// HLSL Change Begin - Backport (D21775)
++// https://github.com/llvm/llvm-project/commit/aec68b263dc195424519a21c9f7570388c55d390
++/// Similar to getICmpCode but for FCmpInst. This encodes a fcmp predicate into
++/// a four bit mask.
++static unsigned getFCmpCode(FCmpInst::Predicate CC) {
++  assert(FCmpInst::FCMP_FALSE <= CC && CC <= FCmpInst::FCMP_TRUE &&
++         "Unexpected FCmp predicate!");
++  // Take advantage of the bit pattern of FCmpInst::Predicate here.
++  //                                               U L G E
++  static_assert(FCmpInst::FCMP_FALSE == 0, ""); // 0 0 0 0
++  static_assert(FCmpInst::FCMP_OEQ == 1, "");   // 0 0 0 1
++  static_assert(FCmpInst::FCMP_OGT == 2, "");   // 0 0 1 0
++  static_assert(FCmpInst::FCMP_OGE == 3, "");   // 0 0 1 1
++  static_assert(FCmpInst::FCMP_OLT == 4, "");   // 0 1 0 0
++  static_assert(FCmpInst::FCMP_OLE == 5, "");   // 0 1 0 1
++  static_assert(FCmpInst::FCMP_ONE == 6, "");   // 0 1 1 0
++  static_assert(FCmpInst::FCMP_ORD == 7, "");   // 0 1 1 1
++  static_assert(FCmpInst::FCMP_UNO == 8, "");   // 1 0 0 0
++  static_assert(FCmpInst::FCMP_UEQ == 9, "");   // 1 0 0 1
++  static_assert(FCmpInst::FCMP_UGT == 10, "");  // 1 0 1 0
++  static_assert(FCmpInst::FCMP_UGE == 11, "");  // 1 0 1 1
++  static_assert(FCmpInst::FCMP_ULT == 12, "");  // 1 1 0 0
++  static_assert(FCmpInst::FCMP_ULE == 13, "");  // 1 1 0 1
++  static_assert(FCmpInst::FCMP_UNE == 14, "");  // 1 1 1 0
++  static_assert(FCmpInst::FCMP_TRUE == 15, ""); // 1 1 1 1
++  return CC;
+ }
++// HLSL Change End
+ 
+ /// getNewICmpValue - This is the complement of getICmpCode, which turns an
+ /// opcode and two operands into either a constant true or false, or a brand
+@@ -77,29 +79,22 @@
+   return Builder->CreateICmp(NewPred, LHS, RHS);
+ }
+ 
+-/// getFCmpValue - This is the complement of getFCmpCode, which turns an
+-/// opcode and two operands into either a FCmp instruction. isordered is passed
+-/// in to determine which kind of predicate to use in the new fcmp instruction.
+-static Value *getFCmpValue(bool isordered, unsigned code,
+-                           Value *LHS, Value *RHS,
++// HLSL Change Begin - Backport (D21775)
++// https://github.com/llvm/llvm-project/commit/aec68b263dc195424519a21c9f7570388c55d390
++/// This is the complement of getFCmpCode, which turns an opcode and two
++/// operands into either a FCmp instruction, or a true/false constant.
++static Value *getFCmpValue(unsigned Code, Value *LHS, Value *RHS,
+                            InstCombiner::BuilderTy *Builder) {
+-  CmpInst::Predicate Pred;
+-  switch (code) {
+-  default: llvm_unreachable("Illegal FCmp code!");
+-  case 0: Pred = isordered ? FCmpInst::FCMP_ORD : FCmpInst::FCMP_UNO; break;
+-  case 1: Pred = isordered ? FCmpInst::FCMP_OGT : FCmpInst::FCMP_UGT; break;
+-  case 2: Pred = isordered ? FCmpInst::FCMP_OEQ : FCmpInst::FCMP_UEQ; break;
+-  case 3: Pred = isordered ? FCmpInst::FCMP_OGE : FCmpInst::FCMP_UGE; break;
+-  case 4: Pred = isordered ? FCmpInst::FCMP_OLT : FCmpInst::FCMP_ULT; break;
+-  case 5: Pred = isordered ? FCmpInst::FCMP_ONE : FCmpInst::FCMP_UNE; break;
+-  case 6: Pred = isordered ? FCmpInst::FCMP_OLE : FCmpInst::FCMP_ULE; break;
+-  case 7:
+-    if (!isordered)
+-      return ConstantInt::get(CmpInst::makeCmpResultType(LHS->getType()), 1);
+-    Pred = FCmpInst::FCMP_ORD; break;
+-  }
++  const auto Pred = static_cast<FCmpInst::Predicate>(Code);
++  assert(FCmpInst::FCMP_FALSE <= Pred && Pred <= FCmpInst::FCMP_TRUE &&
++         "Unexpected FCmp predicate!");
++  if (Pred == FCmpInst::FCMP_FALSE)
++    return ConstantInt::get(CmpInst::makeCmpResultType(LHS->getType()), 0);
++  if (Pred == FCmpInst::FCMP_TRUE)
++    return ConstantInt::get(CmpInst::makeCmpResultType(LHS->getType()), 1);
+   return Builder->CreateFCmp(Pred, LHS, RHS);
+ }
++// HLSL Change End
+ 
+ /// \brief Transform BITWISE_OP(BSWAP(A),BSWAP(B)) to BSWAP(BITWISE_OP(A, B))
+ /// \param I Binary operator to transform.
+@@ -1128,6 +1123,32 @@
+ /// instcombine, this returns a Value which should already be inserted into the
+ /// function.
+ Value *InstCombiner::FoldAndOfFCmps(FCmpInst *LHS, FCmpInst *RHS) {
++  // HLSL Change Begin - Backport (D21775)
++  // https://github.com/llvm/llvm-project/commit/aec68b263dc195424519a21c9f7570388c55d390
++  Value *Op0LHS = LHS->getOperand(0), *Op0RHS = LHS->getOperand(1);
++  Value *Op1LHS = RHS->getOperand(0), *Op1RHS = RHS->getOperand(1);
++  FCmpInst::Predicate Op0CC = LHS->getPredicate(), Op1CC = RHS->getPredicate();
++
++  if (Op0LHS == Op1RHS && Op0RHS == Op1LHS) {
++    // Swap RHS operands to match LHS.
++    Op1CC = FCmpInst::getSwappedPredicate(Op1CC);
++    std::swap(Op1LHS, Op1RHS);
++  }
++
++  // Simplify (fcmp cc0 x, y) & (fcmp cc1 x, y).
++  // Suppose the relation between x and y is R, where R is one of
++  // U(1000), L(0100), G(0010) or E(0001), and CC0 and CC1 are the bitmasks for
++  // testing the desired relations.
++  //
++  // Since (R & CC0) and (R & CC1) are either R or 0, we actually have this:
++  //    bool(R & CC0) && bool(R & CC1)
++  //  = bool((R & CC0) & (R & CC1))
++  //  = bool(R & (CC0 & CC1)) <= by re-association, commutation, and idempotency
++  if (Op0LHS == Op1LHS && Op0RHS == Op1RHS)
++    return getFCmpValue(getFCmpCode(Op0CC) & getFCmpCode(Op1CC), Op0LHS, Op0RHS,
++                        Builder);
++  // HLSL Change End
++
+   if (LHS->getPredicate() == FCmpInst::FCMP_ORD &&
+       RHS->getPredicate() == FCmpInst::FCMP_ORD) {
+     if (LHS->getOperand(0)->getType() != RHS->getOperand(0)->getType())
+@@ -1151,56 +1172,6 @@
+     return nullptr;
+   }
+ 
+-  Value *Op0LHS = LHS->getOperand(0), *Op0RHS = LHS->getOperand(1);
+-  Value *Op1LHS = RHS->getOperand(0), *Op1RHS = RHS->getOperand(1);
+-  FCmpInst::Predicate Op0CC = LHS->getPredicate(), Op1CC = RHS->getPredicate();
+-
+-
+-  if (Op0LHS == Op1RHS && Op0RHS == Op1LHS) {
+-    // Swap RHS operands to match LHS.
+-    Op1CC = FCmpInst::getSwappedPredicate(Op1CC);
+-    std::swap(Op1LHS, Op1RHS);
+-  }
+-
+-  if (Op0LHS == Op1LHS && Op0RHS == Op1RHS) {
+-    // Simplify (fcmp cc0 x, y) & (fcmp cc1 x, y).
+-    if (Op0CC == Op1CC)
+-      return Builder->CreateFCmp((FCmpInst::Predicate)Op0CC, Op0LHS, Op0RHS);
+-    if (Op0CC == FCmpInst::FCMP_FALSE || Op1CC == FCmpInst::FCMP_FALSE)
+-      return ConstantInt::get(CmpInst::makeCmpResultType(LHS->getType()), 0);
+-    if (Op0CC == FCmpInst::FCMP_TRUE)
+-      return RHS;
+-    if (Op1CC == FCmpInst::FCMP_TRUE)
+-      return LHS;
+-
+-    bool Op0Ordered;
+-    bool Op1Ordered;
+-    unsigned Op0Pred = getFCmpCode(Op0CC, Op0Ordered);
+-    unsigned Op1Pred = getFCmpCode(Op1CC, Op1Ordered);
+-    // uno && ord -> false
+-    if (Op0Pred == 0 && Op1Pred == 0 && Op0Ordered != Op1Ordered)
+-        return ConstantInt::get(CmpInst::makeCmpResultType(LHS->getType()), 0);
+-    if (Op1Pred == 0) {
+-      std::swap(LHS, RHS);
+-      std::swap(Op0Pred, Op1Pred);
+-      std::swap(Op0Ordered, Op1Ordered);
+-    }
+-    if (Op0Pred == 0) {
+-      // uno && ueq -> uno && (uno || eq) -> uno
+-      // ord && olt -> ord && (ord && lt) -> olt
+-      if (!Op0Ordered && (Op0Ordered == Op1Ordered))
+-        return LHS;
+-      if (Op0Ordered && (Op0Ordered == Op1Ordered))
+-        return RHS;
+-
+-      // uno && oeq -> uno && (ord && eq) -> false
+-      if (!Op0Ordered)
+-        return ConstantInt::get(CmpInst::makeCmpResultType(LHS->getType()), 0);
+-      // ord && ueq -> ord && (uno || eq) -> oeq
+-      return getFCmpValue(true, Op1Pred, Op0LHS, Op0RHS, Builder);
+-    }
+-  }
+-
+   return nullptr;
+ }
+ 
+@@ -2030,6 +2001,30 @@
+ /// instcombine, this returns a Value which should already be inserted into the
+ /// function.
+ Value *InstCombiner::FoldOrOfFCmps(FCmpInst *LHS, FCmpInst *RHS) {
++  // HLSL Change Begin - Backport (D21775)
++  // https://github.com/llvm/llvm-project/commit/aec68b263dc195424519a21c9f7570388c55d390
++  Value *Op0LHS = LHS->getOperand(0), *Op0RHS = LHS->getOperand(1);
++  Value *Op1LHS = RHS->getOperand(0), *Op1RHS = RHS->getOperand(1);
++  FCmpInst::Predicate Op0CC = LHS->getPredicate(), Op1CC = RHS->getPredicate();
++
++  if (Op0LHS == Op1RHS && Op0RHS == Op1LHS) {
++    // Swap RHS operands to match LHS.
++    Op1CC = FCmpInst::getSwappedPredicate(Op1CC);
++    std::swap(Op1LHS, Op1RHS);
++  }
++
++  // Simplify (fcmp cc0 x, y) | (fcmp cc1 x, y).
++  // This is a similar transformation to the one in FoldAndOfFCmps.
++  //
++  // Since (R & CC0) and (R & CC1) are either R or 0, we actually have this:
++  //    bool(R & CC0) || bool(R & CC1)
++  //  = bool((R & CC0) | (R & CC1))
++  //  = bool(R & (CC0 | CC1)) <= by reversed distribution (contribution? ;)
++  if (Op0LHS == Op1LHS && Op0RHS == Op1RHS)
++    return getFCmpValue(getFCmpCode(Op0CC) | getFCmpCode(Op1CC), Op0LHS, Op0RHS,
++                        Builder);
++  // HLSL Change End
++
+   if (LHS->getPredicate() == FCmpInst::FCMP_UNO &&
+       RHS->getPredicate() == FCmpInst::FCMP_UNO &&
+       LHS->getOperand(0)->getType() == RHS->getOperand(0)->getType()) {
+@@ -2054,35 +2049,6 @@
+     return nullptr;
+   }
+ 
+-  Value *Op0LHS = LHS->getOperand(0), *Op0RHS = LHS->getOperand(1);
+-  Value *Op1LHS = RHS->getOperand(0), *Op1RHS = RHS->getOperand(1);
+-  FCmpInst::Predicate Op0CC = LHS->getPredicate(), Op1CC = RHS->getPredicate();
+-
+-  if (Op0LHS == Op1RHS && Op0RHS == Op1LHS) {
+-    // Swap RHS operands to match LHS.
+-    Op1CC = FCmpInst::getSwappedPredicate(Op1CC);
+-    std::swap(Op1LHS, Op1RHS);
+-  }
+-  if (Op0LHS == Op1LHS && Op0RHS == Op1RHS) {
+-    // Simplify (fcmp cc0 x, y) | (fcmp cc1 x, y).
+-    if (Op0CC == Op1CC)
+-      return Builder->CreateFCmp((FCmpInst::Predicate)Op0CC, Op0LHS, Op0RHS);
+-    if (Op0CC == FCmpInst::FCMP_TRUE || Op1CC == FCmpInst::FCMP_TRUE)
+-      return ConstantInt::get(CmpInst::makeCmpResultType(LHS->getType()), 1);
+-    if (Op0CC == FCmpInst::FCMP_FALSE)
+-      return RHS;
+-    if (Op1CC == FCmpInst::FCMP_FALSE)
+-      return LHS;
+-    bool Op0Ordered;
+-    bool Op1Ordered;
+-    unsigned Op0Pred = getFCmpCode(Op0CC, Op0Ordered);
+-    unsigned Op1Pred = getFCmpCode(Op1CC, Op1Ordered);
+-    if (Op0Ordered == Op1Ordered) {
+-      // If both are ordered or unordered, return a new fcmp with
+-      // or'ed predicates.
+-      return getFCmpValue(Op0Ordered, Op0Pred|Op1Pred, Op0LHS, Op0RHS, Builder);
+-    }
+-  }
+   return nullptr;
+ }
+ 
+diff --git a/lib/Transforms/InstCombine/InstCombineCompares.cpp b/lib/Transforms/InstCombine/InstCombineCompares.cpp
+index bc296ab..a220dbb 100644
+--- a/lib/Transforms/InstCombine/InstCombineCompares.cpp
++++ b/lib/Transforms/InstCombine/InstCombineCompares.cpp
+@@ -3360,11 +3360,21 @@
+             APInt AP2Abs = C2->getValue().abs();
+             if (AP1Abs.uge(AP2Abs)) {
+               ConstantInt *C3 = Builder->getInt(AP1 - AP2);
+-              Value *NewAdd = Builder->CreateNSWAdd(A, C3);
++              // HLSL Change Begin - Backport (D100095)
++              // https://github.com/llvm/llvm-project/commit/29f189f90d44
++              bool HasNUW = BO0->hasNoUnsignedWrap() && C3->getValue().ule(AP1);
++              bool HasNSW = BO0->hasNoSignedWrap();
++              Value *NewAdd = Builder->CreateAdd(A, C3, "", HasNUW, HasNSW);
++              // HLSL Change End
+               return new ICmpInst(Pred, NewAdd, C);
+             } else {
+               ConstantInt *C3 = Builder->getInt(AP2 - AP1);
+-              Value *NewAdd = Builder->CreateNSWAdd(C, C3);
++              // HLSL Change Begin - Backport (D100095)
++              // https://github.com/llvm/llvm-project/commit/29f189f90d44
++              bool HasNUW = BO1->hasNoUnsignedWrap() && C3->getValue().ule(AP2);
++              bool HasNSW = BO1->hasNoSignedWrap();
++              Value *NewAdd = Builder->CreateAdd(C, C3, "", HasNUW, HasNSW);
++              // HLSL Change End
+               return new ICmpInst(Pred, A, NewAdd);
+             }
+           }
+diff --git a/lib/Transforms/Scalar/GVN.cpp b/lib/Transforms/Scalar/GVN.cpp
+index 2a17079..f875776 100644
+--- a/lib/Transforms/Scalar/GVN.cpp
++++ b/lib/Transforms/Scalar/GVN.cpp
+@@ -2638,9 +2638,15 @@
+       PHINode::Create(CurInst->getType(), predMap.size(),
+                       CurInst->getName() + ".pre-phi", CurrentBlock->begin());
+   for (unsigned i = 0, e = predMap.size(); i != e; ++i) {
+-    if (Value *V = predMap[i].first)
++    if (Value *V = predMap[i].first) {
++      // HLSL Change Begin - Backport
++      // https://github.com/llvm/llvm-project/commit/722339e40562 (D39637)
++      // If we use an existing value in this phi, we have to patch the original
++      // value because the phi will be used to replace a later value.
++      patchReplacementInstruction(CurInst, V);
++      // HLSL Change End
+       Phi->addIncoming(V, predMap[i].second);
+-    else
++    } else
+       Phi->addIncoming(PREInstr, PREPred);
+   }
+ 
+diff --git a/lib/Transforms/Scalar/Reassociate.cpp b/lib/Transforms/Scalar/Reassociate.cpp
+index 656fd68..6d7cafb 100644
+--- a/lib/Transforms/Scalar/Reassociate.cpp
++++ b/lib/Transforms/Scalar/Reassociate.cpp
+@@ -205,7 +205,7 @@
+       AU.setPreservesCFG();
+     }
+   private:
+-    void BuildRankMap(Function &F);
++    bool BuildRankMap(Function &F); // HLSL Change
+     unsigned getRank(Value *V);
+     void canonicalizeOperands(Instruction *I);
+     void ReassociateExpression(BinaryOperator *I);
+@@ -315,11 +315,17 @@
+   }
+ }
+ 
+-void Reassociate::BuildRankMap(Function &F) {
++bool Reassociate::BuildRankMap(Function &F) { // HLSL Change
++  const unsigned MaxSubRank = 0xFFFF;         // HLSL Change
+   unsigned i = 2;
+ 
+   // Assign distinct ranks to function arguments.
+   for (Function::arg_iterator I = F.arg_begin(), E = F.arg_end(); I != E; ++I) {
++    // HLSL Change Begin - Bail out if the 16-bit argument rank overflows.
++    if (i == MaxSubRank) {
++      return false;
++    }
++    // HLSL Change End
+     ValueRankMap[&*I] = ++i;
+     DEBUG(dbgs() << "Calculated Rank[" << I->getName() << "] = " << i << "\n");
+   }
+@@ -327,16 +333,29 @@
+   ReversePostOrderTraversal<Function*> RPOT(&F);
+   for (ReversePostOrderTraversal<Function*>::rpo_iterator I = RPOT.begin(),
+          E = RPOT.end(); I != E; ++I) {
++    // HLSL Change Begin - Bail out if the 16-bit block rank overflows.
++    if (i == MaxSubRank) {
++      return false;
++    }
++    // HLSL Change End
+     BasicBlock *BB = *I;
+     unsigned BBRank = RankMap[BB] = ++i << 16;
+ 
+     // Walk the basic block, adding precomputed ranks for any instructions that
+     // we cannot move.  This ensures that the ranks for these instructions are
+     // all different in the block.
+-    for (BasicBlock::iterator I = BB->begin(), E = BB->end(); I != E; ++I)
+-      if (isUnmovableInstruction(I))
++    for (BasicBlock::iterator I = BB->begin(), E = BB->end(); I != E; ++I) {
++      if (isUnmovableInstruction(I)) {
++        // HLSL Change Begin - Bail out if the 16-bit per-block rank overflows.
++        if ((BBRank & MaxSubRank) == MaxSubRank) {
++          return false;
++        }
++        // HLSL Change End
+         ValueRankMap[&*I] = ++BBRank;
++      }
++    }
+   }
++  return true; // HLSL Change
+ }
+ 
+ unsigned Reassociate::getRank(Value *V) {
+@@ -2393,7 +2412,13 @@
+     return false;
+ 
+   // Calculate the rank map for F
+-  BuildRankMap(F);
++  // HLSL Change Begin - Skip reassociation if 16-bit rank fields overflow.
++  if (!BuildRankMap(F)) {
++    RankMap.clear();
++    ValueRankMap.clear();
++    return false;
++  }
++  // HLSL Change End
+ 
+   if (HLSLEnableAggressiveReassociation) { // HLSL Change
+     // Build the pair map before running reassociate.
+diff --git a/lib/Transforms/Utils/SimplifyIndVar.cpp b/lib/Transforms/Utils/SimplifyIndVar.cpp
+index 0d17526..c2a682f 100644
+--- a/lib/Transforms/Utils/SimplifyIndVar.cpp
++++ b/lib/Transforms/Utils/SimplifyIndVar.cpp
+@@ -91,6 +91,9 @@
+   Value *IVSrc = nullptr;
+   unsigned OperIdx = 0;
+   const SCEV *FoldedExpr = nullptr;
++  // HLSL Change - Backport
++  // https://github.com/llvm/llvm-project/commit/b2e51090a427
++  bool MustDropExactFlag = false;
+   switch (UseInst->getOpcode()) {
+   default:
+     return nullptr;
+@@ -123,6 +126,14 @@
+                            APInt::getOneBitSet(BitWidth, D->getZExtValue()));
+     }
+     FoldedExpr = SE->getUDivExpr(SE->getSCEV(IVSrc), SE->getSCEV(D));
++    // HLSL Change Begin - Backport
++    // https://github.com/llvm/llvm-project/commit/b2e51090a427
++    // We might have 'exact' flag set at this point which will no longer be
++    // correct after we make the replacement.
++    if (cast<BinaryOperator>(UseInst)->isExact() &&
++        SE->getSCEV(IVSrc) != SE->getMulExpr(FoldedExpr, SE->getSCEV(D)))
++      MustDropExactFlag = true;
++    // HLSL Change End
+   }
+   // We have something that might fold it's operand. Compare SCEVs.
+   if (!SE->isSCEVable(UseInst->getType()))
+@@ -138,6 +149,12 @@
+   UseInst->setOperand(OperIdx, IVSrc);
+   assert(SE->getSCEV(UseInst) == FoldedExpr && "bad SCEV with folded oper");
+ 
++  // HLSL Change Begin - Backport
++  // https://github.com/llvm/llvm-project/commit/b2e51090a427
++  if (MustDropExactFlag)
++    cast<BinaryOperator>(UseInst)->setIsExact(false);
++  // HLSL Change End
++
+   ++NumElimOperand;
+   Changed = true;
+   if (IVOperand->use_empty())
+@@ -168,12 +185,18 @@
+ 
+   // If the condition is always true or always false, replace it with
+   // a constant value.
+-  if (SE->isKnownPredicate(Pred, S, X))
++  // HLSL Change Begin - Forget cached SCEVs of ICmp users before RAUW. Backport
++  // https://github.com/llvm/llvm-project/commit/fd236772f5665ce9e55f85ac992be6c22a918d3e
++  if (SE->isKnownPredicate(Pred, S, X)) {
++    SE->forgetValue(ICmp);
+     ICmp->replaceAllUsesWith(ConstantInt::getTrue(ICmp->getContext()));
+-  else if (SE->isKnownPredicate(ICmpInst::getInversePredicate(Pred), S, X))
++  } else if (SE->isKnownPredicate(ICmpInst::getInversePredicate(Pred), S, X)) {
++    SE->forgetValue(ICmp);
+     ICmp->replaceAllUsesWith(ConstantInt::getFalse(ICmp->getContext()));
+-  else
++  } else {
+     return;
++  }
++  // HLSL Change End
+ 
+   DEBUG(dbgs() << "INDVARS: Eliminated comparison: " << *ICmp << '\n');
+   ++NumElimCmp;
+diff --git a/tools/clang/test/DXC/Passes/DxilRemoveDeadBlocks/stale-value-cache.ll b/tools/clang/test/DXC/Passes/DxilRemoveDeadBlocks/stale-value-cache.ll
+new file mode 100644
+index 0000000..f20b415
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/DxilRemoveDeadBlocks/stale-value-cache.ll
+@@ -0,0 +1,85 @@
++; NOTE: Assertions have been autogenerated by utils/update_test_checks.py UTC_ARGS: --version 6
++; RUN: opt < %s -loop-unroll -reassociate -gvn -dxil-remove-dead-blocks -S | FileCheck %s
++
++; Check that dxil-remove-dead-blocks does not fold the loop exit using a value
++; that DxilValueCache computed for %X before reassociate rewrote %X in place.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++declare i1 @dx.break()
++declare void @sink(i32)
++
++define void @f(i32 %a, i32 %c, i32 %stop) {
++; CHECK-LABEL: define void @f(
++; CHECK-SAME: i32 [[A:%.*]], i32 [[C:%.*]], i32 [[STOP:%.*]]) {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[OUTER:.*]]
++; CHECK:       [[OUTER]]:
++; CHECK-NEXT:    [[I:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[X:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[BRK:%.*]] = call i1 @dx.break()
++; CHECK-NEXT:    br label %[[BRANCH_MERGE:.*]]
++; CHECK:       [[BRANCH_MERGE]]:
++; CHECK-NEXT:    [[X]] = add i32 [[I]], 1
++; CHECK-NEXT:    [[ROOT:%.*]] = add i32 [[X]], 0
++; CHECK-NEXT:    br label %[[INNER:.*]]
++; CHECK:       [[INNER]]:
++; CHECK-NEXT:    [[S:%.*]] = phi i32 [ 0, %[[BRANCH_MERGE]] ], [ [[S_NEXT:%.*]], %[[INNER]] ]
++; CHECK-NEXT:    [[S_NEXT]] = add i32 [[S]], 1
++; CHECK-NEXT:    [[SQ:%.*]] = mul i32 [[S_NEXT]], [[S_NEXT]]
++; CHECK-NEXT:    [[RX:%.*]] = xor i32 [[ROOT]], [[C]]
++; CHECK-NEXT:    [[SUM:%.*]] = add i32 [[SQ]], [[RX]]
++; CHECK-NEXT:    [[INNER_DONE:%.*]] = icmp uge i32 [[SUM]], 4
++; CHECK-NEXT:    br i1 [[INNER_DONE]], label %[[BODY:.*]], label %[[INNER]]
++; CHECK:       [[BODY]]:
++; CHECK-NEXT:    call void @sink(i32 [[ROOT]])
++; CHECK-NEXT:    [[USER_STOP:%.*]] = icmp eq i32 [[I]], [[STOP]]
++; CHECK-NEXT:    br i1 [[USER_STOP]], label %[[EXIT:.*]], label %[[LATCH]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[BOUND:%.*]] = icmp ult i32 [[X]], 1024
++; CHECK-NEXT:    br i1 [[BOUND]], label %[[OUTER]], label %[[EXIT]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    ret void
++;
++entry:
++  br label %outer
++
++outer:
++  %i = phi i32 [ 0, %entry ], [ %i.next, %latch ]
++  br label %branch_cond
++
++branch_cond:
++  %brk = call i1 @dx.break()
++  br i1 %brk, label %branch_merge, label %branch_else
++
++branch_else:
++  br label %branch_merge
++
++branch_merge:
++  %p1 = phi i32 [ 0, %branch_cond ], [ %a, %branch_else ]
++  %X = add i32 %p1, 1
++  %root = add i32 %X, %i
++  br label %inner
++
++inner:
++  %s = phi i32 [ 0, %branch_merge ], [ %s.next, %inner ]
++  %s.next = add i32 %s, 1
++  %sq = mul i32 %s.next, %s.next
++  %rx = xor i32 %root, %c
++  %sum = add i32 %sq, %rx
++  %inner_done = icmp uge i32 %sum, 4
++  br i1 %inner_done, label %body, label %inner
++
++body:
++  call void @sink(i32 %root)
++  %user_stop = icmp eq i32 %i, %stop
++  br i1 %user_stop, label %exit, label %latch
++
++latch:
++  %i.next = add i32 %i, 1
++  %bound = icmp ult i32 %i.next, 1024
++  br i1 %bound, label %outer, label %exit
++
++exit:
++  ret void
++}
+diff --git a/tools/clang/test/DXC/Passes/DxilSimpleGVNHoist/gvn-eliminate-region-compares-flags.ll b/tools/clang/test/DXC/Passes/DxilSimpleGVNHoist/gvn-eliminate-region-compares-flags.ll
+new file mode 100644
+index 0000000..a517a84
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/DxilSimpleGVNHoist/gvn-eliminate-region-compares-flags.ll
+@@ -0,0 +1,142 @@
++; RUN: %dxopt %s -dxil-gvn-eliminate-region -S | FileCheck %s
++
++; DxilSimpleGVNEliminateRegion removes a branch when value numbering shows that
++; both successors compute the same values for the PHIs where they join. It
++; replaces the branch with a branch to the first successor, so the instructions
++; there then also run on the path through the second. The value numbering must
++; therefore compare nsw, nuw, exact, inbounds and fast-math flags. Otherwise, a
++; flag that holds only in the first successor would also apply on the other
++; path, and later passes could fold values on that path to wrong results.
++;
++; In the first four functions, only the instructions in %then have the flag, so
++; the branch must stay. Each comment says what InstCombine folds the function
++; to if the branch is removed, and gives inputs that take %else and make the
++; original function return something else.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++; If the branch is removed, InstCombine folds the function to 'ret i1 true'.
++; With %c = false and %x = 2147483647, it returns false.
++;
++; CHECK-LABEL: define i1 @nsw(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++define i1 @nsw(i1 %c, i32 %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %add.then = add nsw i32 %x, 1
++  br label %exit
++
++else:
++  %add.else = add i32 %x, 1
++  br label %exit
++
++exit:
++  %add = phi i32 [ %add.then, %then ], [ %add.else, %else ]
++  %cmp = icmp sgt i32 %add, %x
++  ret i1 %cmp
++}
++
++; The values that reach the PHI have the same flags, but the adds that they are
++; computed from do not. If the branch is removed, InstCombine folds the
++; function to 'ret i1 true'. With %c = false and %x = 2147483647, it returns
++; false.
++;
++; CHECK-LABEL: define i1 @nested(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++define i1 @nested(i1 %c, i32 %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %add.then = add nsw i32 %x, 1
++  %cmp.then = icmp sgt i32 %add.then, %x
++  br label %exit
++
++else:
++  %add.else = add i32 %x, 1
++  %cmp.else = icmp sgt i32 %add.else, %x
++  br label %exit
++
++exit:
++  %r = phi i1 [ %cmp.then, %then ], [ %cmp.else, %else ]
++  ret i1 %r
++}
++
++; Flags on instructions that are not binary operators are compared too. If the
++; branch is removed, InstCombine folds the function to 'ret i1 false'. With
++; %c = false and %p = inttoptr (i32 -4 to i32*), it returns true.
++;
++; CHECK-LABEL: define i1 @inbounds(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++define i1 @inbounds(i1 %c, i32* %p) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %gep.then = getelementptr inbounds i32, i32* %p, i32 1
++  %cmp.then = icmp ult i32* %gep.then, %p
++  br label %exit
++
++else:
++  %gep.else = getelementptr i32, i32* %p, i32 1
++  %cmp.else = icmp ult i32* %gep.else, %p
++  br label %exit
++
++exit:
++  %r = phi i1 [ %cmp.then, %then ], [ %cmp.else, %else ]
++  ret i1 %r
++}
++
++; DXC marks precise floating-point operations by leaving off fast-math flags,
++; so %sub.else is what 'precise' produces. If the branch is removed,
++; InstCombine folds the function to 'ret float 0.0'. With %c = false and
++; %x = +inf, it returns NaN.
++;
++; CHECK-LABEL: define float @fast(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++define float @fast(i1 %c, float %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %sub.then = fsub fast float %x, %x
++  br label %exit
++
++else:
++  %sub.else = fsub float %x, %x
++  br label %exit
++
++exit:
++  %r = phi float [ %sub.then, %then ], [ %sub.else, %else ]
++  ret float %r
++}
++
++; Both successors compute the same value with the same flags, so the branch is
++; still removed.
++;
++; CHECK-LABEL: define i32 @same_flags(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br label %then
++define i32 @same_flags(i1 %c, i32 %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %add.then = add nuw nsw i32 %x, 1
++  br label %exit
++
++else:
++  %add.else = add nuw nsw i32 %x, 1
++  br label %exit
++
++exit:
++  %r = phi i32 [ %add.then, %then ], [ %add.else, %else ]
++  ret i32 %r
++}
+diff --git a/tools/clang/test/DXC/Passes/DxilSimpleGVNHoist/gvn-hoist-compares-flags.ll b/tools/clang/test/DXC/Passes/DxilSimpleGVNHoist/gvn-hoist-compares-flags.ll
+new file mode 100644
+index 0000000..bb03480
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/DxilSimpleGVNHoist/gvn-hoist-compares-flags.ll
+@@ -0,0 +1,247 @@
++; RUN: %dxopt %s -dxil-gvn-hoist -S | FileCheck %s
++
++; DxilSimpleGVNHoist hoists the instruction from the first successor and
++; replaces the matching instruction in the second successor with it. Value
++; numbering must therefore compare nsw, nuw, exact, inbounds and fast-math
++; flags. Otherwise, a flag that holds only in the first successor would also
++; apply in the second, and later passes could fold values on that path to wrong
++; results.
++;
++; In the first six functions, only the instruction in %then has the flag, so
++; nothing is hoisted. Each comment says what InstCombine folds the function to
++; if the flag is applied to both paths, and gives inputs that take %else and
++; make the original function return something else.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++; If nsw is applied to both paths, InstCombine folds the function to
++; 'ret i1 true'. With %c = false and %x = 2147483647, it returns false. The
++; icmps use different adds, so they are not hoisted either.
++;
++; CHECK-LABEL: define i1 @nsw(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++; CHECK:       then:
++; CHECK-NEXT:    %add.then = add nsw i32 %x, 1
++; CHECK-NEXT:    %cmp.then = icmp sgt i32 %add.then, %x
++; CHECK:       else:
++; CHECK-NEXT:    %add.else = add i32 %x, 1
++; CHECK-NEXT:    %cmp.else = icmp sgt i32 %add.else, %x
++define i1 @nsw(i1 %c, i32 %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %add.then = add nsw i32 %x, 1
++  %cmp.then = icmp sgt i32 %add.then, %x
++  br label %exit
++
++else:
++  %add.else = add i32 %x, 1
++  %cmp.else = icmp sgt i32 %add.else, %x
++  br label %exit
++
++exit:
++  %r = phi i1 [ %cmp.then, %then ], [ %cmp.else, %else ]
++  ret i1 %r
++}
++
++; If nuw is applied to both paths, InstCombine folds this carry check to
++; 'ret i1 false'. With %c = false, %x = -1 and %y = 1, it returns true.
++;
++; CHECK-LABEL: define i1 @nuw(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++; CHECK:       then:
++; CHECK-NEXT:    %add.then = add nuw i32 %x, %y
++; CHECK:       else:
++; CHECK-NEXT:    %add.else = add i32 %x, %y
++define i1 @nuw(i1 %c, i32 %x, i32 %y) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %add.then = add nuw i32 %x, %y
++  %carry.then = icmp ult i32 %add.then, %x
++  br label %exit
++
++else:
++  %add.else = add i32 %x, %y
++  %carry.else = icmp ult i32 %add.else, %x
++  br label %exit
++
++exit:
++  %r = phi i1 [ %carry.then, %then ], [ %carry.else, %else ]
++  ret i1 %r
++}
++
++; If exact is applied to both paths, InstCombine folds the function to
++; 'ret i32 %x'. With %c = false and %x = 3, it returns 2.
++;
++; CHECK-LABEL: define i32 @exact(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++; CHECK:       then:
++; CHECK-NEXT:    %shr.then = lshr exact i32 %x, 1
++; CHECK:       else:
++; CHECK-NEXT:    %shr.else = lshr i32 %x, 1
++define i32 @exact(i1 %c, i32 %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %shr.then = lshr exact i32 %x, 1
++  %shl.then = shl i32 %shr.then, 1
++  br label %exit
++
++else:
++  %shr.else = lshr i32 %x, 1
++  %shl.else = shl i32 %shr.else, 1
++  br label %exit
++
++exit:
++  %r = phi i32 [ %shl.then, %then ], [ %shl.else, %else ]
++  ret i32 %r
++}
++
++; If inbounds is applied to both paths, InstCombine folds the function to
++; 'ret i1 false'. With %c = false and %p = inttoptr (i32 -4 to i32*), it
++; returns true.
++;
++; CHECK-LABEL: define i1 @inbounds(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++; CHECK:       then:
++; CHECK-NEXT:    %gep.then = getelementptr inbounds i32, i32* %p, i32 1
++; CHECK:       else:
++; CHECK-NEXT:    %gep.else = getelementptr i32, i32* %p, i32 1
++define i1 @inbounds(i1 %c, i32* %p) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %gep.then = getelementptr inbounds i32, i32* %p, i32 1
++  %cmp.then = icmp ult i32* %gep.then, %p
++  br label %exit
++
++else:
++  %gep.else = getelementptr i32, i32* %p, i32 1
++  %cmp.else = icmp ult i32* %gep.else, %p
++  br label %exit
++
++exit:
++  %r = phi i1 [ %cmp.then, %then ], [ %cmp.else, %else ]
++  ret i1 %r
++}
++
++; DXC marks precise floating-point operations by leaving off fast-math flags,
++; so %sub.else is what 'precise' produces. If fast is applied to both paths,
++; InstCombine folds the function to 'ret float 0.0'. With %c = false and
++; %x = +inf, it returns NaN.
++;
++; CHECK-LABEL: define float @fast(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++; CHECK:       then:
++; CHECK-NEXT:    %sub.then = fsub fast float %x, %x
++; CHECK:       else:
++; CHECK-NEXT:    %sub.else = fsub float %x, %x
++define float @fast(i1 %c, float %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %sub.then = fsub fast float %x, %x
++  br label %exit
++
++else:
++  %sub.else = fsub float %x, %x
++  br label %exit
++
++exit:
++  %r = phi float [ %sub.then, %then ], [ %sub.else, %else ]
++  ret float %r
++}
++
++; fcmp can also have fast-math flags, even though it is not a BinaryOperator.
++; If fast is applied to both paths, InstCombine folds this NaN check to
++; 'ret i1 false'. With %c = false and %x = NaN, it returns true.
++;
++; CHECK-LABEL: define i1 @fcmp_fast(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++; CHECK:       then:
++; CHECK-NEXT:    %isnan.then = fcmp fast uno float %x, 0.000000e+00
++; CHECK:       else:
++; CHECK-NEXT:    %isnan.else = fcmp uno float %x, 0.000000e+00
++define i1 @fcmp_fast(i1 %c, float %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %isnan.then = fcmp fast uno float %x, 0.000000e+00
++  br label %exit
++
++else:
++  %isnan.else = fcmp uno float %x, 0.000000e+00
++  br label %exit
++
++exit:
++  %r = phi i1 [ %isnan.then, %then ], [ %isnan.else, %else ]
++  ret i1 %r
++}
++
++; The flag is only on the instruction in %else. Hoisting %add.then would be
++; safe here, but the flags still have to match exactly.
++;
++; CHECK-LABEL: define i32 @flag_only_in_else(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++; CHECK:       then:
++; CHECK-NEXT:    %add.then = add i32 %x, 1
++; CHECK:       else:
++; CHECK-NEXT:    %add.else = add nsw i32 %x, 1
++define i32 @flag_only_in_else(i1 %c, i32 %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %add.then = add i32 %x, 1
++  br label %exit
++
++else:
++  %add.else = add nsw i32 %x, 1
++  br label %exit
++
++exit:
++  %r = phi i32 [ %add.then, %then ], [ %add.else, %else ]
++  ret i32 %r
++}
++
++; Instructions with the same flags are still hoisted, and keep their flags.
++;
++; CHECK-LABEL: define i1 @same_flags(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    [[ADD:%.*]] = add nuw nsw i32 %x, 1
++; CHECK-NEXT:    [[CMP:%.*]] = icmp sgt i32 [[ADD]], %x
++; CHECK-NEXT:    br i1 %c, label %then, label %else
++; CHECK:         phi i1 [ [[CMP]], %then ], [ [[CMP]], %else ]
++define i1 @same_flags(i1 %c, i32 %x) {
++entry:
++  br i1 %c, label %then, label %else
++
++then:
++  %add.then = add nuw nsw i32 %x, 1
++  %cmp.then = icmp sgt i32 %add.then, %x
++  br label %exit
++
++else:
++  %add.else = add nuw nsw i32 %x, 1
++  %cmp.else = icmp sgt i32 %add.else, %x
++  br label %exit
++
++exit:
++  %r = phi i1 [ %cmp.then, %then ], [ %cmp.else, %else ]
++  ret i1 %r
++}
+diff --git a/tools/clang/test/DXC/Passes/DxilSimplify/fp32-denorm-const-fold.ll b/tools/clang/test/DXC/Passes/DxilSimplify/fp32-denorm-const-fold.ll
+new file mode 100644
+index 0000000..a6e7ce7
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/DxilSimplify/fp32-denorm-const-fold.ll
+@@ -0,0 +1,134 @@
++; RUN: %dxopt %s -hlsl-passes-resume -hlsl-dxil-expand-trig-intrinsics -simplify-inst -S | FileCheck %s --check-prefix=SIMPLIFY
++; RUN: %dxopt %s -hlsl-passes-resume -hlsl-dxil-expand-trig-intrinsics -indvars -S | FileCheck %s --check-prefix=INDVARS
++
++; Verify DxilConstantFolding does not fold 32-bit float denormal operands,
++; whose runtime behavior depends on the target and fp32-denorm-mode, while
++; continuing to fold zero/normal fp32, fp16 denormals (preserved in SM 6.2+),
++; and fp64 denormals (required to fold transient literal-float intrinsics).
++;
++; Also verify ScalarEvolution + IndVarSimplify preserves integer loop bounds
++; when an early exit depends on a DXIL fp32 intrinsic over denormal inputs.
++;
++; -hlsl-dxil-expand-trig-intrinsics triggers DxilModule initialization from DXIL
++; metadata without modifying the non-trig IR under test.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++; --- fp32 denormals must NOT be folded ---
++
++; SIMPLIFY-LABEL: define float @fp32_denorm_round_pi_min_pos()
++; SIMPLIFY: %r = call float @dx.op.unary.f32(i32 28, float 0x36A0000000000000)
++; SIMPLIFY: ret float %r
++define float @fp32_denorm_round_pi_min_pos() {
++  %r = call float @dx.op.unary.f32(i32 28, float 0x36A0000000000000)
++  ret float %r
++}
++
++; SIMPLIFY-LABEL: define float @fp32_denorm_round_ni_neg()
++; SIMPLIFY: %r = call float @dx.op.unary.f32(i32 27, float 0xB6A0000000000000)
++; SIMPLIFY: ret float %r
++define float @fp32_denorm_round_ni_neg() {
++  %r = call float @dx.op.unary.f32(i32 27, float 0xB6A0000000000000)
++  ret float %r
++}
++
++; SIMPLIFY-LABEL: define float @fp32_denorm_sqrt_pos()
++; SIMPLIFY: %r = call float @dx.op.unary.f32(i32 24, float 0x36A0000000000000)
++; SIMPLIFY: ret float %r
++define float @fp32_denorm_sqrt_pos() {
++  %r = call float @dx.op.unary.f32(i32 24, float 0x36A0000000000000)
++  ret float %r
++}
++
++; --- Boundary sanity checks that MUST still fold ---
++
++; SIMPLIFY-LABEL: define float @fp32_pos_zero_round_pi()
++; SIMPLIFY-NOT: dx.op.unary.f32
++; SIMPLIFY: ret float 0.000000e+00
++define float @fp32_pos_zero_round_pi() {
++  %r = call float @dx.op.unary.f32(i32 28, float 0.000000e+00)
++  ret float %r
++}
++
++; SIMPLIFY-LABEL: define float @fp32_neg_zero_round_ni()
++; SIMPLIFY-NOT: dx.op.unary.f32
++; SIMPLIFY: ret float -0.000000e+00
++define float @fp32_neg_zero_round_ni() {
++  %r = call float @dx.op.unary.f32(i32 27, float -0.000000e+00)
++  ret float %r
++}
++
++; SIMPLIFY-LABEL: define float @fp32_flt_min_round_pi()
++; SIMPLIFY-NOT: dx.op.unary.f32
++; SIMPLIFY: ret float 1.000000e+00
++define float @fp32_flt_min_round_pi() {
++  %r = call float @dx.op.unary.f32(i32 28, float 0x3810000000000000)
++  ret float %r
++}
++
++; SIMPLIFY-LABEL: define half @fp16_denorm_pos_round_pi()
++; SIMPLIFY-NOT: dx.op.unary.f16
++; SIMPLIFY: ret half 0xH3C00
++define half @fp16_denorm_pos_round_pi() {
++  %r = call half @dx.op.unary.f16(i32 28, half 0xH0001)
++  ret half %r
++}
++
++; SIMPLIFY-LABEL: define double @fp64_denorm_sqrt()
++; SIMPLIFY-NOT: dx.op.unary.f64
++; SIMPLIFY: ret double 0x1E60000000000000
++define double @fp64_denorm_sqrt() {
++  %r = call double @dx.op.unary.f64(i32 24, double 0x0000000000000001)
++  ret double %r
++}
++
++; --- SCEV + IndVarSimplify must preserve loop bound exit ---
++
++; INDVARS-LABEL: define i32 @loop_round_pi_denorm_exit(i32 %x)
++; INDVARS: latch:
++; INDVARS: %bound = icmp ult i32 %i.next, 128
++; INDVARS: br i1 %bound, label %loop, label %exit
++define i32 @loop_round_pi_denorm_exit(i32 %x) {
++entry:
++  br label %loop
++
++loop:
++  %i = phi i32 [ 0, %entry ], [ %i.next, %latch ]
++  %acc = phi i32 [ 0, %entry ], [ %acc.next, %latch ]
++  %shifted = lshr i32 %i, 6
++  %f = bitcast i32 %shifted to float
++  %ceil = call float @dx.op.unary.f32(i32 28, float %f)
++  %early = fcmp oeq float %ceil, 1.000000e+00
++  br i1 %early, label %exit, label %latch
++
++latch:
++  %acc.next = add i32 %acc, %x
++  %i.next = add i32 %i, 1
++  %bound = icmp ult i32 %i.next, 128
++  br i1 %bound, label %loop, label %exit
++
++exit:
++  %res = phi i32 [ %acc, %loop ], [ %acc.next, %latch ]
++  ret i32 %res
++}
++
++define void @main() {
++  ret void
++}
++
++declare half @dx.op.unary.f16(i32, half) #0
++declare float @dx.op.unary.f32(i32, float) #0
++declare double @dx.op.unary.f64(i32, double) #0
++
++attributes #0 = { nounwind readnone }
++
++!dx.version = !{!0}
++!dx.shaderModel = !{!1}
++!dx.entryPoints = !{!2}
++
++!0 = !{i32 1, i32 2}
++!1 = !{!"cs", i32 6, i32 2}
++!2 = !{void ()* @main, !"main", null, null, !3}
++!3 = !{i32 4, !4}
++!4 = !{i32 1, i32 1, i32 1}
+diff --git a/tools/clang/test/DXC/Passes/DxilSimplify/frc-const-fold.ll b/tools/clang/test/DXC/Passes/DxilSimplify/frc-const-fold.ll
+new file mode 100644
+index 0000000..f6445dc
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/DxilSimplify/frc-const-fold.ll
+@@ -0,0 +1,150 @@
++; RUN: %dxopt %s -hlsl-passes-resume -simplify-inst -S | FileCheck %s --check-prefixes=CHECK,SIMPLIFY
++; RUN: %dxopt %s -hlsl-passes-resume -instcombine -S | FileCheck %s --check-prefixes=CHECK,SIMPLIFY
++; RUN: %dxopt %s -hlsl-passes-resume -indvars -S | FileCheck %s --check-prefix=INDVARS
++
++; Verify constant folding of DXIL Frc (OP::OpCode::Frc = 22) matches HLSL
++; frac(x) = x - floor(x) in [0, 1), leaves fp32 denormals unfolded, and does
++; not miscompute loop trip counts in IndVarSimplify/SCEV.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++; CHECK-LABEL: define float @frc_neg_1_25()
++; SIMPLIFY-NEXT: ret float 7.500000e-01
++define float @frc_neg_1_25() {
++  %r = call float @dx.op.unary.f32(i32 22, float -1.250000e+00)
++  ret float %r
++}
++
++; CHECK-LABEL: define half @frc_half_neg_1_25()
++; SIMPLIFY-NEXT: ret half 0xH3A00
++define half @frc_half_neg_1_25() {
++  %r = call half @dx.op.unary.f16(i32 22, half 0xHBD00)
++  ret half %r
++}
++
++; CHECK-LABEL: define double @frc_double_neg_1_25()
++; SIMPLIFY-NEXT: ret double 7.500000e-01
++define double @frc_double_neg_1_25() {
++  %r = call double @dx.op.unary.f64(i32 22, double -1.250000e+00)
++  ret double %r
++}
++
++; CHECK-LABEL: define float @frc_pos_1_25()
++; SIMPLIFY-NEXT: ret float 2.500000e-01
++define float @frc_pos_1_25() {
++  %r = call float @dx.op.unary.f32(i32 22, float 1.250000e+00)
++  ret float %r
++}
++
++; Negative integers must fold to +0.0 (not -0.0).
++; CHECK-LABEL: define float @frc_neg_int()
++; SIMPLIFY-NEXT: ret float 0.000000e+00
++define float @frc_neg_int() {
++  %r = call float @dx.op.unary.f32(i32 22, float -2.000000e+00)
++  ret float %r
++}
++
++; Signed zero must fold to +0.0.
++; CHECK-LABEL: define float @frc_neg_zero()
++; SIMPLIFY-NEXT: ret float 0.000000e+00
++define float @frc_neg_zero() {
++  %r = call float @dx.op.unary.f32(i32 22, float -0.000000e+00)
++  ret float %r
++}
++
++; fp32 denormals must not be folded (via IsValidOp).
++; CHECK-LABEL: define float @frc_neg_denorm()
++; SIMPLIFY-NEXT: %r = call float @dx.op.unary.f32(i32 22, float 0xB6A0000000000000)
++; SIMPLIFY-NEXT: ret float %r
++define float @frc_neg_denorm() {
++  %r = call float @dx.op.unary.f32(i32 22, float 0xB6A0000000000000)
++  ret float %r
++}
++
++; Small negative normal inputs round up to 1.0 in the result type, outside
++; Frc's [0, 1) range, so they must not be folded.
++; CHECK-LABEL: define float @frc_small_neg_float()
++; SIMPLIFY-NEXT: %r = call float @dx.op.unary.f32(i32 22, float 0xBE10000000000000)
++; SIMPLIFY-NEXT: ret float %r
++define float @frc_small_neg_float() {
++  %r = call float @dx.op.unary.f32(i32 22, float 0xBE10000000000000)
++  ret float %r
++}
++
++; CHECK-LABEL: define half @frc_small_neg_half()
++; SIMPLIFY-NEXT: %r = call half @dx.op.unary.f16(i32 22, half 0xH8800)
++; SIMPLIFY-NEXT: ret half %r
++define half @frc_small_neg_half() {
++  %r = call half @dx.op.unary.f16(i32 22, half 0xH8800)
++  ret half %r
++}
++
++; CHECK-LABEL: define double @frc_small_neg_double()
++; SIMPLIFY-NEXT: %r = call double @dx.op.unary.f64(i32 22, double 0xBC30000000000000)
++; SIMPLIFY-NEXT: ret double %r
++define double @frc_small_neg_double() {
++  %r = call double @dx.op.unary.f64(i32 22, double 0xBC30000000000000)
++  ret double %r
++}
++
++; At the boundary, -2^-24 folds to 1 - 2^-24, the largest float below 1.0.
++; CHECK-LABEL: define float @frc_neg_boundary_float()
++; SIMPLIFY-NEXT: ret float 0x3FEFFFFFE0000000
++define float @frc_neg_boundary_float() {
++  %r = call float @dx.op.unary.f32(i32 22, float 0xBE70000000000000)
++  ret float %r
++}
++
++; IndVarSimplify/SCEV must preserve the loop bound icmp ult i32 %i.next, 128
++; when Frc is called on negative evolving floats. Previously, Frc(-0.755)
++; folded to 0.755 > 0.75 around iteration 91, causing IndVarSimplify to fold
++; the 128 bound away.
++; INDVARS-LABEL: define void @indvars_frc_neg_loop(
++; INDVARS: icmp ult i32 %i.next, 128
++define void @indvars_frc_neg_loop([128 x i32] addrspace(3)* %wg) {
++entry:
++  br label %loop
++
++loop:
++  %i = phi i32 [ 0, %entry ], [ %i.next, %latch ]
++  %f = phi float [ 0xBFD3333340000000, %entry ], [ %f.next, %latch ]
++  %frc = call float @dx.op.unary.f32(i32 22, float %f)
++  %early = fcmp ogt float %frc, 7.500000e-01
++  br i1 %early, label %exit, label %latch
++
++latch:
++  %gep = getelementptr inbounds [128 x i32], [128 x i32] addrspace(3)* %wg, i32 0, i32 %i
++  store i32 %i, i32 addrspace(3)* %gep, align 4
++  %f.next = fsub float %f, 0x3F747AE140000000
++  %i.next = add nuw nsw i32 %i, 1
++  %cmp = icmp ult i32 %i.next, 128
++  br i1 %cmp, label %loop, label %exit
++
++exit:
++  ret void
++}
++
++define void @main() {
++  ret void
++}
++
++declare half @dx.op.unary.f16(i32, half) #0
++declare float @dx.op.unary.f32(i32, float) #0
++declare double @dx.op.unary.f64(i32, double) #0
++
++attributes #0 = { nounwind readnone }
++
++!pauseresume = !{!0}
++!dx.version = !{!1}
++!dx.valver = !{!2}
++!dx.shaderModel = !{!3}
++!dx.entryPoints = !{!4}
++
++!0 = !{!"hlsl-dxilemit", !"hlsl-dxilload"}
++!1 = !{i32 1, i32 2}
++!2 = !{i32 1, i32 2}
++!3 = !{!"cs", i32 6, i32 2}
++!4 = !{void ()* @main, !"main", null, null, !5}
++!5 = !{i32 4, !6}
++!6 = !{i32 1, i32 1, i32 1}
+diff --git a/tools/clang/test/DXC/Passes/DxilValueCache/invalidate-after-reassociate.ll b/tools/clang/test/DXC/Passes/DxilValueCache/invalidate-after-reassociate.ll
+new file mode 100644
+index 0000000..6a14438
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/DxilValueCache/invalidate-after-reassociate.ll
+@@ -0,0 +1,35 @@
++; RUN: opt < %s -analyze -dxil-elim-vector -dxil-value-cache -reassociate -dxil-value-cache | FileCheck %s
++
++; dxil-elim-vector resolves %ext through %X and leaves %X cached as 1.
++; reassociate then rewrites %X in place from (%p1 + 1) to (%i + 1), so the
++; cache printed after it must be a new, empty one rather than the stale entry.
++
++; CHECK: Printing analysis 'Dxil Value Cache' for function 'f':
++; CHECK: %X = add i32 %p1, 1
++; CHECK-NEXT: -->  i32 1
++; CHECK: Printing analysis 'Dxil Value Cache' for function 'f':
++; CHECK-NOT: %X
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++declare i1 @dx.break()
++declare void @sink(i32)
++
++define void @f(i32 %a, i32 %i) {
++entry:
++  %brk = call i1 @dx.break()
++  br i1 %brk, label %branch_merge, label %branch_else
++
++branch_else:
++  br label %branch_merge
++
++branch_merge:
++  %p1 = phi i32 [ 0, %entry ], [ %a, %branch_else ]
++  %X = add i32 %p1, 1
++  %root = add i32 %X, %i
++  %vec = insertelement <2 x i32> undef, i32 %X, i32 0
++  %ext = extractelement <2 x i32> %vec, i32 0
++  call void @sink(i32 %root)
++  ret void
++}
+diff --git a/tools/clang/test/DXC/Passes/GVN/pre-poison-add.ll b/tools/clang/test/DXC/Passes/GVN/pre-poison-add.ll
+new file mode 100644
+index 0000000..4189fa0
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/GVN/pre-poison-add.ll
+@@ -0,0 +1,80 @@
++; NOTE: Assertions have been autogenerated by utils/update_test_checks.py UTC_ARGS: --version 6
++; RUN: opt < %s -gvn -S | FileCheck %s
++
++; Check that GVN scalar PRE intersects poison-generating IR flags on existing
++; predecessor values wired into the PRE PHI, while preserving flags on newly
++; inserted PRE instructions cloned from the instruction being replaced.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++@H = common global i32 0
++@G = common global i32 0
++
++define i32 @test1(i1 %cond, i32 %v) nounwind {
++; CHECK-LABEL: define i32 @test1(
++; CHECK-SAME: i1 [[COND:%.*]], i32 [[V:%.*]]) #[[ATTR0:[0-9]+]] {
++; CHECK-NEXT:  [[ENTRY:.*:]]
++; CHECK-NEXT:    br i1 [[COND]], label %[[BB:.*]], label %[[BB1:.*]]
++; CHECK:       [[BB]]:
++; CHECK-NEXT:    [[ADD_1:%.*]] = add i32 [[V]], 42
++; CHECK-NEXT:    store i32 [[ADD_1]], i32* @G, align 4
++; CHECK-NEXT:    br label %[[RETURN:.*]]
++; CHECK:       [[BB1]]:
++; CHECK-NEXT:    [[DOTPRE:%.*]] = add i32 [[V]], 42
++; CHECK-NEXT:    br label %[[RETURN]]
++; CHECK:       [[RETURN]]:
++; CHECK-NEXT:    [[ADD_2_PRE_PHI:%.*]] = phi i32 [ [[DOTPRE]], %[[BB1]] ], [ [[ADD_1]], %[[BB]] ]
++; CHECK-NEXT:    store i32 [[ADD_2_PRE_PHI]], i32* @H, align 4
++; CHECK-NEXT:    ret i32 0
++;
++entry:
++  br i1 %cond, label %bb, label %bb1
++
++bb:
++  %add.1 = add nuw nsw i32 %v, 42
++  store i32 %add.1, i32* @G, align 4
++  br label %return
++
++bb1:
++  br label %return
++
++return:
++  %add.2 = add i32 %v, 42
++  store i32 %add.2, i32* @H, align 4
++  ret i32 0
++}
++
++define i32 @test2(i1 %cond, i32 %v) nounwind {
++; CHECK-LABEL: define i32 @test2(
++; CHECK-SAME: i1 [[COND:%.*]], i32 [[V:%.*]]) #[[ATTR0]] {
++; CHECK-NEXT:  [[ENTRY:.*:]]
++; CHECK-NEXT:    br i1 [[COND]], label %[[BB:.*]], label %[[BB1:.*]]
++; CHECK:       [[BB]]:
++; CHECK-NEXT:    [[ADD_1:%.*]] = add i32 [[V]], 42
++; CHECK-NEXT:    store i32 [[ADD_1]], i32* @G, align 4
++; CHECK-NEXT:    br label %[[RETURN:.*]]
++; CHECK:       [[BB1]]:
++; CHECK-NEXT:    [[DOTPRE:%.*]] = add nuw nsw i32 [[V]], 42
++; CHECK-NEXT:    br label %[[RETURN]]
++; CHECK:       [[RETURN]]:
++; CHECK-NEXT:    [[ADD_2_PRE_PHI:%.*]] = phi i32 [ [[DOTPRE]], %[[BB1]] ], [ [[ADD_1]], %[[BB]] ]
++; CHECK-NEXT:    store i32 [[ADD_2_PRE_PHI]], i32* @H, align 4
++; CHECK-NEXT:    ret i32 0
++;
++entry:
++  br i1 %cond, label %bb, label %bb1
++
++bb:
++  %add.1 = add i32 %v, 42
++  store i32 %add.1, i32* @G, align 4
++  br label %return
++
++bb1:
++  br label %return
++
++return:
++  %add.2 = add nuw nsw i32 %v, 42
++  store i32 %add.2, i32* @H, align 4
++  ret i32 0
++}
+diff --git a/tools/clang/test/DXC/Passes/IndVarSimplify/and-or-max-exit-limit.ll b/tools/clang/test/DXC/Passes/IndVarSimplify/and-or-max-exit-limit.ll
+new file mode 100644
+index 0000000..2559e23
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/IndVarSimplify/and-or-max-exit-limit.ll
+@@ -0,0 +1,193 @@
++; NOTE: Assertions have been autogenerated by utils/update_test_checks.py UTC_ARGS: --version 6
++; RUN: opt < %s -indvars -S | FileCheck %s
++
++; Check that ScalarEvolution falls back to the exact backedge-taken count when
++; the operands of an `and` or `or` exit condition have matching exact counts
++; but different maxima. Also check that it does not derive the max
++; backedge-taken count from equal operand maxima when both operands must hold
++; simultaneously, so IndVarSimplify preserves loop bounds.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++define i16 @and_equal_exact(i16 %in) {
++; CHECK-LABEL: define i16 @and_equal_exact(
++; CHECK-SAME: i16 [[IN:%.*]]) {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    [[GUARD:%.*]] = icmp slt i16 [[IN]], 2
++; CHECK-NEXT:    br i1 [[GUARD]], label %[[LOOP_PREHEADER:.*]], label %[[EXIT:.*]]
++; CHECK:       [[LOOP_PREHEADER]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i16 [ [[IV_NEXT:%.*]], %[[LOOP]] ], [ [[IN]], %[[LOOP_PREHEADER]] ]
++; CHECK-NEXT:    [[IV_NEXT]] = add nsw i16 [[IV]], 1
++; CHECK-NEXT:    [[EXITCOND:%.*]] = icmp eq i16 [[IV_NEXT]], 2
++; CHECK-NEXT:    br i1 [[EXITCOND]], label %[[EXIT_LOOPEXIT:.*]], label %[[LOOP]]
++; CHECK:       [[EXIT_LOOPEXIT]]:
++; CHECK-NEXT:    br label %[[EXIT]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i16 [ [[IN]], %[[ENTRY]] ], [ 2, %[[EXIT_LOOPEXIT]] ]
++; CHECK-NEXT:    ret i16 [[RES]]
++;
++entry:
++  %guard = icmp slt i16 %in, 2
++  br i1 %guard, label %loop, label %exit
++
++loop:
++  %iv = phi i16 [ %in, %entry ], [ %iv.next, %loop ]
++  %iv.next = add nsw i16 %iv, 1
++  %c0 = icmp sge i16 %iv.next, 2
++  %c1 = icmp eq i16 %iv.next, 2
++  %both = and i1 %c0, %c1
++  br i1 %both, label %exit, label %loop
++
++exit:
++  %res = phi i16 [ %in, %entry ], [ %iv.next, %loop ]
++  ret i16 %res
++}
++
++define i16 @or_equal_exact(i16 %in) {
++; CHECK-LABEL: define i16 @or_equal_exact(
++; CHECK-SAME: i16 [[IN:%.*]]) {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    [[GUARD:%.*]] = icmp slt i16 [[IN]], 2
++; CHECK-NEXT:    br i1 [[GUARD]], label %[[LOOP_PREHEADER:.*]], label %[[EXIT:.*]]
++; CHECK:       [[LOOP_PREHEADER]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i16 [ [[IV_NEXT:%.*]], %[[LOOP]] ], [ [[IN]], %[[LOOP_PREHEADER]] ]
++; CHECK-NEXT:    [[IV_NEXT]] = add nsw i16 [[IV]], 1
++; CHECK-NEXT:    [[EXITCOND:%.*]] = icmp ne i16 [[IV_NEXT]], 2
++; CHECK-NEXT:    br i1 [[EXITCOND]], label %[[LOOP]], label %[[EXIT_LOOPEXIT:.*]]
++; CHECK:       [[EXIT_LOOPEXIT]]:
++; CHECK-NEXT:    br label %[[EXIT]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i16 [ [[IN]], %[[ENTRY]] ], [ 2, %[[EXIT_LOOPEXIT]] ]
++; CHECK-NEXT:    ret i16 [[RES]]
++;
++entry:
++  %guard = icmp slt i16 %in, 2
++  br i1 %guard, label %loop, label %exit
++
++loop:
++  %iv = phi i16 [ %in, %entry ], [ %iv.next, %loop ]
++  %iv.next = add nsw i16 %iv, 1
++  %c0 = icmp slt i16 %iv.next, 2
++  %c1 = icmp ne i16 %iv.next, 2
++  %either = or i1 %c0, %c1
++  br i1 %either, label %loop, label %exit
++
++exit:
++  %res = phi i16 [ %in, %entry ], [ %iv.next, %loop ]
++  ret i16 %res
++}
++
++define i32 @and_equal_max(i32 %x, i32 %y) {
++; CHECK-LABEL: define i32 @and_equal_max(
++; CHECK-SAME: i32 [[X:%.*]], i32 [[Y:%.*]]) {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    [[J_INIT:%.*]] = and i32 [[X]], 7
++; CHECK-NEXT:    [[J_START:%.*]] = add nuw nsw i32 [[J_INIT]], 1
++; CHECK-NEXT:    [[K_INIT:%.*]] = and i32 [[Y]], 7
++; CHECK-NEXT:    [[K_START:%.*]] = add nuw nsw i32 [[K_INIT]], 2
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[I:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[I_NEXT:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[J:%.*]] = phi i32 [ [[J_START]], %[[ENTRY]] ], [ [[J_NEXT:%.*]], %[[LATCH]] ]
++; CHECK-NEXT:    [[K:%.*]] = phi i32 [ [[K_START]], %[[ENTRY]] ], [ [[K_NEXT:%.*]], %[[LATCH]] ]
++; CHECK-NEXT:    [[IN_BOUNDS:%.*]] = icmp ult i32 [[I]], 256
++; CHECK-NEXT:    br i1 [[IN_BOUNDS]], label %[[LATCH]], label %[[EXIT:.*]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[I_NEXT]] = add nuw nsw i32 [[I]], 1
++; CHECK-NEXT:    [[J_NEXT]] = add i32 [[J]], -1
++; CHECK-NEXT:    [[K_NEXT]] = add i32 [[K]], -1
++; CHECK-NEXT:    [[C0:%.*]] = icmp eq i32 [[J_NEXT]], 0
++; CHECK-NEXT:    [[C1:%.*]] = icmp eq i32 [[K_NEXT]], 1
++; CHECK-NEXT:    [[BOTH:%.*]] = and i1 [[C0]], [[C1]]
++; CHECK-NEXT:    br i1 [[BOTH]], label %[[EXIT]], label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ [[I]], %[[LOOP]] ], [ [[I_NEXT]], %[[LATCH]] ]
++; CHECK-NEXT:    ret i32 [[RES]]
++;
++entry:
++  %j.init = and i32 %x, 7
++  %j.start = add nuw nsw i32 %j.init, 1
++  %k.init = and i32 %y, 7
++  %k.start = add nuw nsw i32 %k.init, 2
++  br label %loop
++
++loop:
++  %i = phi i32 [ 0, %entry ], [ %i.next, %latch ]
++  %j = phi i32 [ %j.start, %entry ], [ %j.next, %latch ]
++  %k = phi i32 [ %k.start, %entry ], [ %k.next, %latch ]
++  %in.bounds = icmp ult i32 %i, 256
++  br i1 %in.bounds, label %latch, label %exit
++
++latch:
++  %i.next = add nuw nsw i32 %i, 1
++  %j.next = add i32 %j, -1
++  %k.next = add i32 %k, -1
++  %c0 = icmp eq i32 %j.next, 0
++  %c1 = icmp eq i32 %k.next, 1
++  %both = and i1 %c0, %c1
++  br i1 %both, label %exit, label %loop
++
++exit:
++  %res = phi i32 [ %i, %loop ], [ %i.next, %latch ]
++  ret i32 %res
++}
++
++define i32 @or_equal_max(i32 %x, i32 %y) {
++; CHECK-LABEL: define i32 @or_equal_max(
++; CHECK-SAME: i32 [[X:%.*]], i32 [[Y:%.*]]) {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    [[J_INIT:%.*]] = and i32 [[X]], 7
++; CHECK-NEXT:    [[J_START:%.*]] = add nuw nsw i32 [[J_INIT]], 1
++; CHECK-NEXT:    [[K_INIT:%.*]] = and i32 [[Y]], 7
++; CHECK-NEXT:    [[K_START:%.*]] = add nuw nsw i32 [[K_INIT]], 2
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[I:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[I_NEXT:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[J:%.*]] = phi i32 [ [[J_START]], %[[ENTRY]] ], [ [[J_NEXT:%.*]], %[[LATCH]] ]
++; CHECK-NEXT:    [[K:%.*]] = phi i32 [ [[K_START]], %[[ENTRY]] ], [ [[K_NEXT:%.*]], %[[LATCH]] ]
++; CHECK-NEXT:    [[IN_BOUNDS:%.*]] = icmp ult i32 [[I]], 256
++; CHECK-NEXT:    br i1 [[IN_BOUNDS]], label %[[LATCH]], label %[[EXIT:.*]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[I_NEXT]] = add nuw nsw i32 [[I]], 1
++; CHECK-NEXT:    [[J_NEXT]] = add i32 [[J]], -1
++; CHECK-NEXT:    [[K_NEXT]] = add i32 [[K]], -1
++; CHECK-NEXT:    [[C0:%.*]] = icmp ne i32 [[J_NEXT]], 0
++; CHECK-NEXT:    [[C1:%.*]] = icmp ne i32 [[K_NEXT]], 1
++; CHECK-NEXT:    [[EITHER:%.*]] = or i1 [[C0]], [[C1]]
++; CHECK-NEXT:    br i1 [[EITHER]], label %[[LOOP]], label %[[EXIT]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ [[I]], %[[LOOP]] ], [ [[I_NEXT]], %[[LATCH]] ]
++; CHECK-NEXT:    ret i32 [[RES]]
++;
++entry:
++  %j.init = and i32 %x, 7
++  %j.start = add nuw nsw i32 %j.init, 1
++  %k.init = and i32 %y, 7
++  %k.start = add nuw nsw i32 %k.init, 2
++  br label %loop
++
++loop:
++  %i = phi i32 [ 0, %entry ], [ %i.next, %latch ]
++  %j = phi i32 [ %j.start, %entry ], [ %j.next, %latch ]
++  %k = phi i32 [ %k.start, %entry ], [ %k.next, %latch ]
++  %in.bounds = icmp ult i32 %i, 256
++  br i1 %in.bounds, label %latch, label %exit
++
++latch:
++  %i.next = add nuw nsw i32 %i, 1
++  %j.next = add i32 %j, -1
++  %k.next = add i32 %k, -1
++  %c0 = icmp ne i32 %j.next, 0
++  %c1 = icmp ne i32 %k.next, 1
++  %either = or i1 %c0, %c1
++  br i1 %either, label %loop, label %exit
++
++exit:
++  %res = phi i32 [ %i, %loop ], [ %i.next, %latch ]
++  ret i32 %res
++}
+diff --git a/tools/clang/test/DXC/Passes/IndVarSimplify/drop-exact.ll b/tools/clang/test/DXC/Passes/IndVarSimplify/drop-exact.ll
+new file mode 100644
+index 0000000..27b6653
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/IndVarSimplify/drop-exact.ll
+@@ -0,0 +1,139 @@
++; NOTE: Assertions have been autogenerated by utils/update_test_checks.py UTC_ARGS: --version 6
++; RUN: opt < %s -indvars -S | FileCheck %s
++
++; Check that SimplifyIndVar drops the exact flag from lshr and udiv when the
++; substituted dividend is not a multiple of the divisor, and preserves exact
++; when the substituted dividend is a multiple of the divisor.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++declare void @use(i32)
++
++; %iv = 16*k + 15 is not divisible by 8, so exact is dropped when (%iv - 7) >> 3
++; is folded to %iv >> 3.
++define void @drop_exact_lshr() {
++; CHECK-LABEL: define void @drop_exact_lshr() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 15, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LOOP]] ]
++; CHECK-NEXT:    [[SHR:%.*]] = lshr i32 [[IV]], 3
++; CHECK-NEXT:    call void @use(i32 [[SHR]])
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 16
++; CHECK-NEXT:    [[DONE:%.*]] = icmp eq i32 [[IV_NEXT]], 527
++; CHECK-NEXT:    br i1 [[DONE]], label %[[EXIT:.*]], label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    ret void
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 15, %entry ], [ %iv.next, %loop ]
++  %aligned = sub nuw nsw i32 %iv, 7
++  %shr = lshr exact i32 %aligned, 3
++  call void @use(i32 %shr)
++  %iv.next = add nuw nsw i32 %iv, 16
++  %done = icmp eq i32 %iv.next, 527
++  br i1 %done, label %exit, label %loop
++
++exit:
++  ret void
++}
++
++; %iv = 16*k + 8 is divisible by 8, so exact is preserved when (%iv + 1) >> 3
++; is folded to %iv >> 3.
++define void @keep_exact_lshr() {
++; CHECK-LABEL: define void @keep_exact_lshr() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 8, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LOOP]] ]
++; CHECK-NEXT:    [[SHR:%.*]] = lshr exact i32 [[IV]], 3
++; CHECK-NEXT:    call void @use(i32 [[SHR]])
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 16
++; CHECK-NEXT:    [[DONE:%.*]] = icmp eq i32 [[IV_NEXT]], 520
++; CHECK-NEXT:    br i1 [[DONE]], label %[[EXIT:.*]], label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    ret void
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 8, %entry ], [ %iv.next, %loop ]
++  %unaligned = add nuw nsw i32 %iv, 1
++  %shr = lshr exact i32 %unaligned, 3
++  call void @use(i32 %shr)
++  %iv.next = add nuw nsw i32 %iv, 16
++  %done = icmp eq i32 %iv.next, 520
++  br i1 %done, label %exit, label %loop
++
++exit:
++  ret void
++}
++
++; %iv = 10*k + 14 is not divisible by 10, so exact is dropped when (%iv - 4)
++; /u 10 is folded to %iv /u 10.
++define void @drop_exact_udiv() {
++; CHECK-LABEL: define void @drop_exact_udiv() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 14, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LOOP]] ]
++; CHECK-NEXT:    [[DIV:%.*]] = udiv i32 [[IV]], 10
++; CHECK-NEXT:    call void @use(i32 [[DIV]])
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 10
++; CHECK-NEXT:    [[DONE:%.*]] = icmp eq i32 [[IV_NEXT]], 334
++; CHECK-NEXT:    br i1 [[DONE]], label %[[EXIT:.*]], label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    ret void
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 14, %entry ], [ %iv.next, %loop ]
++  %aligned = sub nuw nsw i32 %iv, 4
++  %div = udiv exact i32 %aligned, 10
++  call void @use(i32 %div)
++  %iv.next = add nuw nsw i32 %iv, 10
++  %done = icmp eq i32 %iv.next, 334
++  br i1 %done, label %exit, label %loop
++
++exit:
++  ret void
++}
++
++; %iv = 10*k + 10 is divisible by 10, so exact is preserved when (%iv + 1) /u 10
++; is folded to %iv /u 10.
++define void @keep_exact_udiv() {
++; CHECK-LABEL: define void @keep_exact_udiv() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 10, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LOOP]] ]
++; CHECK-NEXT:    [[DIV:%.*]] = udiv exact i32 [[IV]], 10
++; CHECK-NEXT:    call void @use(i32 [[DIV]])
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 10
++; CHECK-NEXT:    [[DONE:%.*]] = icmp eq i32 [[IV_NEXT]], 330
++; CHECK-NEXT:    br i1 [[DONE]], label %[[EXIT:.*]], label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    ret void
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 10, %entry ], [ %iv.next, %loop ]
++  %unaligned = add nuw nsw i32 %iv, 1
++  %div = udiv exact i32 %unaligned, 10
++  call void @use(i32 %div)
++  %iv.next = add nuw nsw i32 %iv, 10
++  %done = icmp eq i32 %iv.next, 330
++  br i1 %done, label %exit, label %loop
++
++exit:
++  ret void
++}
+diff --git a/tools/clang/test/DXC/Passes/IndVarSimplify/forget-eliminated-icmp.ll b/tools/clang/test/DXC/Passes/IndVarSimplify/forget-eliminated-icmp.ll
+new file mode 100644
+index 0000000..902a945
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/IndVarSimplify/forget-eliminated-icmp.ll
+@@ -0,0 +1,142 @@
++; NOTE: Assertions have been autogenerated by utils/update_test_checks.py UTC_ARGS: --version 6
++; RUN: opt < %s -indvars -loop-deletion -S | FileCheck %s
++
++; Check that SimplifyIndVar forgets cached SCEV expressions for users of an
++; eliminated IV comparison before replacing it with a constant, so subsequent
++; loop passes do not read stale inner-loop recurrences after LoopDeletion hoists
++; those users and deletes the inner loop.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++; %cmp (j1 >s j2) is folded to true by SimplifyIndVar.
++define i32 @forget_icmp_true(i32 %n) {
++; CHECK-LABEL: define i32 @forget_icmp_true(
++; CHECK-SAME: i32 [[N:%.*]]) {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[OUTER_HEADER:.*]]
++; CHECK:       [[OUTER_HEADER]]:
++; CHECK-NEXT:    [[OUTER:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[OUTER_NEXT:%.*]], %[[OUTER_LATCH:.*]] ]
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[RES_NEXT:%.*]], %[[OUTER_LATCH]] ]
++; CHECK-NEXT:    [[LA:%.*]] = add i32 [[N]], 398
++; CHECK-NEXT:    [[SEL:%.*]] = select i1 true, i32 [[LA]], i32 [[N]]
++; CHECK-NEXT:    br label %[[INNER_EXIT:.*]]
++; CHECK:       [[INNER_EXIT]]:
++; CHECK-NEXT:    [[SEL_LCSSA:%.*]] = phi i32 [ [[SEL]], %[[OUTER_HEADER]] ]
++; CHECK-NEXT:    [[OUTER_EARLY:%.*]] = icmp ult i32 [[OUTER]], [[SEL_LCSSA]]
++; CHECK-NEXT:    br i1 [[OUTER_EARLY]], label %[[OUTER_LATCH]], label %[[EXIT:.*]]
++; CHECK:       [[OUTER_LATCH]]:
++; CHECK-NEXT:    [[RES_NEXT]] = add i32 [[SEL_LCSSA]], [[RES]]
++; CHECK-NEXT:    [[OUTER_NEXT]] = add nuw nsw i32 [[OUTER]], 1
++; CHECK-NEXT:    [[OUTER_DONE:%.*]] = icmp ult i32 [[OUTER_NEXT]], 1000
++; CHECK-NEXT:    br i1 [[OUTER_DONE]], label %[[OUTER_HEADER]], label %[[EXIT]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES_LCSSA:%.*]] = phi i32 [ [[RES]], %[[INNER_EXIT]] ], [ [[RES_NEXT]], %[[OUTER_LATCH]] ]
++; CHECK-NEXT:    ret i32 [[RES_LCSSA]]
++;
++entry:
++  br label %outer.header
++
++outer.header:
++  %outer = phi i32 [ 0, %entry ], [ %outer.next, %outer.latch ]
++  %res = phi i32 [ 0, %entry ], [ %res.next, %outer.latch ]
++  %la = add i32 %n, 398
++  br label %inner.header
++
++inner.header:
++  %j2 = phi i32 [ 2, %outer.header ], [ %j2.next, %inner.latch ]
++  %j1 = phi i32 [ 400, %outer.header ], [ %j1.next, %inner.latch ]
++  %k = phi i32 [ 5, %outer.header ], [ %k.next, %inner.latch ]
++  %cmp = icmp sgt i32 %j1, %j2
++  %sel = select i1 %cmp, i32 %la, i32 %n
++  %t = add i32 %sel, %k
++  %early = icmp eq i32 %t, %n
++  br i1 %early, label %inner.exit, label %inner.latch
++
++inner.latch:
++  %j1.next = add i32 %j1, 2
++  %j2.next = add i32 %j2, 2
++  %k.next = add i32 %k, 1
++  %inner.done = icmp ult i32 %k.next, 105
++  br i1 %inner.done, label %inner.header, label %inner.exit
++
++inner.exit:
++  %outer.early = icmp ult i32 %outer, %sel
++  br i1 %outer.early, label %outer.latch, label %exit
++
++outer.latch:
++  %res.next = add i32 %sel, %res
++  %outer.next = add i32 %outer, 1
++  %outer.done = icmp ult i32 %outer.next, 1000
++  br i1 %outer.done, label %outer.header, label %exit
++
++exit:
++  %res.lcssa = phi i32 [ %res, %inner.exit ], [ %res.next, %outer.latch ]
++  ret i32 %res.lcssa
++}
++
++; %cmp (j1 <s j2) is folded to false by SimplifyIndVar.
++define i32 @forget_icmp_false(i32 %n) {
++; CHECK-LABEL: define i32 @forget_icmp_false(
++; CHECK-SAME: i32 [[N:%.*]]) {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[OUTER_HEADER:.*]]
++; CHECK:       [[OUTER_HEADER]]:
++; CHECK-NEXT:    [[OUTER:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[OUTER_NEXT:%.*]], %[[OUTER_LATCH:.*]] ]
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[RES_NEXT:%.*]], %[[OUTER_LATCH]] ]
++; CHECK-NEXT:    [[LA:%.*]] = add i32 [[N]], 398
++; CHECK-NEXT:    [[SEL:%.*]] = select i1 false, i32 [[N]], i32 [[LA]]
++; CHECK-NEXT:    br label %[[INNER_EXIT:.*]]
++; CHECK:       [[INNER_EXIT]]:
++; CHECK-NEXT:    [[SEL_LCSSA:%.*]] = phi i32 [ [[SEL]], %[[OUTER_HEADER]] ]
++; CHECK-NEXT:    [[OUTER_EARLY:%.*]] = icmp ult i32 [[OUTER]], [[SEL_LCSSA]]
++; CHECK-NEXT:    br i1 [[OUTER_EARLY]], label %[[OUTER_LATCH]], label %[[EXIT:.*]]
++; CHECK:       [[OUTER_LATCH]]:
++; CHECK-NEXT:    [[RES_NEXT]] = add i32 [[SEL_LCSSA]], [[RES]]
++; CHECK-NEXT:    [[OUTER_NEXT]] = add nuw nsw i32 [[OUTER]], 1
++; CHECK-NEXT:    [[OUTER_DONE:%.*]] = icmp ult i32 [[OUTER_NEXT]], 1000
++; CHECK-NEXT:    br i1 [[OUTER_DONE]], label %[[OUTER_HEADER]], label %[[EXIT]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES_LCSSA:%.*]] = phi i32 [ [[RES]], %[[INNER_EXIT]] ], [ [[RES_NEXT]], %[[OUTER_LATCH]] ]
++; CHECK-NEXT:    ret i32 [[RES_LCSSA]]
++;
++entry:
++  br label %outer.header
++
++outer.header:
++  %outer = phi i32 [ 0, %entry ], [ %outer.next, %outer.latch ]
++  %res = phi i32 [ 0, %entry ], [ %res.next, %outer.latch ]
++  %la = add i32 %n, 398
++  br label %inner.header
++
++inner.header:
++  %j2 = phi i32 [ 2, %outer.header ], [ %j2.next, %inner.latch ]
++  %j1 = phi i32 [ 400, %outer.header ], [ %j1.next, %inner.latch ]
++  %k = phi i32 [ 5, %outer.header ], [ %k.next, %inner.latch ]
++  %cmp = icmp slt i32 %j1, %j2
++  %sel = select i1 %cmp, i32 %n, i32 %la
++  %t = add i32 %sel, %k
++  %early = icmp eq i32 %t, %n
++  br i1 %early, label %inner.exit, label %inner.latch
++
++inner.latch:
++  %j1.next = add i32 %j1, 2
++  %j2.next = add i32 %j2, 2
++  %k.next = add i32 %k, 1
++  %inner.done = icmp ult i32 %k.next, 105
++  br i1 %inner.done, label %inner.header, label %inner.exit
++
++inner.exit:
++  %outer.early = icmp ult i32 %outer, %sel
++  br i1 %outer.early, label %outer.latch, label %exit
++
++outer.latch:
++  %res.next = add i32 %sel, %res
++  %outer.next = add i32 %outer, 1
++  %outer.done = icmp ult i32 %outer.next, 1000
++  br i1 %outer.done, label %outer.header, label %exit
++
++exit:
++  %res.lcssa = phi i32 [ %res, %inner.exit ], [ %res.next, %outer.latch ]
++  ret i32 %res.lcssa
++}
+diff --git a/tools/clang/test/DXC/Passes/IndVarSimplify/implied-cond-via-ranges-nary-add.ll b/tools/clang/test/DXC/Passes/IndVarSimplify/implied-cond-via-ranges-nary-add.ll
+new file mode 100644
+index 0000000..6bf4fa9
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/IndVarSimplify/implied-cond-via-ranges-nary-add.ll
+@@ -0,0 +1,90 @@
++; RUN: %dxopt %s -indvars -S | FileCheck %s
++
++; Regression test for ScalarEvolution::isImpliedCondOperandsViaRanges ignoring
++; trailing operands of an n-ary SCEVAddExpr when checking if LHS is FoundLHS + C
++; (fixed upstream via splitBinaryAdd in
++; https://github.com/llvm/llvm-project/commit/a7d9ec8751b1bb045f83934e9be202a191249db8).
++;
++; In @nary_add_start_not_implied, %start = (%a * 3 + %b) * 4 produces a
++; 3-operand SCEVAddExpr (4 + (4 * %b) + (12 * %a)) for (%off + 4) at loop entry.
++; With the dominating guard (4 * %b) <u 201, ScalarEvolution previously ignored
++; (12 * %a) and wrongly concluded (%off + 4) <=u 256 on every iteration,
++; allowing IndVarSimplify to fold %oob to false.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++define i32 @nary_add_start_not_implied(i32 %a, i32 %b, [64 x i32] addrspace(3)* %wg) {
++; CHECK-LABEL: @nary_add_start_not_implied(
++; CHECK:       loop:
++; CHECK-NEXT:    %off = phi i32 [ %start, %guard.true ], [ %off.next, %loop ]
++; CHECK-NEXT:    %acc = phi i32 [ 0, %guard.true ], [ %acc.next, %loop ]
++; CHECK-NEXT:    %off.plus4 = add i32 %off, 4
++; CHECK-NEXT:    %oob = icmp ugt i32 %off.plus4, 256
++; CHECK-NEXT:    %idx = lshr i32 %off, 2
++; CHECK-NEXT:    %clamped = select i1 %oob, i32 0, i32 %idx
++entry:
++  %b4 = shl i32 %b, 2
++  %guard = icmp ult i32 %b4, 201
++  br i1 %guard, label %guard.true, label %exit
++
++guard.true:
++  %a3 = mul i32 %a, 3
++  %sum = add i32 %a3, %b
++  %start = shl i32 %sum, 2
++  br label %loop
++
++loop:
++  %off = phi i32 [ %start, %guard.true ], [ %off.next, %loop ]
++  %acc = phi i32 [ 0, %guard.true ], [ %acc.next, %loop ]
++  %off.plus4 = add i32 %off, 4
++  %oob = icmp ugt i32 %off.plus4, 256
++  %idx = lshr i32 %off, 2
++  %clamped = select i1 %oob, i32 0, i32 %idx
++  %gep = getelementptr [64 x i32], [64 x i32] addrspace(3)* %wg, i32 0, i32 %clamped
++  %val = load i32, i32 addrspace(3)* %gep, align 4
++  %acc.next = add i32 %acc, %val
++  %off.next = add i32 %off, 4
++  %exit.add = add i32 %off, 8
++  %exit.cond = icmp ugt i32 %exit.add, 256
++  br i1 %exit.cond, label %exit, label %loop
++
++exit:
++  %res = phi i32 [ 0, %entry ], [ %acc.next, %loop ]
++  ret i32 %res
++}
++
++define i32 @binary_add_start_still_implied(i32 %b, [64 x i32] addrspace(3)* %wg) {
++; CHECK-LABEL: @binary_add_start_still_implied(
++; CHECK:       loop:
++; CHECK-NEXT:    %off = phi i32 [ %b4, %guard.true ], [ %off.next, %loop ]
++; CHECK-NEXT:    %acc = phi i32 [ 0, %guard.true ], [ %acc.next, %loop ]
++; CHECK-NEXT:    %idx = lshr i32 %off, 2
++; CHECK-NEXT:    %clamped = select i1 false, i32 0, i32 %idx
++entry:
++  %b4 = shl i32 %b, 2
++  %guard = icmp ult i32 %b4, 201
++  br i1 %guard, label %guard.true, label %exit
++
++guard.true:
++  br label %loop
++
++loop:
++  %off = phi i32 [ %b4, %guard.true ], [ %off.next, %loop ]
++  %acc = phi i32 [ 0, %guard.true ], [ %acc.next, %loop ]
++  %off.plus4 = add i32 %off, 4
++  %oob = icmp ugt i32 %off.plus4, 256
++  %idx = lshr i32 %off, 2
++  %clamped = select i1 %oob, i32 0, i32 %idx
++  %gep = getelementptr [64 x i32], [64 x i32] addrspace(3)* %wg, i32 0, i32 %clamped
++  %val = load i32, i32 addrspace(3)* %gep, align 4
++  %acc.next = add i32 %acc, %val
++  %off.next = add i32 %off, 4
++  %exit.add = add i32 %off, 8
++  %exit.cond = icmp ugt i32 %exit.add, 256
++  br i1 %exit.cond, label %exit, label %loop
++
++exit:
++  %res = phi i32 [ 0, %entry ], [ %acc.next, %loop ]
++  ret i32 %res
++}
+diff --git a/tools/clang/test/DXC/Passes/IndVarSimplify/isknownpredicate-loop-invariance.ll b/tools/clang/test/DXC/Passes/IndVarSimplify/isknownpredicate-loop-invariance.ll
+new file mode 100644
+index 0000000..9ca1c4a
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/IndVarSimplify/isknownpredicate-loop-invariance.ll
+@@ -0,0 +1,187 @@
++; RUN: %dxopt %s -indvars -S | FileCheck %s
++; RUN: opt < %s -scalar-evolution -analyze | FileCheck %s --check-prefix=SCEV
++
++; Regression tests for ScalarEvolution::isKnownPredicate induction reasoning
++; (partial backport of D42417 and D43997):
++;   - Non-AddRec operands must be invariant in (and properly dominate the header
++;     of) the AddRec's loop (i.e., available at loop entry).
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++declare i32 @get_val(i32)
++declare void @use_i1(i1)
++
++; Bug 586171733: %x is recomputed every iteration of %outer (%raw & 0x7fffffff).
++; At outer entry, %x <=u 0x80000000 holds, and the outer latch checks
++; %i1.next >=u %x, so unpatched isKnownPredicate(ICMP_ULE, %x, %i1) proved true
++; without checking that %x is invariant in %outer. That folded umax(%x, %i1) to
++; %i1 in SCEV for %sel, giving %j the wrong SCEV {%i1 + %d, +, 1}<%inner>, which
++; together with %guard (%i1 + %d <u 5) and inner latch (%j + 1 <u 5) caused
++; SimplifyIndVar::eliminateIVRemainder to delete `urem i32 %j, 5`.
++define void @urem_not_eliminated_with_loop_variant_select_bound([8 x i32] addrspace(3)* %arr) {
++; CHECK-LABEL: @urem_not_eliminated_with_loop_variant_select_bound(
++; CHECK:       inner:
++; CHECK-NEXT:    %j = phi i32 [ %sel, %inner.preheader ], [ %j.next, %inner ]
++; CHECK-NEXT:    %rem = urem i32 %j, 5
++; CHECK-NEXT:    %gep = getelementptr inbounds [8 x i32], [8 x i32] addrspace(3)* %arr, i32 0, i32 %rem
++entry:
++  br label %outer
++
++outer:
++  %iter = phi i32 [ 0, %entry ], [ %iter.next, %outer.latch ]
++  %i1 = phi i32 [ -2147483648, %entry ], [ %i1.next, %outer.latch ]
++  %raw = call i32 @get_val(i32 %iter)
++  %x = and i32 %raw, 2147483647
++  %iter.next = add i32 %iter, 1
++  %d = call i32 @get_val(i32 %iter.next)
++  %cond = add i32 %i1, %d
++  %guard = icmp ult i32 %cond, 5
++  br i1 %guard, label %inner.preheader, label %outer.latch
++
++inner.preheader:
++  %cmp = icmp ugt i32 %i1, %x
++  %add_x = add i32 %x, %d
++  %sel = select i1 %cmp, i32 %cond, i32 %add_x
++  br label %inner
++
++inner:
++  %j = phi i32 [ %sel, %inner.preheader ], [ %j.next, %inner ]
++  %rem = urem i32 %j, 5
++  %gep = getelementptr inbounds [8 x i32], [8 x i32] addrspace(3)* %arr, i32 0, i32 %rem
++  store i32 1094795585, i32 addrspace(3)* %gep, align 4
++  %j.next = add i32 %j, 1
++  %inner.cond = icmp ult i32 %j.next, 5
++  br i1 %inner.cond, label %inner, label %outer.latch
++
++outer.latch:
++  %i1.next = xor i32 %i1, -2147483648
++  %exit = icmp ult i32 %i1.next, %x
++  br i1 %exit, label %ret, label %outer
++
++ret:
++  ret void
++}
++
++; Single-loop induction variable (LAR) compared against loop-variant %x (RHS)
++; matching the latch condition must not fold to true.
++define i32 @icmp_not_folded_with_loop_variant_rhs() {
++; CHECK-LABEL: @icmp_not_folded_with_loop_variant_rhs(
++; CHECK:       loop:
++; CHECK:         %cmp = icmp uge i32 %i, %x
++; CHECK-NEXT:    %hit = zext i1 %cmp to i32
++entry:
++  br label %loop
++
++loop:
++  %iter = phi i32 [ 0, %entry ], [ %iter.next, %loop ]
++  %i = phi i32 [ -2147483648, %entry ], [ %i.next, %loop ]
++  %hits = phi i32 [ 0, %entry ], [ %hits.next, %loop ]
++  %raw = call i32 @get_val(i32 %iter)
++  %x = and i32 %raw, 2147483647
++  %cmp = icmp uge i32 %i, %x
++  %hit = zext i1 %cmp to i32
++  %hits.next = add i32 %hits, %hit
++  %i.next = xor i32 %i, -2147483648
++  %iter.next = add i32 %iter, 1
++  %exit = icmp ult i32 %i.next, %x
++  br i1 %exit, label %ret, label %loop
++
++ret:
++  ret i32 %hits.next
++}
++
++; Symmetric case: loop-variant %x on LHS, AddRec %i on RHS (RAR).
++define i32 @icmp_not_folded_with_loop_variant_lhs() {
++; CHECK-LABEL: @icmp_not_folded_with_loop_variant_lhs(
++; CHECK:       loop:
++; CHECK:         %cmp = icmp ule i32 %x, %i
++; CHECK-NEXT:    %hit = zext i1 %cmp to i32
++entry:
++  br label %loop
++
++loop:
++  %iter = phi i32 [ 0, %entry ], [ %iter.next, %loop ]
++  %i = phi i32 [ -2147483648, %entry ], [ %i.next, %loop ]
++  %hits = phi i32 [ 0, %entry ], [ %hits.next, %loop ]
++  %raw = call i32 @get_val(i32 %iter)
++  %x = and i32 %raw, 2147483647
++  %cmp = icmp ule i32 %x, %i
++  %hit = zext i1 %cmp to i32
++  %hits.next = add i32 %hits, %hit
++  %i.next = xor i32 %i, -2147483648
++  %iter.next = add i32 %iter, 1
++  %exit = icmp ult i32 %i.next, %x
++  br i1 %exit, label %ret, label %loop
++
++ret:
++  ret i32 %hits.next
++}
++
++; Positive test: a bound %n that IS loop-invariant and dominates the loop header
++; should still fold %cmp to true via induction.
++define void @loop_invariant_bound_folds(i32 %start, i32 %n) {
++; CHECK-LABEL: @loop_invariant_bound_folds(
++; CHECK:       loop:
++; CHECK-NOT:     icmp ult i32 %i, %n
++; CHECK:         call void @use_i1(i1 true)
++entry:
++  %entry.guard = icmp ult i32 %start, %n
++  br i1 %entry.guard, label %loop, label %exit
++
++loop:
++  %i = phi i32 [ %start, %entry ], [ %i.next, %loop ]
++  %cmp = icmp ult i32 %i, %n
++  call void @use_i1(i1 %cmp)
++  %i.next = add i32 %i, 1
++  %be = icmp ult i32 %i.next, %n
++  br i1 %be, label %loop, label %exit
++
++exit:
++  ret void
++}
++
++; Dominance check in IsAvailableAtLoopEntry: %b is defined in %middle after
++; %first_loop, so !first_loop->contains(%b) makes isLoopInvariant(%b, %first_loop)
++; true, while properlyDominates(%b, %first_loop) is false. Because %b is in
++; [96, 128), entry (0 <u %b) and the %first_loop latch (%i.next <u 50 <= %b)
++; would both succeed under an invariance-only check and fold umax(%i, %b) to %b.
++; With properlyDominates, SCEV must keep %s as an unfolded umax.
++define void @non_dominating_value_after_loop(i32 %step, [256 x i32] addrspace(3)* %arr) {
++; CHECK-LABEL: @non_dominating_value_after_loop(
++; CHECK:       middle:
++; CHECK:         %s = select i1 %cmp, i32 %{{.*}}, i32 %b
++; CHECK:       second_loop:
++; CHECK:         %rem = urem i32 %j, 150
++; SCEV-LABEL: Classifying expressions for: @non_dominating_value_after_loop
++; SCEV:       %s = select i1 %cmp, i32 %i, i32 %b
++; SCEV-NEXT:  -->  ({0,+,%step}<%first_loop> umax %b)
++entry:
++  br label %first_loop
++
++first_loop:
++  %i = phi i32 [ 0, %entry ], [ %i.next, %first_loop ]
++  %i.next = add i32 %i, %step
++  %cond1 = icmp ult i32 %i.next, 50
++  br i1 %cond1, label %first_loop, label %middle
++
++middle:
++  %raw = call i32 @get_val(i32 0)
++  %masked = and i32 %raw, 31
++  %b = or i32 %masked, 96
++  %cmp = icmp ugt i32 %i, %b
++  %s = select i1 %cmp, i32 %i, i32 %b
++  br label %second_loop
++
++second_loop:
++  %j = phi i32 [ %s, %middle ], [ %j.next, %second_loop ]
++  %rem = urem i32 %j, 150
++  %gep = getelementptr inbounds [256 x i32], [256 x i32] addrspace(3)* %arr, i32 0, i32 %rem
++  store i32 1, i32 addrspace(3)* %gep, align 4
++  %j.next = add i32 %j, 1
++  %cond2 = icmp ult i32 %j.next, 150
++  br i1 %cond2, label %second_loop, label %exit
++
++exit:
++  ret void
++}
+diff --git a/tools/clang/test/DXC/Passes/IndVarSimplify/iv-hoist-poison-flags.ll b/tools/clang/test/DXC/Passes/IndVarSimplify/iv-hoist-poison-flags.ll
+new file mode 100644
+index 0000000..7083f4d
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/IndVarSimplify/iv-hoist-poison-flags.ll
+@@ -0,0 +1,121 @@
++; RUN: %dxopt %s -indvars -S | FileCheck %s
++
++; When SCEVExpander::replaceCongruentIVs replaces an isomorphic induction
++; variable increment by hoisting the canonical increment above it
++; (hoistIVInc), the canonical increment gets new uses. Its poison-generating
++; flags may only have held at its original position, e.g. below a loop exit
++; guard, so they are dropped.
++;
++; Based on:
++; https://github.com/llvm/llvm-project/commit/86d5586d78d813a6921d786f7ddb1a41c6fb56e0 (PR57187)
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++; Hoisting %inc_i (add nsw) from the latch above the loop exit guard to replace
++; %inc_u (add without nsw) must drop nsw, because %inc_u executes on the first
++; iteration before the exit guard when %start_nonneg can be INT32_MAX.
++define i32 @hoist_iv_inc_across_guard_drops_nsw(i32 %start) {
++; CHECK-LABEL: @hoist_iv_inc_across_guard_drops_nsw(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    %start_nonneg = and i32 %start, 2147483647
++; CHECK-NEXT:    br label %loop
++; CHECK:       loop:
++; CHECK-NEXT:    %i = phi i32 [ %start_nonneg, %entry ], [ %inc_i, %latch ]
++; CHECK-NEXT:    %inc_i = add i32 %i, 1
++; CHECK-NEXT:    %cond = icmp sgt i32 %i, 9
++; CHECK-NEXT:    br i1 %cond, label %exit, label %latch
++; CHECK:       latch:
++; CHECK-NEXT:    br i1 true, label %loop, label %exit
++; CHECK:       exit:
++; CHECK-NEXT:    %res = phi i32 [ %inc_i, %loop ], [ %inc_i, %latch ]
++; CHECK-NEXT:    ret i32 %res
++entry:
++  %start_nonneg = and i32 %start, 2147483647
++  br label %loop
++
++loop:
++  %i = phi i32 [ %start_nonneg, %entry ], [ %inc_i, %latch ]
++  %u = phi i32 [ %start_nonneg, %entry ], [ %inc_u, %latch ]
++  %g = phi i32 [ -1, %entry ], [ %inc_g, %latch ]
++  %inc_u = add i32 %u, 1
++  %cond = icmp sgt i32 %i, 9
++  br i1 %cond, label %exit, label %latch
++
++latch:
++  %inc_i = add nsw i32 %i, 1
++  %inc_g = add nsw i32 %g, 1
++  %backedge_cond = icmp slt i32 %inc_g, 1000
++  br i1 %backedge_cond, label %loop, label %exit
++
++exit:
++  %res = phi i32 [ %inc_u, %loop ], [ %inc_u, %latch ]
++  ret i32 %res
++}
++
++; Like above, but the overflow happens on the second iteration: with %c true,
++; %inc_u computes INT32_MAX + 1 in the header before the exit guard is taken.
++; ScalarEvolution's add recurrences for %i and %u carry %inc_i's nsw, so
++; re-inferring flags from them at the new position would restore it.
++define i32 @hoist_iv_inc_across_guard_one_iteration(i1 %c) {
++; CHECK-LABEL: @hoist_iv_inc_across_guard_one_iteration(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br label %loop
++; CHECK:       loop:
++; CHECK-NEXT:    %i = phi i32 [ 2147483646, %entry ], [ %inc_i, %latch ]
++; CHECK-NEXT:    %inc_i = add i32 %i, 1
++; CHECK-NEXT:    %cond = icmp sgt i32 %i, 2147483646
++; CHECK-NEXT:    br i1 %cond, label %exit, label %latch
++; CHECK:       latch:
++; CHECK-NEXT:    br i1 %c, label %loop, label %exit
++; CHECK:       exit:
++; CHECK-NEXT:    %res = phi i32 [ %inc_i, %loop ], [ %inc_i, %latch ]
++; CHECK-NEXT:    ret i32 %res
++entry:
++  br label %loop
++
++loop:
++  %i = phi i32 [ 2147483646, %entry ], [ %inc_i, %latch ]
++  %u = phi i32 [ 2147483646, %entry ], [ %inc_u, %latch ]
++  %inc_u = add i32 %u, 1
++  %cond = icmp sgt i32 %i, 2147483646
++  br i1 %cond, label %exit, label %latch
++
++latch:
++  %inc_i = add nsw i32 %i, 1
++  br i1 %c, label %loop, label %exit
++
++exit:
++  %res = phi i32 [ %inc_u, %loop ], [ %inc_u, %latch ]
++  ret i32 %res
++}
++
++; Hoisting a pointer increment above the loop exit guard must drop inbounds.
++define i32* @hoist_gep_iv_inc_drops_inbounds(i32* %base, i1 %c0, i1 %c1) {
++; CHECK-LABEL: @hoist_gep_iv_inc_drops_inbounds(
++; CHECK-NEXT:  entry:
++; CHECK-NEXT:    br label %loop
++; CHECK:       loop:
++; CHECK-NEXT:    %p = phi i32* [ %base, %entry ], [ %p.next, %latch ]
++; CHECK-NEXT:    %p.next = getelementptr i32, i32* %p, i32 1
++; CHECK-NEXT:    br i1 %c0, label %exit, label %latch
++; CHECK:       exit:
++; CHECK-NEXT:    %res = phi i32* [ %p.next, %loop ], [ %p.next, %latch ]
++; CHECK-NEXT:    ret i32* %res
++entry:
++  br label %loop
++
++loop:
++  %p = phi i32* [ %base, %entry ], [ %p.next, %latch ]
++  %q = phi i32* [ %base, %entry ], [ %q.next, %latch ]
++  %q.next = getelementptr i32, i32* %q, i32 1
++  br i1 %c0, label %exit, label %latch
++
++latch:
++  %p.next = getelementptr inbounds i32, i32* %p, i32 1
++  br i1 %c1, label %loop, label %exit
++
++exit:
++  %res = phi i32* [ %q.next, %loop ], [ %q.next, %latch ]
++  ret i32* %res
++}
+diff --git a/tools/clang/test/DXC/Passes/InstructionCombining/and-or-fcmp.ll b/tools/clang/test/DXC/Passes/InstructionCombining/and-or-fcmp.ll
+new file mode 100644
+index 0000000..84ea05d
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/InstructionCombining/and-or-fcmp.ll
+@@ -0,0 +1,66 @@
++; NOTE: Assertions have been autogenerated by utils/update_test_checks.py UTC_ARGS: --version 6
++; RUN: opt < %s -instcombine -S | FileCheck %s
++
++; Check that InstCombine folds bitwise and/or of fcmp instructions with matching
++; or swapped operands according to their 4-bit predicate masks.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++define i1 @or_ord_oeq(float %x, float %y) {
++; CHECK-LABEL: define i1 @or_ord_oeq(
++; CHECK-SAME: float [[X:%.*]], float [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = fcmp ord float [[X]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TMP1]]
++;
++  %c0 = fcmp ord float %x, %y
++  %c1 = fcmp oeq float %x, %y
++  %r = or i1 %c0, %c1
++  ret i1 %r
++}
++
++define i1 @or_uno_ogt_swapped(float %x, float %y) {
++; CHECK-LABEL: define i1 @or_uno_ogt_swapped(
++; CHECK-SAME: float [[X:%.*]], float [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = fcmp ult float [[X]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TMP1]]
++;
++  %c0 = fcmp uno float %x, %y
++  %c1 = fcmp ogt float %y, %x
++  %r = or i1 %c0, %c1
++  ret i1 %r
++}
++
++define i1 @or_ord_uno(float %x, float %y) {
++; CHECK-LABEL: define i1 @or_ord_uno(
++; CHECK-SAME: float [[X:%.*]], float [[Y:%.*]]) {
++; CHECK-NEXT:    ret i1 true
++;
++  %c0 = fcmp ord float %x, %y
++  %c1 = fcmp uno float %x, %y
++  %r = or i1 %c0, %c1
++  ret i1 %r
++}
++
++define i1 @and_ole_ole_swapped(float %x, float %y) {
++; CHECK-LABEL: define i1 @and_ole_ole_swapped(
++; CHECK-SAME: float [[X:%.*]], float [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = fcmp oeq float [[X]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TMP1]]
++;
++  %c0 = fcmp ole float %x, %y
++  %c1 = fcmp ole float %y, %x
++  %r = and i1 %c0, %c1
++  ret i1 %r
++}
++
++define i1 @and_ogt_olt(float %x, float %y) {
++; CHECK-LABEL: define i1 @and_ogt_olt(
++; CHECK-SAME: float [[X:%.*]], float [[Y:%.*]]) {
++; CHECK-NEXT:    ret i1 false
++;
++  %c0 = fcmp ogt float %x, %y
++  %c1 = fcmp olt float %x, %y
++  %r = and i1 %c0, %c1
++  ret i1 %r
++}
+diff --git a/tools/clang/test/DXC/Passes/InstructionCombining/icmp-add-flags.ll b/tools/clang/test/DXC/Passes/InstructionCombining/icmp-add-flags.ll
+new file mode 100644
+index 0000000..116cf29
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/InstructionCombining/icmp-add-flags.ll
+@@ -0,0 +1,190 @@
++; NOTE: Assertions have been autogenerated by utils/update_test_checks.py UTC_ARGS: --version 6
++; RUN: opt < %s -instcombine -S | FileCheck %s
++
++; Check that InstCombine only propagates nsw and nuw when combining two adds in
++; an equality comparison if the flags remain valid on the folded add.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++define i1 @without_nsw_nuw(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @without_nsw_nuw(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add i8 [[X]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add i8 %x, 37
++  %t2 = add i8 %y, 35
++  %tobool = icmp eq i8 %t2, %t1
++  ret i1 %tobool
++}
++
++define i1 @with_nsw_nuw(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nsw_nuw(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add nuw nsw i8 [[X]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nsw nuw i8 %x, 37
++  %t2 = add i8 %y, 35
++  %tobool = icmp eq i8 %t2, %t1
++  ret i1 %tobool
++}
++
++define i1 @with_nsw_large(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nsw_large(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add nsw i8 [[X]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nsw i8 %x, 37
++  %t2 = add i8 %y, 35
++  %tobool = icmp eq i8 %t2, %t1
++  ret i1 %tobool
++}
++
++define i1 @with_nsw_small(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nsw_small(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add i8 [[Y]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[X]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nsw i8 %x, 35
++  %t2 = add i8 %y, 37
++  %tobool = icmp eq i8 %t2, %t1
++  ret i1 %tobool
++}
++
++define i1 @with_nuw_large(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nuw_large(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add nuw i8 [[X]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nuw i8 %x, 37
++  %t2 = add i8 %y, 35
++  %tobool = icmp eq i8 %t2, %t1
++  ret i1 %tobool
++}
++
++define i1 @with_nuw_small(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nuw_small(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add i8 [[Y]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[X]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nuw i8 %x, 35
++  %t2 = add i8 %y, 37
++  %tobool = icmp eq i8 %t2, %t1
++  ret i1 %tobool
++}
++
++define i1 @with_nuw_large_negative(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nuw_large_negative(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add i8 [[X]], -2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nuw i8 %x, -37
++  %t2 = add i8 %y, -35
++  %tobool = icmp eq i8 %t2, %t1
++  ret i1 %tobool
++}
++
++define i1 @without_nsw_nuw_lhs(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @without_nsw_nuw_lhs(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add i8 [[X]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add i8 %x, 37
++  %t2 = add i8 %y, 35
++  %tobool = icmp eq i8 %t1, %t2
++  ret i1 %tobool
++}
++
++define i1 @with_nsw_nuw_lhs(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nsw_nuw_lhs(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add nuw nsw i8 [[X]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nsw nuw i8 %x, 37
++  %t2 = add i8 %y, 35
++  %tobool = icmp eq i8 %t1, %t2
++  ret i1 %tobool
++}
++
++define i1 @with_nsw_large_lhs(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nsw_large_lhs(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add nsw i8 [[X]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nsw i8 %x, 37
++  %t2 = add i8 %y, 35
++  %tobool = icmp eq i8 %t1, %t2
++  ret i1 %tobool
++}
++
++define i1 @with_nsw_small_lhs(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nsw_small_lhs(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add i8 [[Y]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[X]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nsw i8 %x, 35
++  %t2 = add i8 %y, 37
++  %tobool = icmp eq i8 %t1, %t2
++  ret i1 %tobool
++}
++
++define i1 @with_nuw_large_lhs(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nuw_large_lhs(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add nuw i8 [[X]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nuw i8 %x, 37
++  %t2 = add i8 %y, 35
++  %tobool = icmp eq i8 %t1, %t2
++  ret i1 %tobool
++}
++
++define i1 @with_nuw_small_lhs(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nuw_small_lhs(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add i8 [[Y]], 2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[X]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nuw i8 %x, 35
++  %t2 = add i8 %y, 37
++  %tobool = icmp eq i8 %t1, %t2
++  ret i1 %tobool
++}
++
++define i1 @with_nuw_large_negative_lhs(i8 %x, i8 %y) {
++; CHECK-LABEL: define i1 @with_nuw_large_negative_lhs(
++; CHECK-SAME: i8 [[X:%.*]], i8 [[Y:%.*]]) {
++; CHECK-NEXT:    [[TMP1:%.*]] = add i8 [[X]], -2
++; CHECK-NEXT:    [[TOBOOL:%.*]] = icmp eq i8 [[TMP1]], [[Y]]
++; CHECK-NEXT:    ret i1 [[TOBOOL]]
++;
++  %t1 = add nuw i8 %x, -37
++  %t2 = add i8 %y, -35
++  %tobool = icmp eq i8 %t1, %t2
++  ret i1 %tobool
++}
+diff --git a/tools/clang/test/DXC/Passes/InstructionCombining/instcombine-select-of-not-minmax.ll b/tools/clang/test/DXC/Passes/InstructionCombining/instcombine-select-of-not-minmax.ll
+new file mode 100644
+index 0000000..48b0078
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/InstructionCombining/instcombine-select-of-not-minmax.ll
+@@ -0,0 +1,28 @@
++; RUN: %dxopt %s -instcombine -S | FileCheck %s
++
++; Regression test for the backport of
++; https://github.com/llvm/llvm-project/commit/56df0ec61033a5bb49b3620e70cc6a61e26b3e7a
++; (rL264996), copied unchanged. matchSelectPattern matched (X pred C) ? ~X : ~C
++; as smin(~X, ~C) regardless of the predicate, but that only holds for sgt.
++; Before the fix, InstCombine folded @PR27137 to 'ret i32 -1', which is wrong
++; for negative %a.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++define i32 @PR27137(i32 %a) {
++; CHECK-LABEL: @PR27137(
++; CHECK-NEXT:  %not_a = xor i32 %a, -1
++; CHECK-NEXT:  %c0 = icmp slt i32 %a, 0
++; CHECK-NEXT:  %s0 = select i1 %c0, i32 %not_a, i32 -1
++; CHECK-NEXT:  %c1 = icmp sgt i32 %s0, -1
++; CHECK-NEXT:  %s1 = select i1 %c1, i32 %s0, i32 -1
++; CHECK-NEXT:  ret i32 %s1
++
++  %not_a = xor i32 %a, -1
++  %c0 = icmp slt i32 %a, 0
++  %s0 = select i1 %c0, i32 %not_a, i32 -1
++  %c1 = icmp sgt i32 %s0, -1
++  %s1 = select i1 %c1, i32 %s0, i32 -1
++  ret i32 %s1
++}
+diff --git a/tools/clang/test/DXC/Passes/InstructionCombining/select-zext-minmax.ll b/tools/clang/test/DXC/Passes/InstructionCombining/select-zext-minmax.ll
+new file mode 100644
+index 0000000..305278c
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/InstructionCombining/select-zext-minmax.ll
+@@ -0,0 +1,37 @@
++; NOTE: Assertions have been autogenerated by utils/update_test_checks.py UTC_ARGS: --version 6
++; RUN: opt < %s -instcombine -S | FileCheck %s
++
++; Check that InstCombine does not fold a select of a casted value and a constant
++; into a min/max when round-trip casting does not reproduce the original
++; constant.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:8-i16:16-i32:32-i64:64-f16:16-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++define i32 @zext_ult_no_roundtrip(i16 %x) {
++; CHECK-LABEL: define i32 @zext_ult_no_roundtrip(
++; CHECK-SAME: i16 [[X:%.*]]) {
++; CHECK-NEXT:    [[CMP:%.*]] = icmp ult i16 [[X]], 15366
++; CHECK-NEXT:    [[EXT:%.*]] = zext i16 [[X]] to i32
++; CHECK-NEXT:    [[SEL:%.*]] = select i1 [[CMP]], i32 [[EXT]], i32 80902
++; CHECK-NEXT:    ret i32 [[SEL]]
++;
++  %cmp = icmp ult i16 %x, 15366
++  %ext = zext i16 %x to i32
++  %sel = select i1 %cmp, i32 %ext, i32 80902
++  ret i32 %sel
++}
++
++define <2 x i8> @trunc_slt_vec_undef(<2 x i32> %x) {
++; CHECK-LABEL: define <2 x i8> @trunc_slt_vec_undef(
++; CHECK-SAME: <2 x i32> [[X:%.*]]) {
++; CHECK-NEXT:    [[CMP:%.*]] = icmp slt <2 x i32> [[X]], <i32 5, i32 0>
++; CHECK-NEXT:    [[TR:%.*]] = trunc <2 x i32> [[X]] to <2 x i8>
++; CHECK-NEXT:    [[SEL:%.*]] = select <2 x i1> [[CMP]], <2 x i8> [[TR]], <2 x i8> <i8 5, i8 undef>
++; CHECK-NEXT:    ret <2 x i8> [[SEL]]
++;
++  %cmp = icmp slt <2 x i32> %x, <i32 5, i32 0>
++  %tr = trunc <2 x i32> %x to <2 x i8>
++  %sel = select <2 x i1> %cmp, <2 x i8> %tr, <2 x i8> <i8 5, i8 undef>
++  ret <2 x i8> %sel
++}
+diff --git a/tools/clang/test/DXC/Passes/InstructionCombining/thread-binop-over-select-poison-flags.ll b/tools/clang/test/DXC/Passes/InstructionCombining/thread-binop-over-select-poison-flags.ll
+new file mode 100644
+index 0000000..9b09268
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/InstructionCombining/thread-binop-over-select-poison-flags.ll
+@@ -0,0 +1,150 @@
++; RUN: opt < %s -instsimplify -S | FileCheck %s --check-prefixes=CHECK,INSTSIMPLIFY
++; RUN: %dxopt %s -instcombine -S | FileCheck %s --check-prefixes=CHECK,INSTCOMBINE
++
++; Regression test for ThreadBinOpOverSelect not checking poison-generating flags
++; when reusing an instruction from one select arm for both arms (backport of
++; https://github.com/llvm/llvm-project/commit/3197f9d8b0efc3efdc531421bd11c16305d9b1ff).
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++declare void @use(i32)
++
++; With %cond = false and %x = 0x1f000, the result is 15. Reusing %shl1 for
++; %shl2 leaks nuw onto the false arm and lets InstCombine drop the '& 15' mask
++; (returning 0x1f000 >> 12 = 31).
++define i32 @shl_nuw_not_reused(i1 %cond, i32 %x) {
++; CHECK-LABEL: define i32 @shl_nuw_not_reused(
++; INSTSIMPLIFY-NEXT: %shl1 = shl nuw i32 %x, 16
++; INSTSIMPLIFY-NEXT: %ashr = ashr exact i32 %shl1, 16
++; INSTSIMPLIFY-NEXT: %sel = select i1 %cond, i32 %ashr, i32 %x
++; INSTSIMPLIFY-NEXT: %shl2 = shl i32 %sel, 16
++; INSTSIMPLIFY-NEXT: %hi = lshr i32 %shl2, 28
++; INSTSIMPLIFY-NEXT: ret i32 %hi
++; INSTCOMBINE-NEXT:  %1 = lshr i32 %x, 12
++; INSTCOMBINE-NEXT:  %hi = and i32 %1, 15
++; INSTCOMBINE-NEXT:  ret i32 %hi
++  %shl1 = shl nuw i32 %x, 16
++  %ashr = ashr exact i32 %shl1, 16
++  %sel = select i1 %cond, i32 %ashr, i32 %x
++  %shl2 = shl i32 %sel, 16
++  %hi = lshr i32 %shl2, 28
++  ret i32 %hi
++}
++
++; Same pattern for nsw on shl: InstSimplify must not fold %shl2 to %shl1.
++define i32 @shl_nsw_not_reused(i1 %cond, i32 %x) {
++; CHECK-LABEL: define i32 @shl_nsw_not_reused(
++; INSTSIMPLIFY-NEXT: %shl1 = shl nsw i32 %x, 16
++; INSTSIMPLIFY-NEXT: %lshr = lshr exact i32 %shl1, 16
++; INSTSIMPLIFY-NEXT: %sel = select i1 %cond, i32 %lshr, i32 %x
++; INSTSIMPLIFY-NEXT: %shl2 = shl i32 %sel, 16
++; INSTSIMPLIFY-NEXT: %hi = ashr i32 %shl2, 28
++; INSTSIMPLIFY-NEXT: ret i32 %hi
++; INSTCOMBINE-NEXT:  %shl2 = shl i32 %x, 16
++; INSTCOMBINE-NEXT:  %hi = ashr i32 %shl2, 28
++; INSTCOMBINE-NEXT:  ret i32 %hi
++  %shl1 = shl nsw i32 %x, 16
++  %lshr = lshr exact i32 %shl1, 16
++  %sel = select i1 %cond, i32 %lshr, i32 %x
++  %shl2 = shl i32 %sel, 16
++  %hi = ashr i32 %shl2, 28
++  ret i32 %hi
++}
++
++; Direct operand match with nuw on mul: with %cond = false, %x = 2, and
++; %y = 0x80000000, the result is 0, whereas reusing %mul1 folds %q to %y.
++define i32 @mul_nuw_direct_not_reused(i1 %cond, i32 %x, i32 %y) {
++; CHECK-LABEL: define i32 @mul_nuw_direct_not_reused(
++; CHECK-NEXT:    %mul1 = mul nuw i32 %x, %y
++; CHECK-NEXT:    %div = sdiv exact i32 %mul1, %y
++; CHECK-NEXT:    %sel = select i1 %cond, i32 %div, i32 %x
++; CHECK-NEXT:    %mul2 = mul i32 %sel, %y
++; CHECK-NEXT:    %q = udiv i32 %mul2, %x
++; CHECK-NEXT:    ret i32 %q
++  %mul1 = mul nuw i32 %x, %y
++  %div = sdiv exact i32 %mul1, %y
++  %sel = select i1 %cond, i32 %div, i32 %x
++  %mul2 = mul i32 %sel, %y
++  %q = udiv i32 %mul2, %x
++  ret i32 %q
++}
++
++; Commuted operand match with nsw on mul: with %cond = false, %x = 2, and
++; %y = 0x40000000, the result is -0x40000000, whereas reusing %mul1 folds %q to
++; %y.
++define i32 @mul_nsw_commuted_not_reused(i1 %cond, i32 %x, i32 %y) {
++; CHECK-LABEL: define i32 @mul_nsw_commuted_not_reused(
++; CHECK-NEXT:    %mul1 = mul nsw i32 %y, %x
++; CHECK-NEXT:    %div = udiv exact i32 %mul1, %y
++; CHECK-NEXT:    %sel = select i1 %cond, i32 %div, i32 %x
++; CHECK-NEXT:    %mul2 = mul i32 %sel, %y
++; CHECK-NEXT:    %q = sdiv i32 %mul2, %x
++; CHECK-NEXT:    ret i32 %q
++  %mul1 = mul nsw i32 %y, %x
++  %div = udiv exact i32 %mul1, %y
++  %sel = select i1 %cond, i32 %div, i32 %x
++  %mul2 = mul i32 %sel, %y
++  %q = sdiv i32 %mul2, %x
++  ret i32 %q
++}
++
++; Direct operand match with exact on ashr: on the true arm, %ashr1 has all sign
++; bits so (%ashr1 >>s 31) simplifies to %ashr1. Reusing %ashr1 for %ashr2 leaks
++; exact onto the false arm and folds %back = (%ashr2 << 31) to %x (returning 1
++; instead of 0 for %cond = false, %x = 1).
++define i32 @ashr_exact_not_reused(i1 %cond, i32 %x) {
++; CHECK-LABEL: define i32 @ashr_exact_not_reused(
++; INSTSIMPLIFY-NEXT: %ashr1 = ashr exact i32 %x, 31
++; INSTSIMPLIFY-NEXT: %sel = select i1 %cond, i32 %ashr1, i32 %x
++; INSTSIMPLIFY-NEXT: %ashr2 = ashr i32 %sel, 31
++; INSTSIMPLIFY-NEXT: %back = shl i32 %ashr2, 31
++; INSTSIMPLIFY-NEXT: ret i32 %back
++; INSTCOMBINE-NEXT:  %ashr2.1 = and i32 %x, -2147483648
++; INSTCOMBINE-NEXT:  ret i32 %ashr2.1
++  %ashr1 = ashr exact i32 %x, 31
++  %sel = select i1 %cond, i32 %ashr1, i32 %x
++  %ashr2 = ashr i32 %sel, 31
++  %back = shl i32 %ashr2, 31
++  ret i32 %back
++}
++
++; Without poison-generating flags, ThreadBinOpOverSelect still reuses the
++; existing instruction for direct, commuted, and exact-capable opcodes.
++define i32 @shl_without_flags_reused(i1 %cond, i32 %x) {
++; CHECK-LABEL: define i32 @shl_without_flags_reused(
++; CHECK-NEXT:    %shl1 = shl i32 %x, 16
++; CHECK-NEXT:    call void @use(i32 %shl1)
++; CHECK-NEXT:    ret i32 %shl1
++  %shl1 = shl i32 %x, 16
++  call void @use(i32 %shl1)
++  %ashr = ashr exact i32 %shl1, 16
++  %sel = select i1 %cond, i32 %ashr, i32 %x
++  %shl2 = shl i32 %sel, 16
++  ret i32 %shl2
++}
++
++define i32 @mul_commuted_without_flags_reused(i1 %cond, i32 %x, i32 %y) {
++; CHECK-LABEL: define i32 @mul_commuted_without_flags_reused(
++; CHECK-NEXT:    %mul1 = mul i32 %y, %x
++; CHECK-NEXT:    call void @use(i32 %mul1)
++; CHECK-NEXT:    ret i32 %mul1
++  %mul1 = mul i32 %y, %x
++  call void @use(i32 %mul1)
++  %div = udiv exact i32 %mul1, %y
++  %sel = select i1 %cond, i32 %div, i32 %x
++  %mul2 = mul i32 %sel, %y
++  ret i32 %mul2
++}
++
++define i32 @ashr_without_flags_reused(i1 %cond, i32 %x) {
++; CHECK-LABEL: define i32 @ashr_without_flags_reused(
++; CHECK-NEXT:    %ashr1 = ashr i32 %x, 31
++; CHECK-NEXT:    call void @use(i32 %ashr1)
++; CHECK-NEXT:    ret i32 %ashr1
++  %ashr1 = ashr i32 %x, 31
++  call void @use(i32 %ashr1)
++  %sel = select i1 %cond, i32 %ashr1, i32 %x
++  %ashr2 = ashr i32 %sel, 31
++  ret i32 %ashr2
++}
+diff --git a/tools/clang/test/DXC/Passes/ScalarEvolution/exhaustive-trip-counts-fp.ll b/tools/clang/test/DXC/Passes/ScalarEvolution/exhaustive-trip-counts-fp.ll
+new file mode 100644
+index 0000000..095c417
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/ScalarEvolution/exhaustive-trip-counts-fp.ll
+@@ -0,0 +1,347 @@
++; NOTE: Assertions have been autogenerated by utils/update_test_checks.py UTC_ARGS: --version 6
++; RUN: opt < %s -hlsl-dxilload -indvars -S | FileCheck %s
++
++; Check that ScalarEvolution does not use non-deterministic floating-point
++; constant folding to compute exhaustive loop trip counts, so IndVarSimplify
++; keeps the loop bounds. The cases are a floating-point intrinsic in the loop
++; and as the start value of the loop, operations and casts that produce NaN bit
++; patterns, and an operation with fast-math flags.
++
++target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
++target triple = "dxil-ms-dx"
++
++define i32 @dxil_sin_trip_count() {
++; CHECK-LABEL: define i32 @dxil_sin_trip_count() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[FV:%.*]] = phi float [ 0x3FB99999A0000000, %[[ENTRY]] ], [ [[FV_NEXT:%.*]], %[[LATCH]] ]
++; CHECK-NEXT:    [[BOUND:%.*]] = icmp ult i32 [[IV]], 128
++; CHECK-NEXT:    br i1 [[BOUND]], label %[[BODY:.*]], label %[[EXIT:.*]]
++; CHECK:       [[BODY]]:
++; CHECK-NEXT:    [[S:%.*]] = call float @dx.op.unary.f32(i32 13, float [[FV]])
++; CHECK-NEXT:    [[STOP:%.*]] = fcmp oeq float [[S]], 0x3FD68BA980000000
++; CHECK-NEXT:    br i1 [[STOP]], label %[[EXIT]], label %[[LATCH]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[FV_NEXT]] = fadd float [[FV]], 0x3F8A9FBE80000000
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 1
++; CHECK-NEXT:    br label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ [[IV]], %[[LOOP]] ], [ [[IV]], %[[BODY]] ]
++; CHECK-NEXT:    ret i32 [[RES]]
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 0, %entry ], [ %iv.next, %latch ]
++  %fv = phi float [ 0x3FB99999A0000000, %entry ], [ %fv.next, %latch ]
++  %bound = icmp ult i32 %iv, 128
++  br i1 %bound, label %body, label %exit
++
++body:
++  %s = call float @dx.op.unary.f32(i32 13, float %fv)
++  %stop = fcmp oeq float %s, 0x3FD68BA980000000
++  br i1 %stop, label %exit, label %latch
++
++latch:
++  %fv.next = fadd float %fv, 0x3F8A9FBE80000000
++  %iv.next = add nuw nsw i32 %iv, 1
++  br label %loop
++
++exit:
++  %res = phi i32 [ %iv, %loop ], [ %iv, %body ]
++  ret i32 %res
++}
++
++define i32 @nan_propagate_bitcast() {
++; CHECK-LABEL: define i32 @nan_propagate_bitcast() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[BOUND:%.*]] = icmp ult i32 [[IV]], 128
++; CHECK-NEXT:    br i1 [[BOUND]], label %[[BODY:.*]], label %[[EXIT:.*]]
++; CHECK:       [[BODY]]:
++; CHECK-NEXT:    [[NAN_BITS:%.*]] = add nuw nsw i32 [[IV]], -4194303
++; CHECK-NEXT:    [[NAN_IN:%.*]] = bitcast i32 [[NAN_BITS]] to float
++; CHECK-NEXT:    [[NAN_OUT:%.*]] = fmul float [[NAN_IN]], 3.000000e+00
++; CHECK-NEXT:    [[OUT_BITS:%.*]] = bitcast float [[NAN_OUT]] to i32
++; CHECK-NEXT:    [[STOP:%.*]] = icmp eq i32 [[OUT_BITS]], 2143289347
++; CHECK-NEXT:    br i1 [[STOP]], label %[[EXIT]], label %[[LATCH]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 1
++; CHECK-NEXT:    br label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ [[IV]], %[[LOOP]] ], [ [[IV]], %[[BODY]] ]
++; CHECK-NEXT:    ret i32 [[RES]]
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 0, %entry ], [ %iv.next, %latch ]
++  %bound = icmp ult i32 %iv, 128
++  br i1 %bound, label %body, label %exit
++
++body:
++  %nan.bits = add nsw i32 %iv, -4194303
++  %nan.in = bitcast i32 %nan.bits to float
++  %nan.out = fmul float %nan.in, 3.000000e+00
++  %out.bits = bitcast float %nan.out to i32
++  %stop = icmp eq i32 %out.bits, 2143289347
++  br i1 %stop, label %exit, label %latch
++
++latch:
++  %iv.next = add nuw nsw i32 %iv, 1
++  br label %loop
++
++exit:
++  %res = phi i32 [ %iv, %loop ], [ %iv, %body ]
++  ret i32 %res
++}
++
++define i32 @nan_fpext_bitcast() {
++; CHECK-LABEL: define i32 @nan_fpext_bitcast() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[BOUND:%.*]] = icmp ult i32 [[IV]], 128
++; CHECK-NEXT:    br i1 [[BOUND]], label %[[BODY:.*]], label %[[EXIT:.*]]
++; CHECK:       [[BODY]]:
++; CHECK-NEXT:    [[TR:%.*]] = trunc i32 [[IV]] to i16
++; CHECK-NEXT:    [[HBITS:%.*]] = add i16 [[TR]], 31745
++; CHECK-NEXT:    [[H:%.*]] = bitcast i16 [[HBITS]] to half
++; CHECK-NEXT:    [[EXT:%.*]] = fpext half [[H]] to float
++; CHECK-NEXT:    [[BITS:%.*]] = bitcast float [[EXT]] to i32
++; CHECK-NEXT:    [[STOP:%.*]] = icmp eq i32 [[BITS]], 2139103232
++; CHECK-NEXT:    br i1 [[STOP]], label %[[EXIT]], label %[[LATCH]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 1
++; CHECK-NEXT:    br label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ [[IV]], %[[LOOP]] ], [ [[IV]], %[[BODY]] ]
++; CHECK-NEXT:    ret i32 [[RES]]
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 0, %entry ], [ %iv.next, %latch ]
++  %bound = icmp ult i32 %iv, 128
++  br i1 %bound, label %body, label %exit
++
++body:
++  %tr = trunc i32 %iv to i16
++  %hbits = add i16 %tr, 31745
++  %h = bitcast i16 %hbits to half
++  %ext = fpext half %h to float
++  %bits = bitcast float %ext to i32
++  %stop = icmp eq i32 %bits, 2139103232
++  br i1 %stop, label %exit, label %latch
++
++latch:
++  %iv.next = add nuw nsw i32 %iv, 1
++  br label %loop
++
++exit:
++  %res = phi i32 [ %iv, %loop ], [ %iv, %body ]
++  ret i32 %res
++}
++
++define i32 @nan_fptrunc_bitcast() {
++; CHECK-LABEL: define i32 @nan_fptrunc_bitcast() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[BOUND:%.*]] = icmp ult i32 [[IV]], 128
++; CHECK-NEXT:    br i1 [[BOUND]], label %[[BODY:.*]], label %[[EXIT:.*]]
++; CHECK:       [[BODY]]:
++; CHECK-NEXT:    [[FBITS:%.*]] = add nuw nsw i32 [[IV]], -4186112
++; CHECK-NEXT:    [[F:%.*]] = bitcast i32 [[FBITS]] to float
++; CHECK-NEXT:    [[TR:%.*]] = fptrunc float [[F]] to half
++; CHECK-NEXT:    [[BITS:%.*]] = bitcast half [[TR]] to i16
++; CHECK-NEXT:    [[STOP:%.*]] = icmp eq i16 [[BITS]], -511
++; CHECK-NEXT:    br i1 [[STOP]], label %[[EXIT]], label %[[LATCH]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 1
++; CHECK-NEXT:    br label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ [[IV]], %[[LOOP]] ], [ [[IV]], %[[BODY]] ]
++; CHECK-NEXT:    ret i32 [[RES]]
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 0, %entry ], [ %iv.next, %latch ]
++  %bound = icmp ult i32 %iv, 128
++  br i1 %bound, label %body, label %exit
++
++body:
++  %fbits = add nsw i32 %iv, -4186112
++  %f = bitcast i32 %fbits to float
++  %tr = fptrunc float %f to half
++  %bits = bitcast half %tr to i16
++  %stop = icmp eq i16 %bits, -511
++  br i1 %stop, label %exit, label %latch
++
++latch:
++  %iv.next = add nuw nsw i32 %iv, 1
++  br label %loop
++
++exit:
++  %res = phi i32 [ %iv, %loop ], [ %iv, %body ]
++  ret i32 %res
++}
++
++define i32 @fmf_fast_trip_count() {
++; CHECK-LABEL: define i32 @fmf_fast_trip_count() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[FV:%.*]] = phi float [ 1.000000e+00, %[[ENTRY]] ], [ [[FV_NEXT:%.*]], %[[LATCH]] ]
++; CHECK-NEXT:    [[BOUND:%.*]] = icmp ult i32 [[IV]], 128
++; CHECK-NEXT:    br i1 [[BOUND]], label %[[BODY:.*]], label %[[EXIT:.*]]
++; CHECK:       [[BODY]]:
++; CHECK-NEXT:    call void @noop()
++; CHECK-NEXT:    [[STOP:%.*]] = fcmp oeq float [[FV]], 1.000000e+01
++; CHECK-NEXT:    br i1 [[STOP]], label %[[EXIT]], label %[[LATCH]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[FV_NEXT]] = fadd fast float [[FV]], 1.000000e+00
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 1
++; CHECK-NEXT:    br label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ [[IV]], %[[LOOP]] ], [ [[IV]], %[[BODY]] ]
++; CHECK-NEXT:    ret i32 [[RES]]
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 0, %entry ], [ %iv.next, %latch ]
++  %fv = phi float [ 1.000000e+00, %entry ], [ %fv.next, %latch ]
++  %bound = icmp ult i32 %iv, 128
++  br i1 %bound, label %body, label %exit
++
++body:
++  call void @noop()
++  %stop = fcmp oeq float %fv, 1.000000e+01
++  br i1 %stop, label %exit, label %latch
++
++latch:
++  %fv.next = fadd fast float %fv, 1.000000e+00
++  %iv.next = add nuw nsw i32 %iv, 1
++  br label %loop
++
++exit:
++  %res = phi i32 [ %iv, %loop ], [ %iv, %body ]
++  ret i32 %res
++}
++
++define i32 @dxil_sin_start_value() {
++; CHECK-LABEL: define i32 @dxil_sin_start_value() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    [[INIT:%.*]] = call float @dx.op.unary.f32(i32 13, float 0x3FB99999A0000000)
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[FV:%.*]] = phi float [ [[INIT]], %[[ENTRY]] ], [ [[FV_NEXT:%.*]], %[[LATCH]] ]
++; CHECK-NEXT:    [[BOUND:%.*]] = icmp uge i32 [[IV]], 128
++; CHECK-NEXT:    [[STOP:%.*]] = fcmp ogt float [[FV]], 5.000000e+00
++; CHECK-NEXT:    [[OR_COND:%.*]] = or i1 [[BOUND]], [[STOP]]
++; CHECK-NEXT:    br i1 [[OR_COND]], label %[[EXIT:.*]], label %[[LATCH]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[FV_NEXT]] = fmul float [[FV]], 2.000000e+00
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 1
++; CHECK-NEXT:    br label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[IV_LCSSA:%.*]] = phi i32 [ [[IV]], %[[LOOP]] ]
++; CHECK-NEXT:    ret i32 [[IV_LCSSA]]
++;
++entry:
++  %init = call float @dx.op.unary.f32(i32 13, float 0x3FB99999A0000000)
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 0, %entry ], [ %iv.next, %latch ]
++  %fv = phi float [ %init, %entry ], [ %fv.next, %latch ]
++  %bound = icmp ult i32 %iv, 128
++  br i1 %bound, label %body, label %exit
++
++body:
++  %stop = fcmp ogt float %fv, 5.000000e+00
++  br i1 %stop, label %exit, label %latch
++
++latch:
++  %fv.next = fmul float %fv, 2.000000e+00
++  %iv.next = add nuw nsw i32 %iv, 1
++  br label %loop
++
++exit:
++  %res = phi i32 [ %iv, %loop ], [ %iv, %body ]
++  ret i32 %res
++}
++
++define i32 @nan_convert_to_fp16() {
++; CHECK-LABEL: define i32 @nan_convert_to_fp16() {
++; CHECK-NEXT:  [[ENTRY:.*]]:
++; CHECK-NEXT:    br label %[[LOOP:.*]]
++; CHECK:       [[LOOP]]:
++; CHECK-NEXT:    [[IV:%.*]] = phi i32 [ 0, %[[ENTRY]] ], [ [[IV_NEXT:%.*]], %[[LATCH:.*]] ]
++; CHECK-NEXT:    [[BOUND:%.*]] = icmp ult i32 [[IV]], 128
++; CHECK-NEXT:    br i1 [[BOUND]], label %[[BODY:.*]], label %[[EXIT:.*]]
++; CHECK:       [[BODY]]:
++; CHECK-NEXT:    [[FBITS:%.*]] = add nuw nsw i32 [[IV]], -4186112
++; CHECK-NEXT:    [[F:%.*]] = bitcast i32 [[FBITS]] to float
++; CHECK-NEXT:    [[BITS:%.*]] = call i16 @llvm.convert.to.fp16.f32(float [[F]])
++; CHECK-NEXT:    [[STOP:%.*]] = icmp eq i16 [[BITS]], -511
++; CHECK-NEXT:    br i1 [[STOP]], label %[[EXIT]], label %[[LATCH]]
++; CHECK:       [[LATCH]]:
++; CHECK-NEXT:    [[IV_NEXT]] = add nuw nsw i32 [[IV]], 1
++; CHECK-NEXT:    br label %[[LOOP]]
++; CHECK:       [[EXIT]]:
++; CHECK-NEXT:    [[RES:%.*]] = phi i32 [ [[IV]], %[[LOOP]] ], [ [[IV]], %[[BODY]] ]
++; CHECK-NEXT:    ret i32 [[RES]]
++;
++entry:
++  br label %loop
++
++loop:
++  %iv = phi i32 [ 0, %entry ], [ %iv.next, %latch ]
++  %bound = icmp ult i32 %iv, 128
++  br i1 %bound, label %body, label %exit
++
++body:
++  %fbits = add nsw i32 %iv, -4186112
++  %f = bitcast i32 %fbits to float
++  %bits = call i16 @llvm.convert.to.fp16.f32(float %f)
++  %stop = icmp eq i16 %bits, -511
++  br i1 %stop, label %exit, label %latch
++
++latch:
++  %iv.next = add nuw nsw i32 %iv, 1
++  br label %loop
++
++exit:
++  %res = phi i32 [ %iv, %loop ], [ %iv, %body ]
++  ret i32 %res
++}
++
++declare void @noop()
++declare i16 @llvm.convert.to.fp16.f32(float) #0
++declare float @dx.op.unary.f32(i32, float) #0
++
++attributes #0 = { nounwind readnone }
++
++!dx.version = !{!0}
++!dx.shaderModel = !{!1}
++!dx.entryPoints = !{!2}
++
++!0 = !{i32 1, i32 5}
++!1 = !{!"lib", i32 6, i32 5}
++!2 = !{null, !"", null, null, null}
+diff --git a/tools/clang/test/DXC/Passes/reassociate/rank-overflow.ll b/tools/clang/test/DXC/Passes/reassociate/rank-overflow.ll
+new file mode 100644
+index 0000000..b2f444f
+--- /dev/null
++++ b/tools/clang/test/DXC/Passes/reassociate/rank-overflow.ll
+@@ -0,0 +1,106 @@
++; RUN: opt < %s -always-inline -reassociate -S | FileCheck %s
++
++; Check that Reassociate skips functions that exceed the 16-bit per-block
++; instruction rank limit or the 16-bit basic-block rank limit, preserving
++; l1 - l2 across an intervening store, while still optimizing subsequent
++; functions in the module.
++
++declare void @barrier()
++
++define internal void @b0() alwaysinline { call void @barrier() ret void }
++define internal void @b1() alwaysinline { call void @b0() call void @b0() ret void }
++define internal void @b2() alwaysinline { call void @b1() call void @b1() ret void }
++define internal void @b3() alwaysinline { call void @b2() call void @b2() ret void }
++define internal void @b4() alwaysinline { call void @b3() call void @b3() ret void }
++define internal void @b5() alwaysinline { call void @b4() call void @b4() ret void }
++define internal void @b6() alwaysinline { call void @b5() call void @b5() ret void }
++define internal void @b7() alwaysinline { call void @b6() call void @b6() ret void }
++define internal void @b8() alwaysinline { call void @b7() call void @b7() ret void }
++define internal void @b9() alwaysinline { call void @b8() call void @b8() ret void }
++define internal void @b10() alwaysinline { call void @b9() call void @b9() ret void }
++define internal void @b11() alwaysinline { call void @b10() call void @b10() ret void }
++define internal void @b12() alwaysinline { call void @b11() call void @b11() ret void }
++define internal void @b13() alwaysinline { call void @b12() call void @b12() ret void }
++define internal void @b14() alwaysinline { call void @b13() call void @b13() ret void }
++define internal void @b15() alwaysinline { call void @b14() call void @b14() ret void }
++define internal void @b16() alwaysinline { call void @b15() call void @b15() ret void }
++
++define internal void @c0(i1 %c) alwaysinline {
++  br i1 %c, label %t, label %m
++t:
++  call void @barrier()
++  br label %m
++m:
++  ret void
++}
++define internal void @c1(i1 %c) alwaysinline { call void @c0(i1 %c) call void @c0(i1 %c) ret void }
++define internal void @c2(i1 %c) alwaysinline { call void @c1(i1 %c) call void @c1(i1 %c) ret void }
++define internal void @c3(i1 %c) alwaysinline { call void @c2(i1 %c) call void @c2(i1 %c) ret void }
++define internal void @c4(i1 %c) alwaysinline { call void @c3(i1 %c) call void @c3(i1 %c) ret void }
++define internal void @c5(i1 %c) alwaysinline { call void @c4(i1 %c) call void @c4(i1 %c) ret void }
++define internal void @c6(i1 %c) alwaysinline { call void @c5(i1 %c) call void @c5(i1 %c) ret void }
++define internal void @c7(i1 %c) alwaysinline { call void @c6(i1 %c) call void @c6(i1 %c) ret void }
++define internal void @c8(i1 %c) alwaysinline { call void @c7(i1 %c) call void @c7(i1 %c) ret void }
++define internal void @c9(i1 %c) alwaysinline { call void @c8(i1 %c) call void @c8(i1 %c) ret void }
++define internal void @c10(i1 %c) alwaysinline { call void @c9(i1 %c) call void @c9(i1 %c) ret void }
++define internal void @c11(i1 %c) alwaysinline { call void @c10(i1 %c) call void @c10(i1 %c) ret void }
++define internal void @c12(i1 %c) alwaysinline { call void @c11(i1 %c) call void @c11(i1 %c) ret void }
++define internal void @c13(i1 %c) alwaysinline { call void @c12(i1 %c) call void @c12(i1 %c) ret void }
++define internal void @c14(i1 %c) alwaysinline { call void @c13(i1 %c) call void @c13(i1 %c) ret void }
++define internal void @c15(i1 %c) alwaysinline { call void @c14(i1 %c) call void @c14(i1 %c) ret void }
++
++; CHECK-LABEL: define i32 @test_inst_overflow(
++; CHECK:         %l1 = load i32, i32* %p
++; CHECK-NEXT:    br i1 %c, label %then, label %exit
++; CHECK:       then:
++; CHECK-NEXT:    store i32 %v, i32* %q
++; CHECK-NEXT:    %l2 = load i32, i32* %p
++; CHECK-NEXT:    %add = add i32 %base, %l1
++; CHECK-NEXT:    %sub = sub i32 %add, %l2
++; CHECK-NEXT:    br label %exit
++; CHECK:       exit:
++; CHECK-NEXT:    %res = phi i32 [ %l1, %entry ], [ %sub, %then ]
++; CHECK-NEXT:    ret i32 %res
++define i32 @test_inst_overflow(i32* %p, i32* %q, i32 %v, i32 %base, i1 %c) {
++entry:
++  call void @b16()
++  %l1 = load i32, i32* %p
++  br i1 %c, label %then, label %exit
++
++then:
++  store i32 %v, i32* %q
++  %l2 = load i32, i32* %p
++  %add = add i32 %base, %l1
++  %sub = sub i32 %add, %l2
++  br label %exit
++
++exit:
++  %res = phi i32 [ %l1, %entry ], [ %sub, %then ]
++  ret i32 %res
++}
++
++; CHECK-LABEL: define i32 @test_block_overflow(
++; CHECK:         %l1 = load i32, i32* %p
++; CHECK:         store i32 %v, i32* %q
++; CHECK-NEXT:    %l2 = load i32, i32* %p
++; CHECK-NEXT:    %add = add i32 %base, %l1
++; CHECK-NEXT:    %sub = sub i32 %add, %l2
++; CHECK-NEXT:    ret i32 %sub
++define i32 @test_block_overflow(i32* %p, i32* %q, i32 %v, i32 %base, i1 %c) {
++entry:
++  %l1 = load i32, i32* %p
++  call void @c15(i1 %c)
++  store i32 %v, i32* %q
++  %l2 = load i32, i32* %p
++  %add = add i32 %base, %l1
++  %sub = sub i32 %add, %l2
++  ret i32 %sub
++}
++
++; CHECK-LABEL: define i32 @small(
++; CHECK-NEXT:    ret i32 %b
++define i32 @small(i32 %a, i32 %b) {
++  %sum = add i32 %b, %a
++  %diff = sub i32 %sum, %a
++  ret i32 %diff
++}
+diff --git a/tools/clang/test/HLSLFileCheck/hlsl/intrinsics/basic/frac_literal.hlsl b/tools/clang/test/HLSLFileCheck/hlsl/intrinsics/basic/frac_literal.hlsl
+index 1962d4d..ffb850a 100644
+--- a/tools/clang/test/HLSLFileCheck/hlsl/intrinsics/basic/frac_literal.hlsl
++++ b/tools/clang/test/HLSLFileCheck/hlsl/intrinsics/basic/frac_literal.hlsl
+@@ -56,7 +56,7 @@
+ 	f4buf[2] = float4(fmat_splat[0][0], fmat_splat[0][1], fmat_splat[1][0], fmat_splat[1][1]) ;
+ 
+ 	// matrix non-splat
+-	// CHECK: float 0x3F2A400000000000, float 0x3F53A92A40000000, float 0x3FCD710000000000, float 0.000000e+00
++	// CHECK: float 0x3FEFFE5C00000000, float 0x3FEFF62B60000000, float 0x3FCD710000000000, float 0.000000e+00
+ 	float2x2 fmat = { -21.0002, -0.0012, 421.23, 1 };
+ 	fmat = frac(fmat);
+ 	f4buf[3] = float4(fmat[0][0], fmat[0][1], fmat[1][0], fmat[1][1]) ;

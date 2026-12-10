@@ -1,6 +1,6 @@
 # Conversation styling and isolated HTML previews
 
-Reader and Alternative 1.4.5.
+Reader and Alternative 1.5.0.
 
 ## Conversation text
 

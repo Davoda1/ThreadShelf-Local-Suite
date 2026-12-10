@@ -19,6 +19,8 @@ contextBridge.exposeInMainWorld('alternative',Object.freeze({
   onHtmlPreviewEvent(callback){if(typeof callback!=='function')throw new TypeError('An HTML preview callback is required.');const fn=(_event,value)=>callback(value);ipcRenderer.on('alternative:html-preview-event',fn);return ()=>ipcRenderer.removeListener('alternative:html-preview-event',fn);},
   onTtsEvent(callback){if(typeof callback!=='function')throw new TypeError('A Text-to-Speech event callback is required.');const fn=(_event,value)=>callback(value);ipcRenderer.on('alternative:tts-event',fn);return ()=>ipcRenderer.removeListener('alternative:tts-event',fn);},
   tts:(action,args={})=>ttsActions.has(action)?invoke('tts',action,args):Promise.reject(new Error('Unknown Text-to-Speech action.')),
+  readIconCatalogue:()=>invoke('icons-read'),
+  importIconCatalogue:()=>invoke('icons-import'),
   loadState:()=>invoke('load-state'),saveState:value=>invoke('save-state',value),
   connect:url=>invoke('connect',url),request:(method,args)=>invoke('request',method,args),
   openExternal:url=>invoke('open-external',url),copy:text=>invoke('copy',text),

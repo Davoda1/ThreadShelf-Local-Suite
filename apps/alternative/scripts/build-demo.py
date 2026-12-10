@@ -2,6 +2,7 @@
 """Create one offline HTML file from the exact application renderer."""
 from pathlib import Path
 import argparse
+from html import escape
 import json
 import re
 ROOT=Path(__file__).resolve().parent.parent
@@ -42,7 +43,8 @@ def build(output):
     before,closing,after=html.rpartition('</body>')
     if not closing:
         raise ValueError('The demo has no closing body element')
-    html=before+'<!-- Lucide icon license\n'+lucide_license+'\n-->\n'+closing+after
+    viewer_notices='\n\n'.join((ROOT/'vendor'/'licenses'/name).read_text(encoding='utf-8') for name in ('OpenAI-Apps-SDK-UI-MIT.txt', 'Lucide-0.456.0-ISC.txt', 'Export-Viewer-Notices.txt'))
+    html=before+'<!-- Lucide icon license\n'+lucide_license+'\n-->\n<template id="viewer-icon-notices"><pre>'+escape(viewer_notices)+'</pre></template>\n'+closing+after
     if re.search(r'<script[^>]+src=|<link[^>]+rel="stylesheet"',html):
         raise ValueError('The demo still has external code or stylesheet dependencies')
     output.parent.mkdir(parents=True,exist_ok=True)

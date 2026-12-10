@@ -11,6 +11,19 @@ index 34988d8..c99a3f3 100644
 +# no_check_targets in its own .gn). Exclude it here so gn gen --check does not
 +# fail when checkout_v8 is enabled on CQ builders.
 +no_check_targets = [ "//third_party/v8/*" ]
+diff --git a/DEPS b/DEPS
+index 27164c8..417438f 100644
+--- a/DEPS
++++ b/DEPS
+@@ -434,7 +434,7 @@
+ 
+   # TODO(crbug.com/566128737): Temporarily pin to preview LinAlg version
+   'third_party/directx-shader-compiler/src': {
+-    'url': '{chromium_git}/external/github.com/microsoft/DirectXShaderCompiler@9757d44faa47de7e8d1bb731c30551ec608624f9',
++    'url': '{chromium_git}/external/github.com/microsoft/DirectXShaderCompiler@f869e9f3ec345874890bd724d6ecb518a8a522cb',
+   },
+ 
+   'third_party/directx-headers/src': {
 diff --git a/src/dawn/native/CreatePipelineAsyncEvent.cpp b/src/dawn/native/CreatePipelineAsyncEvent.cpp
 index 80a7947..5190633 100644
 --- a/src/dawn/native/CreatePipelineAsyncEvent.cpp
@@ -93,10 +106,10 @@ index 7857ef1..7d9ff02 100644
  // then `secondSwizzle`, like the order of WGSL swizzles (`value.rgba.rgba`).
  wgpu::TextureComponentSwizzle ComposeSwizzle(wgpu::TextureComponentSwizzle firstSwizzle,
 diff --git a/src/dawn/native/Toggles.cpp b/src/dawn/native/Toggles.cpp
-index d85ec50..6952e95 100644
+index d85ec50..02daad2 100644
 --- a/src/dawn/native/Toggles.cpp
 +++ b/src/dawn/native/Toggles.cpp
-@@ -967,6 +967,11 @@
+@@ -967,6 +967,16 @@
        "Some ImgTec drivers only report 64, which is below the WebGPU requirement. Enabling this "
        "toggle accepts the limit of 64 instead of rejecting the adapter entirely.",
        "https://g-issues.chromium.org/issues/559589664", ToggleStage::Instance}},
@@ -105,21 +118,55 @@ index d85ec50..6952e95 100644
 +      "Synthesize an OutOfMemory error on 3D texture creation if the power-of-two rounded byte "
 +      "footprint of the texture is 4 GiB or larger. Works around a PowerVR driver bug.",
 +      "https://crbug.com/497202432", ToggleStage::Device}},
++    {Toggle::MetalPolyfillExtractBits,
++     {"metal_polyfill_extract_bits",
++      "Use the full polyfill for extractBits() instead of clamping to work around an Apple Metal "
++      "compiler bug.",
++      "https://crbug.com/587021111", ToggleStage::Device}},
  
      // Comment to separate the }} so it is clearer what to copy-paste to add a toggle.
  }};
 diff --git a/src/dawn/native/Toggles.h b/src/dawn/native/Toggles.h
-index 09ee331..2c4d717 100644
+index 09ee331..451396c 100644
 --- a/src/dawn/native/Toggles.h
 +++ b/src/dawn/native/Toggles.h
-@@ -233,6 +233,7 @@
+@@ -233,6 +233,8 @@
      AutoMapBackendBuffer,
      PolyfillBoolVecDynamicStore,
      VulkanRelaxMaxInterStageShaderVariables,
 +    Limit3DTexturePotFootprintTo4GB,
++    MetalPolyfillExtractBits,
  
      EnumCount,
      InvalidEnum = EnumCount,
+diff --git a/src/dawn/native/metal/PhysicalDeviceMTL.mm b/src/dawn/native/metal/PhysicalDeviceMTL.mm
+index 1db4c5d..6be50ef 100644
+--- a/src/dawn/native/metal/PhysicalDeviceMTL.mm
++++ b/src/dawn/native/metal/PhysicalDeviceMTL.mm
+@@ -579,6 +579,10 @@
+         if (!IsMacOSVersionAtLeast(26, 6, 1)) {
+             deviceToggles->Default(Toggle::MetalFixU32DivMod, true);
+         }
++
++        // Workaround for Apple Metal compiler bug with extract_bits(x, 32, 0) causing UB
++        // (crbug.com/587021111).
++        deviceToggles->Default(Toggle::MetalPolyfillExtractBits, true);
+     }
+ 
+     // Local testing shows the workaround is needed on AMD Radeon HD 8870M (gcn-1) MacOS 12.1;
+diff --git a/src/dawn/native/metal/ShaderModuleMTL.mm b/src/dawn/native/metal/ShaderModuleMTL.mm
+index 5afa241..fbda6d0 100644
+--- a/src/dawn/native/metal/ShaderModuleMTL.mm
++++ b/src/dawn/native/metal/ShaderModuleMTL.mm
+@@ -369,6 +369,8 @@
+         device->IsToggleEnabled(Toggle::MetalFixU32DivMod);
+     req.tintOptions.workarounds.polyfill_bool_vec_dynamic_store =
+         device->IsToggleEnabled(Toggle::PolyfillBoolVecDynamicStore);
++    req.tintOptions.workarounds.polyfill_extract_bits =
++        device->IsToggleEnabled(Toggle::MetalPolyfillExtractBits);
+ 
+     req.tintOptions.extensions.disable_demote_to_helper =
+         device->IsToggleEnabled(Toggle::DisableDemoteToHelper);
 diff --git a/src/dawn/native/opengl/PhysicalDeviceGL.cpp b/src/dawn/native/opengl/PhysicalDeviceGL.cpp
 index b6e1083..df3b8db 100644
 --- a/src/dawn/native/opengl/PhysicalDeviceGL.cpp
@@ -298,6 +345,65 @@ index 6851338..c4f53ac 100644
      sources += [
        "${dawn_root}/src/dawn/node/test/EventLoopTest.cpp",
        "${dawn_root}/src/dawn/node/test/NapiV8Test.cpp",
+diff --git a/src/dawn/tests/end2end/ShaderTests.cpp b/src/dawn/tests/end2end/ShaderTests.cpp
+index 1ac360e..537c757 100644
+--- a/src/dawn/tests/end2end/ShaderTests.cpp
++++ b/src/dawn/tests/end2end/ShaderTests.cpp
+@@ -3791,6 +3791,54 @@
+     EXPECT_BUFFER_U32_EQ(2u, outputBuffer, 8);
+ }
+ 
++// Regression test for Metal robustness bypass where extractBits(x, 32u, 0u) inside an
++// out-of-bounds branch caused Apple's Metal compiler to treat the branch as unreachable and
++// eliminate the robustness clamp on another buffer access (crbug.com/587021111).
++TEST_P(ShaderTests, ExtractBitsInDeadBranchRobustness) {
++    constexpr uint32_t kWriteIndex = 16;
++    constexpr uint32_t kWriteVal = 0xE7E7E7E7u;
++
++    const char* shader = R"(
++@group(0) @binding(0) var<uniform> U : vec4<u32>;
++@group(0) @binding(1) var<storage, read_write> output : array<u32, 16>;
++@compute @workgroup_size(1) fn main() {
++  let i = U.y;
++  if (i > 15u) {
++    output[extractBits(U.x, 32u, 0u)] = 42u;
++  }
++  output[i] = U.z;
++}
++)";
++
++    // Output buffer: 128 bytes (32 u32s), filled with zeros. Only the first 64 bytes (16 u32s) are
++    // bound to the shader.
++    wgpu::Buffer output = CreateBuffer(
++        32, wgpu::BufferUsage::Storage | wgpu::BufferUsage::CopyDst | wgpu::BufferUsage::CopySrc);
++
++    wgpu::Buffer bufU = CreateBuffer({5, kWriteIndex, kWriteVal, 0},
++                                     wgpu::BufferUsage::Uniform | wgpu::BufferUsage::CopyDst);
++
++    wgpu::ComputePipeline pipeline = CreateComputePipeline(shader, "main");
++    wgpu::BindGroup bindGroup = utils::MakeBindGroup(
++        device, pipeline.GetBindGroupLayout(0), {{0, bufU}, {1, output, 0, 16 * sizeof(uint32_t)}});
++
++    wgpu::CommandEncoder encoder = device.CreateCommandEncoder();
++    wgpu::ComputePassEncoder pass = encoder.BeginComputePass();
++    pass.SetPipeline(pipeline);
++    pass.SetBindGroup(0, bindGroup);
++    pass.DispatchWorkgroups(1);
++    pass.End();
++    wgpu::CommandBuffer commands = encoder.Finish();
++    queue.Submit(1, &commands);
++
++    // Make sure the write inside the branch is executed.
++    uint32_t expectedFirst = 42;
++    EXPECT_BUFFER_U32_RANGE_EQ(&expectedFirst, output, 0, 1);
++    // With robustness enabled, the unbound portion of `output` must remain untouched.
++    std::vector<uint32_t> expectedUnbound(16, 0);
++    EXPECT_BUFFER_U32_RANGE_EQ(expectedUnbound.data(), output, 16 * sizeof(uint32_t), 16);
++}
++
+ DAWN_INSTANTIATE_TEST(ShaderTests,
+                       D3D11Backend(),
+                       D3D12Backend(),
 diff --git a/src/dawn/tests/end2end/Texture3DTests.cpp b/src/dawn/tests/end2end/Texture3DTests.cpp
 index 0d36217..a873377 100644
 --- a/src/dawn/tests/end2end/Texture3DTests.cpp
@@ -463,6 +569,489 @@ index 054efe6..e7ae647 100644
  }
  
  // Verify that noexcept callbacks work with CreateComputePipelineAsync.
+diff --git a/src/tint/lang/core/ir/transform/prevent_infinite_loops.cc b/src/tint/lang/core/ir/transform/prevent_infinite_loops.cc
+index 1c55449..2a03943 100644
+--- a/src/tint/lang/core/ir/transform/prevent_infinite_loops.cc
++++ b/src/tint/lang/core/ir/transform/prevent_infinite_loops.cc
+@@ -97,6 +97,13 @@
+             });
+         });
+ 
++        // Ensure the continuing block survives to the backend. Backend
++        // compilers must see the loop counter increment.
++        if (auto* unreachable = loop->Body()->Terminator()->As<Unreachable>()) {
++            b.InsertBefore(unreachable, [&] { b.Continue(loop); });
++            unreachable->Destroy();
++        }
++
+         // Increment the index variable at the top of the continuing block.
+         if (loop->Continuing()->IsEmpty()) {
+             loop->Continuing()->Append(b.NextIteration(loop));
+diff --git a/src/tint/lang/core/ir/transform/prevent_infinite_loops_test.cc b/src/tint/lang/core/ir/transform/prevent_infinite_loops_test.cc
+index e265d43..d1bf3be 100644
+--- a/src/tint/lang/core/ir/transform/prevent_infinite_loops_test.cc
++++ b/src/tint/lang/core/ir/transform/prevent_infinite_loops_test.cc
+@@ -846,5 +846,93 @@
+     EXPECT_EQ(expect, str());
+ }
+ 
++TEST_F(IR_PreventInfiniteLoopsTest, InfiniteLoop_BodyEndIsUnreachable) {
++    auto* func = b.Function("func", ty.void_());
++    b.Append(func->Block(), [&] {  //
++        auto* loop = b.Loop();
++        b.Append(loop->Initializer(), [&] {
++            b.NextIteration(loop);
++
++            b.Append(loop->Body(), [&] {
++                // This actual case from the bug is more complex.
++                auto* ifelse = b.If(true);
++                b.Append(ifelse->True(), [&] {  //
++                    b.Return(func);
++                });
++                // This is the key property.
++                b.Unreachable();
++            });
++        });
++        b.Return(func);
++    });
++
++    auto* src = R"(
++%func = func():void {
++  $B1: {
++    loop [i: $B2, b: $B3] {  # loop_1
++      $B2: {  # initializer
++        next_iteration  # -> $B3
++      }
++      $B3: {  # body
++        if true [t: $B4] {  # if_1
++          $B4: {  # true
++            ret
++          }
++        }
++        unreachable
++      }
++    }
++    ret
++  }
++}
++)";
++    EXPECT_EQ(src, str());
++
++    auto* expect = R"(
++%func = func():void {
++  $B1: {
++    loop [i: $B2, b: $B3, c: $B4] {  # loop_1
++      $B2: {  # initializer
++        %tint_loop_idx:ptr<function, vec2<u32>, read_write> = var vec2<u32>(4294967295u)
++        next_iteration  # -> $B3
++      }
++      $B3: {  # body
++        %3:vec2<u32> = load %tint_loop_idx
++        %4:vec2<bool> = eq %3, vec2<u32>(0u)
++        %5:bool = all %4
++        if %5 [t: $B5] {  # if_1
++          $B5: {  # true
++            exit_loop  # loop_1
++          }
++        }
++        if true [t: $B6] {  # if_2
++          $B6: {  # true
++            ret
++          }
++        }
++        continue  # -> $B4
++      }
++      $B4: {  # continuing
++        %6:u32 = load_vector_element %tint_loop_idx, 0u
++        %tint_low_inc:u32 = sub %6, 1u
++        store_vector_element %tint_loop_idx, 0u, %tint_low_inc
++        %8:bool = eq %tint_low_inc, 4294967295u
++        %tint_carry:u32 = convert %8
++        %10:u32 = load_vector_element %tint_loop_idx, 1u
++        %11:u32 = sub %10, %tint_carry
++        store_vector_element %tint_loop_idx, 1u, %11
++        next_iteration  # -> $B3
++      }
++    }
++    ret
++  }
++}
++)";
++
++    Run(PreventInfiniteLoops);
++
++    EXPECT_EQ(expect, str());
++}
++
+ }  // namespace
+ }  // namespace tint::core::ir::transform
+diff --git a/src/tint/lang/msl/writer/common/options.h b/src/tint/lang/msl/writer/common/options.h
+index 93d51e5..b304706 100644
+--- a/src/tint/lang/msl/writer/common/options.h
++++ b/src/tint/lang/msl/writer/common/options.h
+@@ -130,6 +130,9 @@
+         /// select-based whole vector write operation.
+         bool polyfill_bool_vec_dynamic_store = false;
+ 
++        /// Set to `true` to use the full polyfill for `extractBits()` instead of clamping.
++        bool polyfill_extract_bits = false;
++
+         TINT_REFLECT(Workarounds,
+                      scalarize_max_min_clamp,
+                      disable_module_constant_f16,
+@@ -141,7 +144,8 @@
+                      replace_workgroup_bool_with_u32,
+                      collapse_subgroup_min_max,
+                      fix_u32_div_mod,
+-                     polyfill_bool_vec_dynamic_store);
++                     polyfill_bool_vec_dynamic_store,
++                     polyfill_extract_bits);
+         TINT_REFLECT_HASH_CODE(Workarounds);
+ 
+         bool operator==(const Workarounds&) const = default;
+diff --git a/src/tint/lang/msl/writer/raise/raise.cc b/src/tint/lang/msl/writer/raise/raise.cc
+index c973b9e..027b161 100644
+--- a/src/tint/lang/msl/writer/raise/raise.cc
++++ b/src/tint/lang/msl/writer/raise/raise.cc
+@@ -172,7 +172,9 @@
+             .clamp_float = options.workarounds.polyfill_clamp_float,
+             .abs_signed_int = true,
+             .degrees = true,
+-            .extract_bits = core::ir::transform::BuiltinPolyfillLevel::kClampOrRangeCheck,
++            .extract_bits = options.workarounds.polyfill_extract_bits
++                                ? core::ir::transform::BuiltinPolyfillLevel::kFull
++                                : core::ir::transform::BuiltinPolyfillLevel::kClampOrRangeCheck,
+             .fwidth_fine = true,
+             .insert_bits = core::ir::transform::BuiltinPolyfillLevel::kClampOrRangeCheck,
+             .radians = true,
+diff --git a/src/tint/lang/msl/writer/writer_fuzz.cc b/src/tint/lang/msl/writer/writer_fuzz.cc
+index 6ca0199..1b00125 100644
+--- a/src/tint/lang/msl/writer/writer_fuzz.cc
++++ b/src/tint/lang/msl/writer/writer_fuzz.cc
+@@ -66,6 +66,7 @@
+     bool fix_u32_div_mod;
+     bool polyfill_bool_vec_dynamic_store;
+     uint32_t non_constant_zero_offset;
++    bool polyfill_extract_bits;
+ 
+     /// Reflect the fields of this class so that it can be used by tint::ForeachField()
+     TINT_REFLECT(FuzzedOptions,
+@@ -91,7 +92,8 @@
+                  collapse_subgroup_min_max,
+                  fix_u32_div_mod,
+                  polyfill_bool_vec_dynamic_store,
+-                 non_constant_zero_offset);
++                 non_constant_zero_offset,
++                 polyfill_extract_bits);
+     TINT_REFLECT_HASH_CODE(FuzzedOptions);
+ };
+ 
+@@ -154,6 +156,7 @@
+     options.workarounds.polyfill_bool_vec_dynamic_store =
+         fuzzed_options.polyfill_bool_vec_dynamic_store;
+     options.non_constant_zero_offset = fuzzed_options.non_constant_zero_offset;
++    options.workarounds.polyfill_extract_bits = fuzzed_options.polyfill_extract_bits;
+ 
+     options.bindings = GenerateBindings(module, ep_name, false, false);
+     options.immediate_binding_point = BindingPoint(0, 30);
+diff --git a/src/tint/lang/wgsl/inspector/inspector_test.cc b/src/tint/lang/wgsl/inspector/inspector_test.cc
+index 773ff0a..90e5a44 100644
+--- a/src/tint/lang/wgsl/inspector/inspector_test.cc
++++ b/src/tint/lang/wgsl/inspector/inspector_test.cc
+@@ -2880,6 +2880,88 @@
+     EXPECT_EQ(16u, result[0].size);
+ }
+ 
++TEST_F(InspectorGetResourceBindingsTest, UnsizedBuffer_Direct_SmallAndLarge) {
++    auto* src = R"(
++@group(0) @binding(0) var<storage, read_write> buf : buffer;
++@compute @workgroup_size(1)
++fn ep() {
++  let small = bufferView<u32>(&buf, 0u);
++  let large = bufferView<array<u32, 128>>(&buf, 0u);
++}
++)";
++
++    Inspector& inspector = Initialize(src);
++    auto result = inspector.GetResourceBindings("ep");
++    ASSERT_FALSE(inspector.has_error()) << inspector.error();
++
++    ASSERT_EQ(1u, result.size());
++    EXPECT_EQ(ResourceBinding::ResourceType::kStorageBuffer, result[0].resource_type);
++    EXPECT_EQ(512u, result[0].size);
++}
++
++TEST_F(InspectorGetResourceBindingsTest, UnsizedBuffer_Direct_LargeAndSmall) {
++    auto* src = R"(
++@group(0) @binding(0) var<storage, read_write> buf : buffer;
++@compute @workgroup_size(1)
++fn ep() {
++  let large = bufferView<array<u32, 128>>(&buf, 0u);
++  let small = bufferView<u32>(&buf, 0u);
++}
++)";
++
++    Inspector& inspector = Initialize(src);
++    auto result = inspector.GetResourceBindings("ep");
++    ASSERT_FALSE(inspector.has_error()) << inspector.error();
++
++    ASSERT_EQ(1u, result.size());
++    EXPECT_EQ(ResourceBinding::ResourceType::kStorageBuffer, result[0].resource_type);
++    EXPECT_EQ(512u, result[0].size);
++}
++
++TEST_F(InspectorGetResourceBindingsTest, UnsizedBuffer_Indirect_SmallAndLarge) {
++    auto* src = R"(
++@group(0) @binding(0) var<storage, read_write> buf : buffer;
++fn indirect(p : ptr<storage, buffer, read_write>) {
++  let small = bufferView<u32>(p, 0u);
++  let large = bufferView<array<u32, 128>>(p, 0u);
++}
++@compute @workgroup_size(1)
++fn ep() {
++  indirect(&buf);
++}
++)";
++
++    Inspector& inspector = Initialize(src);
++    auto result = inspector.GetResourceBindings("ep");
++    ASSERT_FALSE(inspector.has_error()) << inspector.error();
++
++    ASSERT_EQ(1u, result.size());
++    EXPECT_EQ(ResourceBinding::ResourceType::kStorageBuffer, result[0].resource_type);
++    EXPECT_EQ(512u, result[0].size);
++}
++
++TEST_F(InspectorGetResourceBindingsTest, UnsizedBuffer_Indirect_LargeAndSmall) {
++    auto* src = R"(
++@group(0) @binding(0) var<storage, read_write> buf : buffer;
++fn indirect(p : ptr<storage, buffer, read_write>) {
++  let large = bufferView<array<u32, 128>>(p, 0u);
++  let small = bufferView<u32>(p, 0u);
++}
++@compute @workgroup_size(1)
++fn ep() {
++  indirect(&buf);
++}
++)";
++
++    Inspector& inspector = Initialize(src);
++    auto result = inspector.GetResourceBindings("ep");
++    ASSERT_FALSE(inspector.has_error()) << inspector.error();
++
++    ASSERT_EQ(1u, result.size());
++    EXPECT_EQ(ResourceBinding::ResourceType::kStorageBuffer, result[0].resource_type);
++    EXPECT_EQ(512u, result[0].size);
++}
++
+ TEST_F(InspectorGetResourceBindingsTest, SubgroupMatrix_Direct) {
+     auto* src = R"(
+ enable chromium_experimental_subgroup_matrix;
+@@ -3193,6 +3275,104 @@
+     EXPECT_EQ(1024u, result[0].size);
+ }
+ 
++TEST_F(InspectorGetResourceBindingsTest, SubgroupMatrix_Indirect_SmallAndLarge) {
++    auto* src = R"(
++enable chromium_experimental_subgroup_matrix;
++@group(0) @binding(0) var<storage> v : array<f32>;
++fn indirect(p : ptr<storage, array<f32>, read>) {
++  let small = subgroupMatrixLoad<subgroup_matrix_left<f32, 8, 8>, col_major>(p, 0u, 8u);
++  let large = subgroupMatrixLoad<subgroup_matrix_left<f32, 16, 16>, row_major>(p, 0u, 16u);
++}
++@compute @workgroup_size(1)
++fn ep() {
++  indirect(&v);
++}
++)";
++
++    Inspector& inspector = Initialize(src);
++    auto result = inspector.GetResourceBindings("ep");
++    ASSERT_FALSE(inspector.has_error()) << inspector.error();
++
++    ASSERT_EQ(1u, result.size());
++    EXPECT_EQ(ResourceBinding::ResourceType::kReadOnlyStorageBuffer, result[0].resource_type);
++    EXPECT_EQ(1024u, result[0].size);
++}
++
++TEST_F(InspectorGetResourceBindingsTest, SubgroupMatrix_Indirect_LargeAndSmall) {
++    auto* src = R"(
++enable chromium_experimental_subgroup_matrix;
++@group(0) @binding(0) var<storage> v : array<f32>;
++fn indirect(p : ptr<storage, array<f32>, read>) {
++  let large = subgroupMatrixLoad<subgroup_matrix_left<f32, 16, 16>, row_major>(p, 0u, 16u);
++  let small = subgroupMatrixLoad<subgroup_matrix_left<f32, 8, 8>, col_major>(p, 0u, 8u);
++}
++@compute @workgroup_size(1)
++fn ep() {
++  indirect(&v);
++}
++)";
++
++    Inspector& inspector = Initialize(src);
++    auto result = inspector.GetResourceBindings("ep");
++    ASSERT_FALSE(inspector.has_error()) << inspector.error();
++
++    ASSERT_EQ(1u, result.size());
++    EXPECT_EQ(ResourceBinding::ResourceType::kReadOnlyStorageBuffer, result[0].resource_type);
++    EXPECT_EQ(1024u, result[0].size);
++}
++
++TEST_F(InspectorGetResourceBindingsTest, SubgroupMatrix_Indirect_SmallAndLargeFuncs) {
++    auto* src = R"(
++enable chromium_experimental_subgroup_matrix;
++@group(0) @binding(0) var<storage> v : array<f32>;
++fn small(p : ptr<storage, array<f32>, read>) {
++  let s = subgroupMatrixLoad<subgroup_matrix_left<f32, 8, 8>, col_major>(p, 0u, 8u);
++}
++fn large(p : ptr<storage, array<f32>, read>) {
++  let l = subgroupMatrixLoad<subgroup_matrix_left<f32, 16, 16>, row_major>(p, 0u, 16u);
++}
++@compute @workgroup_size(1)
++fn ep() {
++  small(&v);
++  large(&v);
++}
++)";
++
++    Inspector& inspector = Initialize(src);
++    auto result = inspector.GetResourceBindings("ep");
++    ASSERT_FALSE(inspector.has_error()) << inspector.error();
++
++    ASSERT_EQ(1u, result.size());
++    EXPECT_EQ(ResourceBinding::ResourceType::kReadOnlyStorageBuffer, result[0].resource_type);
++    EXPECT_EQ(1024u, result[0].size);
++}
++
++TEST_F(InspectorGetResourceBindingsTest, SubgroupMatrix_Indirect_LargeAndSmallFuncs) {
++    auto* src = R"(
++enable chromium_experimental_subgroup_matrix;
++@group(0) @binding(0) var<storage> v : array<f32>;
++fn large(p : ptr<storage, array<f32>, read>) {
++  let l = subgroupMatrixLoad<subgroup_matrix_left<f32, 16, 16>, row_major>(p, 0u, 16u);
++}
++fn small(p : ptr<storage, array<f32>, read>) {
++  let s = subgroupMatrixLoad<subgroup_matrix_left<f32, 8, 8>, col_major>(p, 0u, 8u);
++}
++@compute @workgroup_size(1)
++fn ep() {
++  large(&v);
++  small(&v);
++}
++)";
++
++    Inspector& inspector = Initialize(src);
++    auto result = inspector.GetResourceBindings("ep");
++    ASSERT_FALSE(inspector.has_error()) << inspector.error();
++
++    ASSERT_EQ(1u, result.size());
++    EXPECT_EQ(ResourceBinding::ResourceType::kReadOnlyStorageBuffer, result[0].resource_type);
++    EXPECT_EQ(1024u, result[0].size);
++}
++
+ std::string CoordsType(core::type::TextureDimension dim, std::string_view name) {
+     switch (dim) {
+         case core::type::TextureDimension::k1d:
+diff --git a/src/tint/lang/wgsl/resolver/buffer_test.cc b/src/tint/lang/wgsl/resolver/buffer_test.cc
+index 865e9cc..174ad0c 100644
+--- a/src/tint/lang/wgsl/resolver/buffer_test.cc
++++ b/src/tint/lang/wgsl/resolver/buffer_test.cc
+@@ -587,6 +587,54 @@
+ )");
+ }
+ 
++TEST_F(ResolverBufferViewTest, MinSizeViolation_Indirect_SmallAndLarge) {
++    EXPECT_ERROR(
++        R"(
++@group(0) @binding(0) var<storage, read_write> b : buffer<256>;
++fn indirect(p : ptr<storage, buffer, read_write>) {
++  let small = bufferView<u32>(p, 0u);
++  let large = bufferView<array<u32, 128>>(p, 0u);
++}
++@compute @workgroup_size(1)
++fn main() {
++  indirect(&b);
++}
++)",
++        R"(
++input.wgsl:2:23 error: buffer size (256 bytes) is smaller than the minimum view size (512 bytes)
++@group(0) @binding(0) var<storage, read_write> b : buffer<256>;
++                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++
++input.wgsl:4:15 note: due to call here
++  let small = bufferView<u32>(p, 0u);
++              ^^^^^^^^^^^^^^^^^^^^^^
++)");
++}
++
++TEST_F(ResolverBufferViewTest, MinSizeViolation_Indirect_LargeAndSmall) {
++    EXPECT_ERROR(
++        R"(
++@group(0) @binding(0) var<storage, read_write> b : buffer<256>;
++fn indirect(p : ptr<storage, buffer, read_write>) {
++  let large = bufferView<array<u32, 128>>(p, 0u);
++  let small = bufferView<u32>(p, 0u);
++}
++@compute @workgroup_size(1)
++fn main() {
++  indirect(&b);
++}
++)",
++        R"(
++input.wgsl:2:23 error: buffer size (256 bytes) is smaller than the minimum view size (512 bytes)
++@group(0) @binding(0) var<storage, read_write> b : buffer<256>;
++                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++
++input.wgsl:4:15 note: due to call here
++  let large = bufferView<array<u32, 128>>(p, 0u);
++              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
++)");
++}
++
+ using ResolverBufferArrayViewTest = ResolverTest;
+ 
+ TEST_F(ResolverBufferArrayViewTest, Storage_Unsized) {
+diff --git a/src/tint/lang/wgsl/resolver/resolver.cc b/src/tint/lang/wgsl/resolver/resolver.cc
+index 0232ca7..1d14994 100644
+--- a/src/tint/lang/wgsl/resolver/resolver.cc
++++ b/src/tint/lang/wgsl/resolver/resolver.cc
+@@ -1478,7 +1478,7 @@
+     }
+ 
+     if (const auto* param = call->RootIdentifier()->As<sem::Parameter>()) {
+-        auto where = buffer_view_sizes_.GetOrAddEntry(param, [min_type_size, total_size, call]() {
++        auto& where = buffer_view_sizes_.GetOrAddEntry(param, [min_type_size, total_size, call]() {
+             BufferViewInfo info;
+             info.min_type_size = min_type_size;
+             info.total_size = total_size;
+@@ -1583,7 +1583,8 @@
+     mat_required_size += FindSubgroupMatrixStructOffset(pointer);
+ 
+     if (const auto* param = root->As<sem::Parameter>()) {
+-        auto where = subgroup_matrix_sizes_.GetOrAddEntry(param, [&] { return mat_required_size; });
++        auto& where =
++            subgroup_matrix_sizes_.GetOrAddEntry(param, [&] { return mat_required_size; });
+         where.value = std::max(where.value, mat_required_size);
+     }
+ 
+@@ -1626,7 +1627,7 @@
+                 }
+             },
+             [&](const sem::Parameter* param) {
+-                auto param_where = subgroup_matrix_sizes_.GetOrAddEntry(
++                auto& param_where = subgroup_matrix_sizes_.GetOrAddEntry(
+                     param, [mat_required_size]() { return mat_required_size; });
+                 param_where.value = std::max(param_where.value, mat_required_size);
+             });
+@@ -1687,7 +1688,7 @@
+                         return false;
+                     }
+                 }
+-                auto param_where =
++                auto& param_where =
+                     buffer_view_sizes_.GetOrAddEntry(param, [where]() { return *where; });
+                 param_where.value = {
+                     std::max(param_where.value.min_type_size, where->min_type_size),
 diff --git a/src/utils/warning_suppression_mappings.txt b/src/utils/warning_suppression_mappings.txt
 index 89f3bb0..2f8a73c 100644
 --- a/src/utils/warning_suppression_mappings.txt
@@ -478,3 +1067,649 @@ index 89f3bb0..2f8a73c 100644
  [implicit-float-conversion]
  # Implicit float conversions in tests, samples, and external dependencies.
  src:*src{/,\\}dawn{/,\\}tests{/,\\}*
+diff --git a/test/tint/bug/tint/2201.wgsl.expected.dxc.hlsl b/test/tint/bug/tint/2201.wgsl.expected.dxc.hlsl
+index 42d96ef..aaf3305 100644
+--- a/test/tint/bug/tint/2201.wgsl.expected.dxc.hlsl
++++ b/test/tint/bug/tint/2201.wgsl.expected.dxc.hlsl
+@@ -16,7 +16,12 @@
+       } else {
+         break;
+       }
+-      /* unreachable */
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+ }
+diff --git a/test/tint/bug/tint/2201.wgsl.expected.fxc.hlsl b/test/tint/bug/tint/2201.wgsl.expected.fxc.hlsl
+index 42d96ef..aaf3305 100644
+--- a/test/tint/bug/tint/2201.wgsl.expected.fxc.hlsl
++++ b/test/tint/bug/tint/2201.wgsl.expected.fxc.hlsl
+@@ -16,7 +16,12 @@
+       } else {
+         break;
+       }
+-      /* unreachable */
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+ }
+diff --git a/test/tint/bug/tint/2201.wgsl.expected.glsl b/test/tint/bug/tint/2201.wgsl.expected.glsl
+index 265b21a..93623571 100644
+--- a/test/tint/bug/tint/2201.wgsl.expected.glsl
++++ b/test/tint/bug/tint/2201.wgsl.expected.glsl
+@@ -17,7 +17,12 @@
+       } else {
+         break;
+       }
+-      /* unreachable */
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+ }
+diff --git a/test/tint/bug/tint/2201.wgsl.expected.msl b/test/tint/bug/tint/2201.wgsl.expected.msl
+index 6646dd8..b844d64 100644
+--- a/test/tint/bug/tint/2201.wgsl.expected.msl
++++ b/test/tint/bug/tint/2201.wgsl.expected.msl
+@@ -18,7 +18,12 @@
+       } else {
+         break;
+       }
+-      /* unreachable */
++      {
++        uint const tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint const tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+ }
+diff --git a/test/tint/bug/tint/2201.wgsl.expected.spvasm b/test/tint/bug/tint/2201.wgsl.expected.spvasm
+index 208442d..e6a35db 100644
+--- a/test/tint/bug/tint/2201.wgsl.expected.spvasm
++++ b/test/tint/bug/tint/2201.wgsl.expected.spvasm
+@@ -55,7 +55,7 @@
+          %26 = OpLabel
+                OpBranch %9
+          %24 = OpLabel
+-               OpUnreachable
++               OpBranch %7
+           %7 = OpLabel
+          %28 = OpAccessChain %_ptr_Function_uint %tint_loop_idx %uint_0
+          %31 = OpLoad %uint %28 None
+diff --git a/test/tint/bug/tint/2202.wgsl.expected.dxc.hlsl b/test/tint/bug/tint/2202.wgsl.expected.dxc.hlsl
+index c4c5a1a..42472c2 100644
+--- a/test/tint/bug/tint/2202.wgsl.expected.dxc.hlsl
++++ b/test/tint/bug/tint/2202.wgsl.expected.dxc.hlsl
+@@ -20,7 +20,12 @@
+           return;
+         }
+       }
+-      /* unreachable */
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/bug/tint/2202.wgsl.expected.fxc.hlsl b/test/tint/bug/tint/2202.wgsl.expected.fxc.hlsl
+index c4c5a1a..42472c2 100644
+--- a/test/tint/bug/tint/2202.wgsl.expected.fxc.hlsl
++++ b/test/tint/bug/tint/2202.wgsl.expected.fxc.hlsl
+@@ -20,7 +20,12 @@
+           return;
+         }
+       }
+-      /* unreachable */
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/bug/tint/2202.wgsl.expected.glsl b/test/tint/bug/tint/2202.wgsl.expected.glsl
+index 2d9d355..578f1ac 100644
+--- a/test/tint/bug/tint/2202.wgsl.expected.glsl
++++ b/test/tint/bug/tint/2202.wgsl.expected.glsl
+@@ -21,7 +21,12 @@
+           return;
+         }
+       }
+-      /* unreachable */
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/bug/tint/2202.wgsl.expected.msl b/test/tint/bug/tint/2202.wgsl.expected.msl
+index 771f1f1..560fc08 100644
+--- a/test/tint/bug/tint/2202.wgsl.expected.msl
++++ b/test/tint/bug/tint/2202.wgsl.expected.msl
+@@ -22,7 +22,12 @@
+           return;
+         }
+       }
+-      /* unreachable */
++      {
++        uint const tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint const tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/bug/tint/2202.wgsl.expected.spvasm b/test/tint/bug/tint/2202.wgsl.expected.spvasm
+index eb18ab2..34fc1cf 100644
+--- a/test/tint/bug/tint/2202.wgsl.expected.spvasm
++++ b/test/tint/bug/tint/2202.wgsl.expected.spvasm
+@@ -83,7 +83,7 @@
+                OpStore %57 %56 None
+                OpBranch %27
+          %28 = OpLabel
+-               OpUnreachable
++               OpBranch %7
+           %7 = OpLabel
+          %29 = OpAccessChain %_ptr_Function_uint %tint_loop_idx %uint_0
+          %32 = OpLoad %uint %29 None
+diff --git a/test/tint/bug/tint/354627692.wgsl.expected.dxc.hlsl b/test/tint/bug/tint/354627692.wgsl.expected.dxc.hlsl
+index fb0f88b..fc18782 100644
+--- a/test/tint/bug/tint/354627692.wgsl.expected.dxc.hlsl
++++ b/test/tint/bug/tint/354627692.wgsl.expected.dxc.hlsl
+@@ -27,7 +27,12 @@
+               i = asint((asuint(i) * 2u));
+               break;
+             }
+-            /* unreachable */
++            {
++              uint tint_low_inc_1 = (tint_loop_idx_1.x - 1u);
++              tint_loop_idx_1.x = tint_low_inc_1;
++              uint tint_carry_1 = uint((tint_low_inc_1 == 4294967295u));
++              tint_loop_idx_1.y = (tint_loop_idx_1.y - tint_carry_1);
++            }
+           }
+         }
+         if ((i > int(10))) { break; }
+diff --git a/test/tint/bug/tint/354627692.wgsl.expected.fxc.hlsl b/test/tint/bug/tint/354627692.wgsl.expected.fxc.hlsl
+index fb0f88b..fc18782 100644
+--- a/test/tint/bug/tint/354627692.wgsl.expected.fxc.hlsl
++++ b/test/tint/bug/tint/354627692.wgsl.expected.fxc.hlsl
+@@ -27,7 +27,12 @@
+               i = asint((asuint(i) * 2u));
+               break;
+             }
+-            /* unreachable */
++            {
++              uint tint_low_inc_1 = (tint_loop_idx_1.x - 1u);
++              tint_loop_idx_1.x = tint_low_inc_1;
++              uint tint_carry_1 = uint((tint_low_inc_1 == 4294967295u));
++              tint_loop_idx_1.y = (tint_loop_idx_1.y - tint_carry_1);
++            }
+           }
+         }
+         if ((i > int(10))) { break; }
+diff --git a/test/tint/bug/tint/354627692.wgsl.expected.glsl b/test/tint/bug/tint/354627692.wgsl.expected.glsl
+index 1825089..fd87334 100644
+--- a/test/tint/bug/tint/354627692.wgsl.expected.glsl
++++ b/test/tint/bug/tint/354627692.wgsl.expected.glsl
+@@ -31,7 +31,12 @@
+               i = int((uint(i) * 2u));
+               break;
+             }
+-            /* unreachable */
++            {
++              uint tint_low_inc_1 = (tint_loop_idx_1.x - 1u);
++              tint_loop_idx_1.x = tint_low_inc_1;
++              uint tint_carry_1 = uint((tint_low_inc_1 == 4294967295u));
++              tint_loop_idx_1.y = (tint_loop_idx_1.y - tint_carry_1);
++            }
+           }
+         }
+         if ((i > 10)) { break; }
+diff --git a/test/tint/bug/tint/354627692.wgsl.expected.msl b/test/tint/bug/tint/354627692.wgsl.expected.msl
+index ebfa5d3..1464d8b 100644
+--- a/test/tint/bug/tint/354627692.wgsl.expected.msl
++++ b/test/tint/bug/tint/354627692.wgsl.expected.msl
+@@ -33,7 +33,12 @@
+               i = as_type<int>((as_type<uint>(i) * 2u));
+               break;
+             }
+-            /* unreachable */
++            {
++              uint const tint_low_inc_1 = (tint_loop_idx_1.x - 1u);
++              tint_loop_idx_1.x = tint_low_inc_1;
++              uint const tint_carry_1 = uint((tint_low_inc_1 == 4294967295u));
++              tint_loop_idx_1.y = (tint_loop_idx_1.y - tint_carry_1);
++            }
+           }
+         }
+         if ((i > 10)) { break; }
+diff --git a/test/tint/bug/tint/354627692.wgsl.expected.spvasm b/test/tint/bug/tint/354627692.wgsl.expected.spvasm
+index fc36a25..77b4a81 100644
+--- a/test/tint/bug/tint/354627692.wgsl.expected.spvasm
++++ b/test/tint/bug/tint/354627692.wgsl.expected.spvasm
+@@ -117,7 +117,7 @@
+                OpStore %i %86 None
+                OpBranch %52
+          %65 = OpLabel
+-               OpBranch %52
++               OpBranch %50
+          %50 = OpLabel
+          %68 = OpAccessChain %_ptr_Function_uint %tint_loop_idx_0 %uint_0
+          %69 = OpLoad %uint %68 None
+diff --git a/test/tint/loops/nested_loops.wgsl.expected.dxc.hlsl b/test/tint/loops/nested_loops.wgsl.expected.dxc.hlsl
+index 3385df0..2bb810a 100644
+--- a/test/tint/loops/nested_loops.wgsl.expected.dxc.hlsl
++++ b/test/tint/loops/nested_loops.wgsl.expected.dxc.hlsl
+@@ -30,8 +30,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return int(0);
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops.wgsl.expected.fxc.hlsl b/test/tint/loops/nested_loops.wgsl.expected.fxc.hlsl
+index 3385df0..2bb810a 100644
+--- a/test/tint/loops/nested_loops.wgsl.expected.fxc.hlsl
++++ b/test/tint/loops/nested_loops.wgsl.expected.fxc.hlsl
+@@ -30,8 +30,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return int(0);
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops.wgsl.expected.glsl b/test/tint/loops/nested_loops.wgsl.expected.glsl
+index 0f2a2b6..7af3009 100644
+--- a/test/tint/loops/nested_loops.wgsl.expected.glsl
++++ b/test/tint/loops/nested_loops.wgsl.expected.glsl
+@@ -31,8 +31,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return 0;
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops.wgsl.expected.msl b/test/tint/loops/nested_loops.wgsl.expected.msl
+index 974a7ac..9de0fab 100644
+--- a/test/tint/loops/nested_loops.wgsl.expected.msl
++++ b/test/tint/loops/nested_loops.wgsl.expected.msl
+@@ -32,8 +32,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return 0;
++      {
++        uint const tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint const tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops.wgsl.expected.spvasm b/test/tint/loops/nested_loops.wgsl.expected.spvasm
+index 1886070..de73141 100644
+--- a/test/tint/loops/nested_loops.wgsl.expected.spvasm
++++ b/test/tint/loops/nested_loops.wgsl.expected.spvasm
+@@ -148,7 +148,7 @@
+          %55 = OpLabel
+                OpBranch %18
+          %54 = OpLabel
+-               OpUnreachable
++               OpBranch %16
+          %16 = OpLabel
+          %56 = OpAccessChain %_ptr_Function_uint %tint_loop_idx %uint_0
+          %59 = OpLoad %uint %56 None
+diff --git a/test/tint/loops/nested_loops_robustness.wgsl.expected.dxc.hlsl b/test/tint/loops/nested_loops_robustness.wgsl.expected.dxc.hlsl
+index 3385df0..2bb810a 100644
+--- a/test/tint/loops/nested_loops_robustness.wgsl.expected.dxc.hlsl
++++ b/test/tint/loops/nested_loops_robustness.wgsl.expected.dxc.hlsl
+@@ -30,8 +30,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return int(0);
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_robustness.wgsl.expected.fxc.hlsl b/test/tint/loops/nested_loops_robustness.wgsl.expected.fxc.hlsl
+index 3385df0..2bb810a 100644
+--- a/test/tint/loops/nested_loops_robustness.wgsl.expected.fxc.hlsl
++++ b/test/tint/loops/nested_loops_robustness.wgsl.expected.fxc.hlsl
+@@ -30,8 +30,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return int(0);
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_robustness.wgsl.expected.glsl b/test/tint/loops/nested_loops_robustness.wgsl.expected.glsl
+index 0f2a2b6..7af3009 100644
+--- a/test/tint/loops/nested_loops_robustness.wgsl.expected.glsl
++++ b/test/tint/loops/nested_loops_robustness.wgsl.expected.glsl
+@@ -31,8 +31,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return 0;
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_robustness.wgsl.expected.msl b/test/tint/loops/nested_loops_robustness.wgsl.expected.msl
+index 974a7ac..9de0fab 100644
+--- a/test/tint/loops/nested_loops_robustness.wgsl.expected.msl
++++ b/test/tint/loops/nested_loops_robustness.wgsl.expected.msl
+@@ -32,8 +32,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return 0;
++      {
++        uint const tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint const tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_robustness.wgsl.expected.spvasm b/test/tint/loops/nested_loops_robustness.wgsl.expected.spvasm
+index 1886070..de73141 100644
+--- a/test/tint/loops/nested_loops_robustness.wgsl.expected.spvasm
++++ b/test/tint/loops/nested_loops_robustness.wgsl.expected.spvasm
+@@ -148,7 +148,7 @@
+          %55 = OpLabel
+                OpBranch %18
+          %54 = OpLabel
+-               OpUnreachable
++               OpBranch %16
+          %16 = OpLabel
+          %56 = OpAccessChain %_ptr_Function_uint %tint_loop_idx %uint_0
+          %59 = OpLoad %uint %56 None
+diff --git a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.dxc.hlsl b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.dxc.hlsl
+index 22d28ef..592737e 100644
+--- a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.dxc.hlsl
++++ b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.dxc.hlsl
+@@ -29,8 +29,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return int(0);
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.fxc.hlsl b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.fxc.hlsl
+index 22d28ef..592737e 100644
+--- a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.fxc.hlsl
++++ b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.fxc.hlsl
+@@ -29,8 +29,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return int(0);
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.glsl b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.glsl
+index ffa2182..8932c64 100644
+--- a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.glsl
++++ b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.glsl
+@@ -30,8 +30,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return 0;
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.msl b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.msl
+index e7e6d2f..fb4eee4 100644
+--- a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.msl
++++ b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.msl
+@@ -31,8 +31,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return 0;
++      {
++        uint const tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint const tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.spvasm b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.spvasm
+index 75de6ea..4eedf73 100644
+--- a/test/tint/loops/nested_loops_with_continuing.wgsl.expected.spvasm
++++ b/test/tint/loops/nested_loops_with_continuing.wgsl.expected.spvasm
+@@ -143,7 +143,7 @@
+          %50 = OpLabel
+                OpBranch %18
+          %49 = OpLabel
+-               OpUnreachable
++               OpBranch %16
+          %16 = OpLabel
+          %51 = OpAccessChain %_ptr_Function_uint %tint_loop_idx %uint_0
+          %54 = OpLoad %uint %51 None
+diff --git a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.dxc.hlsl b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.dxc.hlsl
+index 22d28ef..592737e 100644
+--- a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.dxc.hlsl
++++ b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.dxc.hlsl
+@@ -29,8 +29,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return int(0);
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.fxc.hlsl b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.fxc.hlsl
+index 22d28ef..592737e 100644
+--- a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.fxc.hlsl
++++ b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.fxc.hlsl
+@@ -29,8 +29,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return int(0);
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.glsl b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.glsl
+index ffa2182..8932c64 100644
+--- a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.glsl
++++ b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.glsl
+@@ -30,8 +30,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return 0;
++      {
++        uint tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.msl b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.msl
+index e7e6d2f..fb4eee4 100644
+--- a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.msl
++++ b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.msl
+@@ -31,8 +31,12 @@
+           }
+         }
+       }
+-      /* unreachable */
+-      return 0;
++      {
++        uint const tint_low_inc = (tint_loop_idx.x - 1u);
++        tint_loop_idx.x = tint_low_inc;
++        uint const tint_carry = uint((tint_low_inc == 4294967295u));
++        tint_loop_idx.y = (tint_loop_idx.y - tint_carry);
++      }
+     }
+   }
+   /* unreachable */
+diff --git a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.spvasm b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.spvasm
+index 75de6ea..4eedf73 100644
+--- a/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.spvasm
++++ b/test/tint/loops/nested_loops_with_continuing_robustness.wgsl.expected.spvasm
+@@ -143,7 +143,7 @@
+          %50 = OpLabel
+                OpBranch %18
+          %49 = OpLabel
+-               OpUnreachable
++               OpBranch %16
+          %16 = OpLabel
+          %51 = OpAccessChain %_ptr_Function_uint %tint_loop_idx %uint_0
+          %54 = OpLoad %uint %51 None
+diff --git a/test/tint/vk-gl-cts/graphicsfuzz/disc-and-add-in-func-in-loop/0-opt.wgsl.expected.fxc.hlsl b/test/tint/vk-gl-cts/graphicsfuzz/disc-and-add-in-func-in-loop/0-opt.wgsl.expected.fxc.hlsl
+new file mode 100644
+index 0000000..43c2f19
+--- /dev/null
++++ b/test/tint/vk-gl-cts/graphicsfuzz/disc-and-add-in-func-in-loop/0-opt.wgsl.expected.fxc.hlsl
+@@ -0,0 +1,10 @@
++SKIP: FAIL
++
++    <scrubbed_path>(22,5-15): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll
++    <scrubbed_path>(39,13-23): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll
++    <scrubbed_path>(54,17-27): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll
++    <scrubbed_path>(54,17-27): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll
++    <scrubbed_path>(39,13-23): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll
++    <scrubbed_path>(54,17-27): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll
++    <scrubbed_path>(54,17-27): warning X3557: loop only executes for 0 iteration(s), forcing loop to unroll
++    error X8000: Validation Error: source component 3 in temp r2 not initialized. Opcode #42 (count is 1-based)
+diff --git a/third_party/directx-shader-compiler/src b/third_party/directx-shader-compiler/src
+index 9757d44..f869e9f 160000
+--- a/third_party/directx-shader-compiler/src
++++ b/third_party/directx-shader-compiler/src
+@@ -1 +1 @@
+-Subproject commit 9757d44faa47de7e8d1bb731c30551ec608624f9
++Subproject commit f869e9f3ec345874890bd724d6ecb518a8a522cb
+diff --git a/third_party/litert-lm/build_litert_lm.py b/third_party/litert-lm/build_litert_lm.py
+index 50864c1..ede8b29 100644
+--- a/third_party/litert-lm/build_litert_lm.py
++++ b/third_party/litert-lm/build_litert_lm.py
+@@ -163,6 +163,7 @@
+             'build',
+             '--noexperimental_guard_against_concurrent_changes',
+             '--nowatchfs',
++            '--keep_going',
+             '--compilation_mode=opt',
+             '--define=litert_link_capi_so=true',
+             '--define=resolve_symbols_in_exec=false',

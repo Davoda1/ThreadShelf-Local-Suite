@@ -1,4 +1,5 @@
 import { parentPort, workerData } from 'node:worker_threads';
+import { reliableConversationIdentity } from './conversation-identity.mjs';
 import { ContentStore } from './content-packs.mjs';
 import { describeDeduplication, stripDeduplicationHistory, hasDeduplicationHistory } from './deduplication.mjs';
 import { serializeArchiveWorkerError } from './archive-work-errors.mjs';
@@ -17,6 +18,8 @@ parentPort.on('message', ({ id, task }) => {
       result.description.events = result.description.events.map(event => ({ ...event,
         text: event.text.slice(0, 500), extra: Object.keys(event.extra).length ? { present: true } : {} }));
       if (task.includeDocument) result.document = stripDeduplicationHistory(document);
+    } else if (task.kind === 'serverIdentity') {
+      result = reliableConversationIdentity(content.readHeader(task.contentRef));
     } else if (task.kind === 'write') {
       result = content.writeDocument(task.document);
     } else if (task.kind === 'read') {

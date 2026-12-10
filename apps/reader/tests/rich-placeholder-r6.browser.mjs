@@ -50,7 +50,7 @@ try {
             labelFits: l.left >= r.left && l.right <= r.right && l.top > glyph.bottom && l.bottom < r.bottom,
             beside: !next || next.left >= r.right,
             noOverflow: slot.scrollWidth <= slot.clientWidth && slot.scrollHeight <= slot.clientHeight,
-            background: style.backgroundColor, expectedBackground: themeColor(wide ? '--bg-primary' : '--bg-secondary'),
+            background: style.backgroundColor, expectedBackground: themeColor('--bg-primary'),
             ink: getComputedStyle(icon).stroke, expectedInk: themeColor('--text-secondary'),
             border: style.borderTopColor, expectedBorder: themeColor('--border-color'),
             accent: wide ? null : getComputedStyle(slot.querySelector('.rich-image-aperture-corners')).stroke, expectedAccent: wide ? null : themeColor('--text-accent'),
@@ -61,7 +61,10 @@ try {
           };
         }),
         sourceExact: host.querySelector('.message').sourceText === source,
-        groupUnchanged: [...host.querySelectorAll('.rich-image-unavailable:not(.rich-image-placeholder)')].some(node => node.textContent === 'Image unavailable offlineSynthetic first group query · Synthetic second group query' && !node.querySelector('svg')),
+        groupCount: host.querySelectorAll('.rich-image-group-slot').length,
+        groupTitle: host.querySelector('.rich-image-group-slot strong')?.textContent,
+        groupQueries: [...host.querySelectorAll('.rich-image-group-queries li')].map(item => item.textContent),
+        groupRemoteImages: host.querySelectorAll('.rich-image-group-unavailable img').length,
         overflow: document.documentElement.scrollWidth > innerWidth,
         rawTags: /TSRICH(?:CHILD)?[a-f0-9]{32}END/.test(host.innerHTML),
       };
@@ -79,7 +82,13 @@ try {
       if (i === 2) assert.deepEqual(slot.sun, [slot.expectedFront, 24, 24], label);
       assert.equal(slot.unsafe, 0, label);
     });
-    assert.ok(result.sourceExact && result.groupUnchanged); assert.equal(result.overflow, false); assert.equal(result.rawTags, false);
+    assert.ok(result.sourceExact);
+    assert.equal(result.groupCount, 1);
+    assert.equal(result.groupTitle, 'Archived image group');
+    assert.deepEqual(result.groupQueries, ['Synthetic first group query', 'Synthetic second group query']);
+    assert.equal(result.groupRemoteImages, 0);
+    assert.equal(result.overflow, false);
+    assert.equal(result.rawTags, false);
     cases.push({ width, ...result });
   }
   // Locale changes create new serialized HTML exactly as the desktop app does.
@@ -121,16 +130,19 @@ try {
     ['corner-aperture'], ['corner-aperture'], ['soft-horizon'], ['soft-horizon'], ['soft-horizon'], ['corner-aperture'], ['corner-aperture'], ['soft-horizon'], ['corner-aperture'], ['corner-aperture', 'soft-horizon'], ['soft-horizon', 'corner-aperture'],
   ]);
   assert.equal(classifications[4][0].width, ''); assert.equal(classifications[4][0].ratio, '');
-  assert.equal(classifications[5][0].width, ''); assert.equal(classifications[5][0].ratio, '');
+  assert.equal(classifications[5][0].width, 'min(172px, 100%)'); assert.equal(classifications[5][0].ratio, '5 / 4');
   const natural = await page.evaluate(() => {
     const host = document.getElementById('host'), renderer = new ConversationRenderer(host), fixture = document.createElement('section');
-    fixture.className = 'message-content'; fixture.innerHTML = renderer.processMessageContent('<AsyncImage query="No invented hero geometry"/><row><AsyncImage query="No invented thumbnail width"/><text>A short description.</text></row><row><AsyncImage query="Ratio-only row retains intrinsic width" aspectRatio="5:4"/><text>Text beside ratio-only image.</text></row>');
+    fixture.className = 'message-content'; fixture.innerHTML = renderer.processMessageContent('<AsyncImage query="No invented hero geometry"/><row><AsyncImage query="Default compact frame"/><text>A short description.</text></row><row><AsyncImage query="Ratio-only row uses compact default width" aspectRatio="5:4"/><text>Text beside ratio-only image.</text></row>');
     host.append(fixture);
     const sizes = [...fixture.querySelectorAll('.rich-image-placeholder')].map(slot => ({ width: slot.getBoundingClientRect().width, height: slot.getBoundingClientRect().height, natural: slot.classList.contains('rich-image-natural') }));
     fixture.remove(); return sizes;
   });
-  assert.ok(natural.every(slot => slot.natural && slot.height > 40 && slot.height < 120 && slot.width > 80));
-  assert.ok(Math.abs(natural[2].width / natural[2].height - 5 / 4) < .002);
+  assert.ok(natural[0].natural && natural[0].height > 40 && natural[0].height < 120 && natural[0].width > 80);
+  for (const slot of natural.slice(1)) {
+    assert.equal(slot.natural, false); assert.equal(slot.width, 172);
+    assert.ok(Math.abs(slot.width / slot.height - 5 / 4) < .002);
+  }
   const contrastCases = [];
   for (const highContrast of [false, true]) for (const forcedColors of ['none', 'active']) {
     await page.evaluate(highContrast => document.getElementById('host').classList.toggle('reader-high-contrast', highContrast), highContrast);

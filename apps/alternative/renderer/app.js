@@ -89,7 +89,7 @@
   function applyAppearance(){let theme=state.theme;if(theme==='system')theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=theme;document.documentElement.style.setProperty('--reader-size',state.fontSize+'px');document.documentElement.style.setProperty('--reader-width',({compact:640,comfortable:820,wide:1040}[state.lineWidth]||820)+'px');document.querySelectorAll('#theme-choices [data-theme]').forEach(el=>{const active=el.dataset.theme===state.theme;el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active));});$('font-size').value=state.fontSize;$('font-size-label').textContent=state.fontSize+' px';$('line-width').value=state.lineWidth;$('show-reasoning').checked=state.showReasoning;$('hide-intermediate-json').checked=state.hideIntermediateJson;$('image-mode').value=state.imageMode;$('html-preview-external').checked=state.htmlPreviewExternal;$('code-wrap').checked=state.codeWrap;$('code-line-numbers').checked=state.codeLineNumbers;}
   function showDialog(id){ui.cleanup?.closeHtmlPreviews?.();const dialog=$(id);if(!dialog.open)dialog.showModal();}
   function showConnection(){ $('server-url').value=state.serverUrl; $('connect-error').hidden=true;showDialog('connect-dialog');setTimeout(()=>$('server-url').focus(),20);}
-  function formatDate(value,short){if(!value)return '';const date=new Date(value);if(Number.isNaN(date.getTime()))return '';return new Intl.DateTimeFormat(undefined,short?{month:'short',day:'numeric'}:{year:'numeric',month:'long',day:'numeric'}).format(date);}
+  function formatDate(value,short){const ms=window.TSAVisibility.timestampMillis(value);if(ms===null)return '';const date=new Date(ms);return new Intl.DateTimeFormat(undefined,short?{month:'short',day:'numeric'}:{year:'numeric',month:'long',day:'numeric'}).format(date);}
   function cleanExcerpt(value){return String(value||'').replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();}
   function highlightExcerpt(value){const text=cleanExcerpt(value);if(!ui.q.trim())return esc(text);const lower=text.toLocaleLowerCase(),q=ui.q.trim().toLocaleLowerCase();const at=lower.indexOf(q);if(at<0)return esc(text);return esc(text.slice(0,at))+'<mark>'+esc(text.slice(at,at+q.length))+'</mark>'+esc(text.slice(at+q.length));}
   function updateConnection(){ $('connection-label').textContent=ui.demo?'Demo workspace':ui.connected?'Connected to ThreadShelf':'Connect your server';$('connection-detail').textContent=ui.demo?'Built-in archive · '+(window.TSADemo&&window.TSADemo.threads?window.TSADemo.threads.length:0)+' conversations':ui.connected?state.serverUrl:'Your conversations, your space';$('status-dot').classList.toggle('online',ui.connected);$('demo-banner').hidden=!ui.demo;$('connection-button').title=ui.demo?'Connect to your own ThreadShelf server':state.serverUrl;$('leave-demo').textContent=desktop?'Connect a server ↗':'About this demo ↗';}
@@ -115,7 +115,7 @@
       else{
         let items=(ui.view==='pins'?state.pins:state.recent).filter(owned).filter(item=>collection==='all'||item.collection===collection).map(item=>({...item}));
         if(ui.q){const q=ui.q.toLocaleLowerCase();items=items.filter(item=>(item.title+' '+viewExcerpt(item)).toLocaleLowerCase().includes(q));}
-        items.sort((a,b)=>ui.view==='recent'?(b.lastOpened||0)-(a.lastOpened||0):ui.sort==='title'?a.title.localeCompare(b.title):ui.sort==='oldest'?String(a.date||'').localeCompare(String(b.date||'')):ui.sort==='length'?(b.turnCount||0)-(a.turnCount||0):(b.pinnedAt||0)-(a.pinnedAt||0));
+        items.sort((a,b)=>ui.view==='recent'?(b.lastOpened||0)-(a.lastOpened||0):ui.sort==='title'?a.title.localeCompare(b.title):ui.sort==='oldest'?(new Date(viewDate(a)||0)-new Date(viewDate(b)||0)):ui.sort==='length'?(viewCount(b)??-1)-(viewCount(a)??-1):(b.pinnedAt||0)-(a.pinnedAt||0));
         response={items:items.slice(ui.offset,ui.offset+30),total:items.length,totalKnown:true,hasMore:ui.offset+30<items.length,nextOffset:ui.offset+30,notice:ui.q?'Filtering saved conversation titles and excerpts in this collection.':''};
       }
       if(token!==ui.listToken)return;
@@ -155,7 +155,7 @@
   }
   function visibleTarget(turnIndex,role){
     const all=window.TSAContent.normalize(ui.thread),shown=ui.rendered?.messages||[];
-    const index=all.findIndex(message=>message.turnIndex===Number(turnIndex)&&(!role||message.role===role));
+    const index=all.findIndex(message=>message.turnIndex===Number(turnIndex)&&(!role||message.role===role||message.sourceRole===role));
     const visible=new Set(shown.map(message=>message.id));
     if(index<0)return null;
     return all.slice(index).find(message=>visible.has(message.id))||all.slice(0,index).reverse().find(message=>visible.has(message.id))||null;
@@ -163,7 +163,7 @@
   function restoreVisibleAnchor(anchor){
     const target=visibleTarget(anchor.turnIndex,anchor.role),node=target&&document.getElementById(target.id);
     if(!node)return false;
-    const scroll=$('reader-scroll'),same=target.turnIndex===anchor.turnIndex&&target.role===anchor.role;
+    const scroll=$('reader-scroll'),same=target.turnIndex===anchor.turnIndex&&(target.role===anchor.role||target.sourceRole===anchor.role);
     scroll.scrollTop+=node.getBoundingClientRect().top-scroll.getBoundingClientRect().top-(same?Number(anchor.offset)||0:16);
     return true;
   }
@@ -229,14 +229,31 @@
     if(target==='search'){$('search-input').focus();$('search-input').select();}
   }
   async function openExternal(url){try{const parsed=new URL(url);if(parsed.hostname.replace(/\.$/,'')==='guide.threadshelf.invalid'){await openDemoGuideLink(parsed);return;}if(!['http:','https:','mailto:'].includes(parsed.protocol))throw new Error('This link type is not supported.');if(desktop)await bridge.openExternal(url);else window.open(url,'_blank','noopener,noreferrer');}catch(error){toast(errorMessage(error));}}
-  function threadMarkdown(){const messages=ui.thread?window.TSAContent.normalize(ui.thread):[];const title=ui.thread&&ui.thread.title||ui.row&&ui.row.title||'Conversation';return `# ${title}\n\n`+messages.map(message=>`## ${message.role==='user'?'You':message.role==='assistant'?'Assistant':message.role.charAt(0).toUpperCase()+message.role.slice(1)}${message.model?' · '+message.model:''}\n\n${typeof message.content==='string'?message.content:JSON.stringify(message.content,null,2)}\n`).join('\n---\n\n');}
+  function threadMarkdown(){const messages=ui.thread?window.TSAContent.normalize(ui.thread):[];const title=ui.thread&&ui.thread.title||ui.row&&ui.row.title||'Conversation';return `# ${title}\n\n`+messages.map(message=>{const role=message.sourceRole ?? message.role;return `## ${role==='user'?'You':role==='assistant'?'Assistant':role.charAt(0).toUpperCase()+role.slice(1)}${message.model?' · '+message.model:''}\n\n${typeof message.content==='string'?message.content:JSON.stringify(message.content,null,2)}\n`;}).join('\n---\n\n');}
   async function exportThread(){if(!ui.thread)return;const name=(ui.thread.title||ui.row.title||'conversation').replace(/[<>:"/\\|?*\u0000-\u001f]/g,'-').trim().slice(0,120)+'.md';const text=threadMarkdown();try{if(desktop){const result=await bridge.exportFile({name,text});if(result&&result.canceled)return;if(result===false)return;}else{const blob=new Blob([text],{type:'text/markdown;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);}toast('Markdown export prepared.');}catch(error){toast('Could not export: '+errorMessage(error));}}
   function saveSearch(){if(!ui.q.trim()){toast('Run a search first, then save it here.');$('search-input').focus();return;}if(state.savedSearches.some(item=>owned(item)&&item.collection===ui.collection&&item.q===ui.q&&item.mode===ui.mode&&item.role===ui.role)){toast('This search is already saved.');return;}if(state.savedSearches.length>=100){toast('Your 100-search limit is reached. Remove a saved search to add another.');return;}state.savedSearches.push({serverUrl:scope(),collection:ui.collection,q:ui.q,mode:ui.mode,role:ui.role,sort:ui.sort,savedAt:Date.now()});save();toast('Search saved for this server.');}
   function renderSaved(){const searches=state.savedSearches.map((item,index)=>({...item,index})).filter(owned);$('saved-list').innerHTML=searches.length?searches.map(item=>`<div class="saved-entry"><button data-saved="${item.index}"><strong>${esc(item.q)}</strong><small>${esc(item.collection)} · ${item.mode==='semantic'?'Semantic':'Text search'}${item.role?' · '+esc(item.role):''}</small></button><button class="icon-button" data-remove-search="${item.index}" title="Delete saved search" aria-label="Delete saved search ${esc(item.q)}">${icon('trash')}</button></div>`).join(''):'<div class="results-empty"><strong>No saved searches yet.</strong>Run a search, then use the + button to keep it for another visit.</div>';}
   function setView(view){toggleFilters(false);ui.view=view;resetPaging();updateView();$('app').classList.remove('shelf-hidden');if(ui.focus)setFocus(false);loadList();}
   function setFocus(enabled){ui.focus=enabled;$('app').classList.toggle('focus-mode',enabled);$('focus-mode').setAttribute('aria-label',enabled?'Exit focus mode':'Enter focus mode');$('focus-mode').title=enabled?'Exit focus mode (Esc)':'Focus mode (Ctrl+Shift+F)';if(enabled){toggleOutline(false);toggleFilters(false);}}
   function submitSearch(){ui.q=$('search-input').value.trim();resetPaging();loadList();}
+  async function importViewerIcons() {
+    const button=$('import-viewer-icons'), status=$('icon-import-status');
+    button.disabled=true;
+    try {
+      const result=await bridge.importIconCatalogue();
+      if(result.cancelled){status.textContent='Import cancelled.';return;}
+      window.TSARich.Icons.installLocalIconCatalogue(result.rows);
+      status.textContent='Full viewer icon catalogue available.';
+      if(ui.thread)renderThread();
+    } catch(error) {
+      status.textContent=errorMessage(error);
+    } finally {button.disabled=false;}
+  }
   function bindEvents(){
+    if(desktop && typeof bridge.importIconCatalogue==='function'){
+      $('icon-import-settings').hidden=false;
+      $('import-viewer-icons').addEventListener('click',importViewerIcons);
+    }
     $('toggle-filters').addEventListener('click',()=>toggleFilters());
     $('connection-button').addEventListener('click',showConnection);$('welcome-connect').addEventListener('click',showConnection);$('welcome-demo').addEventListener('click',startDemo);$('connect-demo').addEventListener('click',startDemo);$('leave-demo').addEventListener('click',()=>{showConnection();if(!desktop){$('connect-error').textContent='This offline demo includes built-in guides and sample conversations. The desktop application connects to your ThreadShelf server.';$('connect-error').hidden=false;}});
     $('connect-form').addEventListener('submit',event=>{event.preventDefault();connect($('server-url').value.trim());});
@@ -267,6 +284,10 @@
     state.imageMode=state.imageMode==='auto'?'auto':'click';
     state.htmlPreviewExternal=state.htmlPreviewExternal!==false;
     state.hideIntermediateJson=state.hideIntermediateJson===true;state.codeWrap=state.codeWrap===true;state.codeLineNumbers=state.codeLineNumbers===true;
+    if(desktop && typeof bridge.readIconCatalogue==='function'){
+      try{window.TSARich.Icons.installLocalIconCatalogue(await bridge.readIconCatalogue());}
+      catch(error){$('icon-import-status').textContent=errorMessage(error);}
+    }
     stateInitialized=true;
     applyAppearance();bindEvents();updateConnection();updateView();
     await window.TSATTS?.init({icon,toast,openSettings:()=>showDialog('settings-dialog'),getSourceId:()=>ui.row?scopedKey(ui.row):''});

@@ -7,7 +7,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 const { chromium } = await import(testModuleSpecifier(process.env.THREADSHELF_PLAYWRIGHT_MODULE || 'playwright'));
-const input = path.resolve(process.argv[2] || 'release/ThreadShelf-Local-Reader-1.4.0-Preview.html');
+const input = path.resolve(process.argv[2] || 'release/ThreadShelf-Local-Reader-'+JSON.parse(await fs.readFile(new URL('../package.json',import.meta.url),'utf8')).version+'-Preview.html');
 const output = path.resolve(process.argv[3] || 'docs/screenshots');
 await fs.mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.THREADSHELF_CHROMIUM ? { executablePath: process.env.THREADSHELF_CHROMIUM } : {}), args: ['--no-sandbox'] });

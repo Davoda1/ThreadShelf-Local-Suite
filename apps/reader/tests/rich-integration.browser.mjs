@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { testModuleSpecifier } from './esm-module-specifier.mjs';
-// Actual ReaderView + ApplicationService + optional real Analytics Rev4 capture.
+// Actual ReaderView + ApplicationService + optional real Analytics capture.
 // Browser component harness: no privileged bridge or mocked storage dependencies.
 // All displayed/exported test content is synthetic, not user conversation data.
 import assert from 'node:assert/strict';
@@ -14,7 +14,7 @@ import {ApplicationService} from '../src/core/service.mjs';
 import {UI_PALETTES,CODE_THEMES} from '../src/core/themes.mjs';
 const root=fileURLToPath(new URL('..',import.meta.url));
 const tmp=await fs.mkdtemp(path.join(os.tmpdir(),'reader-rich-browser-'));
-const evidence=process.env.READER_EVIDENCE||path.join(root,'docs/evidence/v3.2.0/rich-browser');
+const evidence=process.env.READER_EVIDENCE||path.join(root,'.verification','rich-browser');
 await fs.mkdir(evidence,{recursive:true});
 const screenshots=process.env.READER_SCREENSHOTS||path.join(tmp,'screenshots');await fs.mkdir(screenshots,{recursive:true});
 const hash=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
@@ -94,6 +94,6 @@ try{
  assert.equal(hash(await service.handle('thread',{mode:'local',id:thread.id})),original.thread);assert.equal(hash(service.store.passages()),original.passages);assert.equal(service.store.searchRevision(),original.revision);
  assert.deepEqual(await capture(),analyticsBefore);assert.ok(audit.every(a=>a.flags==='O_RDONLY'&&!/settings|reading|bookmarks|activity|cache/i.test(a.relative)));
  assert.deepEqual(await sourceHashes(),sourceFingerprints,'source changed during the test; rerun against a stable source tree');
- const report={synthetic:true,engine:await browser.version(),kind:'Production ReaderView browser component with real ApplicationService archive and optional actual Analytics Rev4 capture',checks,themeCount:UI_PALETTES.length,localeCount:locales.length,codeThemeCount:CODE_THEMES.length,externalRequests:network,pageErrors:errors,originalSourceHash:original.thread,analyticsBeforeAfter:analyticsBefore,analyticsReadOnlyAccesses:audit.length,realClipboardExactCopy:!!electronApp,sourceFingerprints,unchanged:true};
+ const report={synthetic:true,engine:await browser.version(),kind:'Production ReaderView browser component with real ApplicationService archive and optional actual Analytics capture',checks,themeCount:UI_PALETTES.length,localeCount:locales.length,codeThemeCount:CODE_THEMES.length,externalRequests:network,pageErrors:errors,originalSourceHash:original.thread,analyticsBeforeAfter:analyticsBefore,analyticsReadOnlyAccesses:audit.length,realClipboardExactCopy:!!electronApp,sourceFingerprints,unchanged:true};
  await fs.writeFile(path.join(evidence,'results.json'),JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
 }finally{await browser.close();await service.shutdown();await fs.rm(tmp,{recursive:true,force:true});}

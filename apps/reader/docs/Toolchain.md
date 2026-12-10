@@ -1,8 +1,8 @@
 # Reproducible build toolchain
 
-The public application version is **1.4.6**. Release tools are pinned to Node.js **26.13.1 LTS**, Electron **45.3.0**, and an isolated managed copy of npm **12.2.2** with verified upstream dependency fixes (Undici **6.29.1**, glob **14.0.3**, minimatch **11.0.2** and their pinned dependencies). This is a documented local toolchain modification, not a new official npm release. Electron's embedded Node and Chromium are part of that Electron runtime and are distinct from external build tools.
+The public application version is **1.5.0**. Release tools are pinned to Node.js **26.15.0 LTS**, Electron **45.7.0**, and an isolated managed copy of npm **12.2.3** with verified upstream dependency fixes (Undici **6.29.2**, glob **14.0.9**, minimatch **11.0.12**, tar 7.5.24 and their pinned dependencies). This is a documented local toolchain modification, not a new official npm release. Electron's embedded Node and Chromium are part of that Electron runtime and are distinct from external build tools.
 
-The source helper verifies all six upstream toolchain archives against pinned SHA-512 integrity values, checks the resulting file manifest and verifies the Undici actually resolved by npm's node-gyp consumer. It does not modify global npm or fall back to an unverified system copy. npm still reports 12.2.2; the managed profile records Undici 6.29.1 separately.
+The source helper verifies all seven upstream toolchain archives against pinned SHA-512 integrity values, checks the resulting file manifest and verifies the Undici actually resolved by npm's node-gyp consumer. It does not modify global npm or fall back to an unverified system copy. npm still reports 12.2.3; the managed profile records Undici 6.29.2 separately.
 
 `package-lock.json` records application dependency versions and integrity values. Use `node scripts/npm-toolchain.mjs -- ci` from the application source directory to reproduce that release graph. The bundled 7-Zip codec includes corresponding source, checksums and license notices.
 

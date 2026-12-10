@@ -6,17 +6,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const bundle = path.dirname(fileURLToPath(import.meta.url));
 const targets = new Map([
   ['1.3.0', '1.3.0/manage.mjs'],
   ['1.4.1', '1.4.1/manage.mjs'],
+  ['1.5.0', '1.5.0/manage.mjs'],
 ]);
 const usage = `ThreadShelf search patch bundle ${VERSION}
 Usage: node manage.mjs <check|install|uninstall> <ThreadShelf-source-directory>
        node manage.mjs install <ThreadShelf-source-directory> --dry-run
 
-Supported upstream sources: ThreadShelf 1.3.0 and 1.4.1, at the exact
+Supported upstream sources: ThreadShelf 1.3.0, 1.4.1 and 1.5.0, at the exact
 fingerprints in their separate targets. ThreadShelf Enhanced is not a target.
 check and install --dry-run are read-only. Stop the server before changing it.
 See README.md for supported commits, backup, rollback and restart instructions.`;
@@ -50,7 +51,7 @@ async function main() {
   const pkg = JSON.parse(await fs.readFile(packagePath, 'utf8'));
   const relative = targets.get(pkg.version);
   if (pkg.name !== 'threadshelf' || !relative)
-    throw new Error('Unsupported server: only the pinned upstream ThreadShelf 1.3.0 and 1.4.1 source checkouts are supported. Do not apply this patch to ThreadShelf Enhanced. No source files changed.');
+    throw new Error('Unsupported server: only the pinned upstream ThreadShelf 1.3.0, 1.4.1 and 1.5.0 source checkouts are supported. Do not apply this patch to ThreadShelf Enhanced. No source files changed.');
 
   let current = bundle;
   for (const component of relative.split('/').slice(0, -1)) {

@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
@@ -33,7 +34,7 @@ const report = {
   packageFilesUnchanged: false, chromiumSandboxEnabled: false,
   syntheticOnly: true, checks: [], errors: [], observedRendererRequests: [],
   harness: { alternateMain: false, copiedExecutable: false, singletonOverride: false,
-    sandboxDisabled: false, nativeFilePickerSelectionOnly: application === 'reader',
+    sandboxDisabled: false, nativeFilePickerSelectionOnly: application === 'reader' || application === 'alternative',
     syntheticRendererFixtureViaProductionAPI: application === 'alternative' },
   limitations: ['Renderer network observation begins after attaching the initial window; it is not a complete host network trace.'],
 };
@@ -202,6 +203,56 @@ async function minimumWindow(page) {
   check('680 by 540 native content area has no global horizontal or vertical overflow');
   await currentApp.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(1320, 880));
 }
+async function checkIconImporter(page) {
+  const reader = application === 'reader';
+  const control = page.locator(reader ? '[data-action="import-viewer-icons"]' : '#import-viewer-icons');
+  await control.waitFor({ state: 'visible' });
+  assert.ok(await control.isEnabled());
+  const read = () => page.evaluate(isReader => isReader ? window.desktop.invoke('icons.read') : window.alternative.readIconCatalogue(), reader);
+  const pick = () => page.evaluate(isReader => isReader ? window.desktop.invoke('icons.import') : window.alternative.importIconCatalogue(), reader);
+  const before = await read();
+  assert.deepEqual(before, []);
+  const folder = reader ? path.join(appRoot, 'src', 'desktop') : path.join(appRoot, 'core');
+  const graph = path.join(appRoot, reader ? 'src/reader' : 'vendor', 'official-icon-data.js');
+  const python = path.join(runtime, 'resources', 'tts-assets', 'runtime', 'python', process.platform === 'win32' ? 'python.exe' : 'bin/python3');
+  const helper = path.join(folder, 'extract-viewer-icons.py');
+  const probe = execFileSync(python, ['-I', '-B', '-c', 'import runpy,sys; runpy.run_path(sys.argv[1]); print(sys.version_info.major)', helper], { encoding: 'utf8', timeout: 30000 });
+  assert.equal(probe.trim(), '3');
+  const graphBytes = await fs.readFile(graph);
+  const map = JSON.parse(await fs.readFile(path.join(folder, 'viewer-icon-extraction-map.json'), 'utf8'));
+  assert.equal(createHash('sha256').update(graphBytes).digest('hex'), map.publicGraphSha256);
+  const { iconShapes } = await import('data:text/javascript;base64,' + graphBytes.toString('base64'));
+  const publicShapes = iconShapes.filter(Boolean).length, localOnlyShapes = iconShapes.filter(item => item === null).length;
+  assert.equal(publicShapes, 2280); assert.equal(localOnlyShapes, 177); assert.equal(map.entries.length, 177);
+  const invalid = path.join(temporary, 'synthetic-unsupported-viewer.html');
+  await fs.writeFile(invalid, '<!doctype html><title>Synthetic non-viewer</title>');
+  await currentApp.evaluate(({ dialog }) => {
+    globalThis.__iconPickerOriginal = dialog.showOpenDialog;
+    globalThis.__iconPickerCalls = 0;
+    dialog.showOpenDialog = async () => { globalThis.__iconPickerCalls++; return { canceled: true, filePaths: [] }; };
+  });
+  try {
+    await control.click();
+    // The Settings button must dispatch a real request through the shipped bridge.
+    const deadline = Date.now() + 10000;
+    while (await currentApp.evaluate(() => globalThis.__iconPickerCalls) === 0) {
+      assert.ok(Date.now() < deadline, 'Icon import control did not open the native picker');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    assert.deepEqual(await pick(), { cancelled: true });
+    await currentApp.evaluate(({ dialog }, file) => { dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [file] }); }, invalid);
+    await assert.rejects(pick());
+    assert.deepEqual(await read(), before);
+  } finally {
+    await currentApp.evaluate(({ dialog }) => {
+      dialog.showOpenDialog = globalThis.__iconPickerOriginal;
+      delete globalThis.__iconPickerOriginal; delete globalThis.__iconPickerCalls;
+    });
+  }
+  report.iconImporter = { settingsControl: true, nativePickerCancellation: true, invalidViewerRejected: true,
+    unchangedCatalogue: true, packagedPython: true, catalogueInputs: true, publicShapes, localOnlyShapes };
+  check('The installed icon importer uses the packaged Python, verifies its public graph, opens the native picker and preserves the catalogue after cancellation and invalid input');
+}
 async function reader() {
   let page = await launch();
   const boot = await page.evaluate(() => window.desktop.invoke('bootstrap'));
@@ -209,6 +260,8 @@ async function reader() {
   assert.equal((await page.evaluate(() => window.desktop.invoke('files', { mode: 'local' }))).total, 0);
   check('Shipped native Reader starts with an empty isolated profile and sandboxed preload');
   await page.locator('[data-action="settings"]').click();
+  await page.locator('[data-action="settings-tab"][data-tab="appearance"]').click();
+  await checkIconImporter(page);
   await page.locator('#prefTheme').selectOption('light');
   await page.locator('#prefRemoteImages').selectOption('click');
   await page.locator('#prefAnimations').uncheck();
@@ -357,6 +410,7 @@ async function alternative() {
     plainPreservesRaw: true, plainPreservesHidden: true });
   check('Shipped native JSON renderer highlights useful responses, suppresses empty assistant/reasoning thoughts, keeps embedded markup inert, and preserves raw message/export text while code Copy uses formatted text');
   await page.locator('#reading-settings').click();
+  await checkIconImporter(page);
   await page.locator('button[data-theme="light"]').click();
   await page.waitForFunction(() => document.documentElement.dataset.theme === 'light');
   await page.locator('button[data-theme="dark"]').click();

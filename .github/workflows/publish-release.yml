@@ -6,7 +6,7 @@ on:
       tag:
         description: Existing release tag to publish
         required: true
-        default: v1.4.6
+        default: v1.5.0
         type: string
       source_run:
         description: Completed package workflow run with six successful package jobs
@@ -61,6 +61,11 @@ jobs:
               gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "artifacts/$name"
             done
           done
+          if python3 -c 'import sys; sys.exit(tuple(map(int, sys.argv[1].split("."))) < (1,5,0))' "$version"; then
+            for lane in windows-zip linux-tar devuan-deb; do
+              gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" --name "compatibility-$lane-$version" --dir qualification
+            done
+          fi
       - name: Assemble and publish with the corrected publisher
         run: >-
           python3 tools/assemble-release.py --artifacts artifacts --out release-assets

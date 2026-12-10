@@ -2,24 +2,24 @@
   "formatVersion": 1,
   "description": "Exact dependencies incorporated into the shared offline diagram renderer.",
   "toolchain": {
-    "node": "26.13.1",
-    "npm": "12.2.2",
+    "node": "26.15.0",
+    "npm": "12.2.3",
     "esbuild": "0.28.2"
   },
   "versions": {
-    "mermaid": "12.2.0",
+    "mermaid": "12.4.1",
     "dompurify": "3.5.1",
     "katex": "0.19.1",
     "esbuild": "0.28.2"
   },
   "bundle": {
     "file": "mermaid.min.js",
-    "bytes": 5506910,
-    "sha256": "71f0c4c5afe57faadc7db897023c9f83ca2a2fd1d67df0ad76a0bd7ea2a60286",
+    "bytes": 5816032,
+    "sha256": "34d7ae5a72f202f7fe96405c160bcaaa863a54ca166072b44df204e4549bc734",
     "externalImports": 0
   },
-  "packageLockSha256": "ffa308e7a690ee579b41bdb675098a43f8d3fd77188bf4e9ce5756d8bf13e399",
-  "buildRecipeSha256": "42377c505fc5cc21cf4b43dbe7f0f718a82947bca0aca40a33bc52eceb8f98fd",
+  "packageLockSha256": "2c77fd2d91a29964ec07cde65ee5527cc2daf74fa601d743a7e84ba3cf14ba36",
+  "buildRecipeSha256": "62398f8f9c233251711a7e0ab3e02f06f154d6e176216d8f0f499b512e7d7f92",
   "packages": [
     {
       "name": "@braintree/sanitize-url",
@@ -688,13 +688,13 @@
     },
     {
       "name": "elkjs",
-      "version": "0.9.3",
-      "license": "EPL-2.0",
+      "version": "0.12.2",
+      "license": "EPL-2.0 OR GPL-3.0-or-later",
       "licenseFiles": [
         {
           "name": "LICENSE.md",
-          "sha256": "89591d4578fb1ebd91501312a3d25f021bd865a2e436641c1cf7b1bc7e3c1617",
-          "bytes": 14480
+          "sha256": "637e81f4a1b6b4079535c499fca05e238cf7605c1ff5b76d60d7da7ce96700c9",
+          "bytes": 14443
         }
       ]
     },
@@ -789,7 +789,7 @@
     },
     {
       "name": "mermaid",
-      "version": "12.2.0",
+      "version": "12.4.1",
       "license": "MIT",
       "licenseFiles": [
         {
@@ -844,18 +844,6 @@
           "name": "LICENSE",
           "sha256": "eff13095d9d762c3bd9dda74370c81e2130c28f2691bc455603abf973bac25b9",
           "bytes": 1073
-        }
-      ]
-    },
-    {
-      "name": "uuid",
-      "version": "14.0.3",
-      "license": "MIT",
-      "licenseFiles": [
-        {
-          "name": "LICENSE.md",
-          "sha256": "beaa6b04fb82e41dd2ad679e19e27953afb5999b1abbb455b6564e78ebfeb332",
-          "bytes": 1109
         }
       ]
     }

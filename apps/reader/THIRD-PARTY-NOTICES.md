@@ -11,9 +11,9 @@ Existing upstream copyrights and license terms continue to apply.
 | --- | --- |
 | ThreadShelf adaptations and fixtures | MIT; Copyright (c) 2026 Chrystian Schutz. See `licenses/ThreadShelf-MIT.txt` and `licenses/ThreadShelf-fixtures-LICENSE.txt`. |
 | Conversation renderer, export-converter adaptations and the dedicated Fish grammar | Application MIT terms; davoda1. Provider notices are also retained in `src/core/providers/`. |
-| Electron 45.3.0 | MIT; Electron contributors, Copyright (c) 2013–2020 GitHub Inc. Original runtime `LICENSE` is retained beside the executable. |
+| Electron 45.7.0 | MIT; Electron contributors, Copyright (c) 2013–2020 GitHub Inc. Original runtime `LICENSE` is retained beside the executable. |
 | Chromium and Electron's bundled native components | Multiple licenses; original `LICENSES.chromium.html` is retained beside the executable. |
-| Mermaid 12.2.0 | MIT; Copyright (c) 2014–2022 Knut Sveidqvist. See `licenses/Mermaid-LICENSE.txt`. The offline bundle includes DOMPurify 3.4.17 and KaTeX 0.19.1; complete incorporated-component notices and versions are in `licenses/Mermaid-BUNDLE-NOTICES.txt` and `licenses/Mermaid-BUNDLE-MANIFEST.json`. |
+| Mermaid 12.4.1 | MIT; Copyright (c) 2014–2022 Knut Sveidqvist. See `licenses/Mermaid-LICENSE.txt`. The offline bundle includes DOMPurify 3.5.1 and KaTeX 0.19.1; complete incorporated-component notices and versions are in `licenses/Mermaid-BUNDLE-NOTICES.txt` and `licenses/Mermaid-BUNDLE-MANIFEST.json`. |
 | MathJax 4.1.3 and MathJax TeX font 4.1.3 | Apache-2.0; The MathJax Consortium. Unmodified upstream TeX/MathML-to-SVG and assistive MathML components, with local original-font data and application compatibility code. See `licenses/MathJax-Upstream-LICENSE.txt`, `licenses/MathJax-Original-TeX-Font-LICENSE.txt`, `scripts/mathjax-vendor-lock.json`, and `docs/MathJax-4.md`. The retained 3.2.1 source notice is historical and is not executed. |
 | highlight.js | BSD-3-Clause; Copyright (c) 2006 Ivan Sagalaev. See `licenses/highlight.js-LICENSE.txt`. |
 | Ayu code-palette adaptation | MIT; Copyright (c) Konstantin Pschera <me@kons.ch> (kons.ch). See `licenses/Ayu-MIT.txt` and the palette provenance below. |
@@ -148,10 +148,10 @@ comprehensive legal audit of Chromium or a substitute for upstream terms.
 
 ## Electron runtime source access
 
-Suite 1.4.6 uses Electron **45.3.0**, Chromium **156.0.8078.96** and
-embedded Node.js **24.22.2**. Original runtime notices remain intact.
+Suite 1.5.0 uses Electron **45.7.0**, Chromium **156.0.8078.129** and
+embedded Node.js **24.23.0**. Original runtime notices remain intact.
 Matching runtime source is the historical 1.3.0 original source collection
-plus the 1.4.6 runtime source update; both are required. Historical source
+plus the 1.5.0 runtime source update; both are required. Historical source
 verification records remain specific to Electron 45.1.0. See
 [Electron source access](licenses/ELECTRON-SOURCE-ACCESS.md) for exact downloads,
 offline update instructions and upstream build/replacement guidance.
@@ -168,3 +168,7 @@ inputs are listed in `tts/cpu/assets-manifest.json`; support-file hashes are in
 payload's licenses, model/voice attribution and matching GPL component source
 archives in `resources/tts-assets/licenses` and `resources/tts-assets/sources`.
 See `tts/cpu/README.md` for reconstruction and verification.
+
+## Export viewer icon catalogue
+
+The public catalogue includes 745 OpenAI Apps SDK UI shapes under MIT and 1,535 Lucide React 0.456.0 shapes. `licenses/Viewer-Icon-Provenance.json` identifies the public source for each shape and pins the upstream checkout and package. The original viewer notices and upstream license files accompany it under `licenses/`. `tools/verify-viewer-icon-origins.py` compares each complete SVG tree to the named sources.

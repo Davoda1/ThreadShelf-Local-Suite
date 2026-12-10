@@ -68,3 +68,17 @@ maintainer/runtime-source-update/provenance/** -whitespace
 
 # Preserve the exact native stdout capture used by hash-bound release recovery.
 tools/tests/fixtures/release/reader-linux-html-preview-host.txt -text -whitespace
+
+# Preserve upstream source bytes checked by the reproducible local build.
+apps/reader/vendor/transformers/** -text
+
+# Preserve hash-bound viewer graphs and the exact offline renderer source inputs.
+apps/reader/src/reader/official-icon-data.js -text
+apps/alternative/vendor/official-icon-data.js -text
+apps/alternative/vendor/reader-source/shared/** -text
+apps/alternative/vendor/reader-rich.js -text
+apps/alternative/renderer/rich-compat.css -text
+apps/alternative/renderer/demo-data.js -text
+apps/alternative/vendor/marked.umd.js -text
+apps/reader/licenses/Export-Viewer-Notices.txt -text
+apps/alternative/vendor/licenses/Export-Viewer-Notices.txt -text

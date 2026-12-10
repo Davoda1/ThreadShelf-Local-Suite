@@ -6,6 +6,7 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
+import tarfile
 import tempfile
 import unittest
 from unittest import mock
@@ -24,6 +25,61 @@ def state(data,mode=0o100644):
 
 def row(path,before,after,old=None):
     return {'path':path,'before_path':old or path,'before':state(before) if before is not None else None,'after':state(after) if after is not None else None}
+
+class OrderedPatchPathTests(unittest.TestCase):
+    def apply(self, tree, patches):
+        patch_dir = tree / 'src/electron/patches'
+        patch_dir.mkdir(parents=True)
+        config = [{'repo': 'src', 'patch_dir': 'src/electron/patches'}]
+        (patch_dir / 'config.json').write_text(json.dumps(config))
+        (patch_dir / '.patches').write_text('\n'.join(patches) + '\n')
+        for filename, patch in patches.items():
+            (patch_dir / filename).write_text(patch)
+        inventory = mock.Mock()
+        inventory.entry.side_effect = lambda name: {'kind': 'file', 'sha256': up.base.digest_file(tree / name)}
+        return up.base.apply_patches(tree, inventory)
+
+    def transfer(self, operation, old='old', new='new'):
+        return (f'diff --git a/{old} b/{new}\nsimilarity index 100%\n'
+                f'{operation} from {old}\n{operation} to {new}\n')
+
+    def test_move_then_copy_with_git(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            tree = Path(temporary).resolve()
+            (tree / 'src').mkdir()
+            (tree / 'src/old').write_bytes(b'source bytes\n')
+            records = self.apply(tree, {'01.patch': self.transfer('rename'), '02.patch': self.transfer('copy', 'new', 'copy')})
+            self.assertEqual([Path(r['patch']).name for r in records], ['01.patch', '02.patch'])
+            self.assertFalse((tree / 'src/old').exists())
+            for path in ('new', 'copy'):
+                self.assertEqual((tree / 'src' / path).read_bytes(), b'source bytes\n')
+
+    def test_malformed_transfers_refused(self):
+        valid = self.transfer('rename')
+        for patch in (valid.replace('rename to new\n', ''), valid + 'rename to new\n',
+                      valid.replace('rename to', 'copy to'), valid.replace('from old', 'from other'),
+                      valid.replace('to new', 'to ../outside'), self.transfer('rename', 'old', '.Git/config'),
+                      valid + 'index a..b 120000\n', valid + '--- a/unreviewed\n+++ b/new\n',
+                      valid + '--- /dev/null\n+++ b/new\n', valid.replace('rename from', 'rename old')):
+            with self.subTest(patch=patch), self.assertRaises(up.base.SourceError):
+                up.base.checked_patch_edges(patch.encode(), 'src')
+
+    def test_transfer_refuses_symlink_at_either_endpoint(self):
+        for endpoint in ('old', 'new'):
+            with self.subTest(endpoint=endpoint), tempfile.TemporaryDirectory() as temporary:
+                tree = Path(temporary).resolve()
+                (tree / 'src').mkdir()
+                (tree / 'private').write_bytes(b'protected')
+                try:
+                    (tree / 'src' / endpoint).symlink_to(tree / 'private')
+                except OSError:
+                    self.skipTest('Host has no symlink support')
+                if endpoint == 'new':
+                    (tree / 'src/old').write_bytes(b'source')
+                with self.assertRaisesRegex(up.base.SourceError, 'symlink'):
+                    self.apply(tree, {'copy.patch': self.transfer('copy')})
+                self.assertEqual((tree / 'private').read_bytes(), b'protected')
+
 
 class SourceUpdateTests(unittest.TestCase):
     def setUp(self):
@@ -91,6 +147,62 @@ class SourceUpdateTests(unittest.TestCase):
             self.assertEqual((destination/'src/electron/build/pgo_profiles'/target).read_bytes(),payload)
         self.assertEqual(up.profile_targets({'file':'electron-linux-x64-1-abcd.profdata'}),('electron-linux-x64-1-abcd.profdata',))
         with self.assertRaises(up.base.SourceError):up.profile_targets({'file':'../outside.profile'})
+    def test_exact_unified_patch_installs_results_and_reads_only_the_delta(self):
+        old = b"first\nsame\r\nold\nkeep\nlast"
+        new = b"first\nsame\r\nnew\nmore\nkeep\nfinal"
+        def git_id(data):
+            return hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+        change = row('src/f.cc', old, new)
+        change.update(checkout='src', relative_path='f.cc', before_relative_path='f.cc')
+        for side, data in (('before', old), ('after', new)):
+            change[side]['git_blob'] = git_id(data)
+        headers = (b'diff --git a/f.cc b/f.cc\nindex ' + git_id(old)[:8].encode() + b'..'
+                   + git_id(new)[:8].encode() + b' 100644\n--- a/f.cc\n+++ b/f.cc\n')
+        hunks = (b'@@ -2,2 +2,3 @@\n same\r\n-old\n+new\n+more\n'
+                 b'@@ -5 +6 @@\n-last\n\\ No newline at end of file\n+final\n\\ No newline at end of file\n')
+        patch = headers + hunks
+        change['unified_patch'] = state(patch)
+        target = self.write('src/f.cc', old)
+        metadata = change['unified_patch']
+        with tarfile.open(self.root / 'changed-files.tar.gz', 'w:gz') as archive:
+            member = tarfile.TarInfo(metadata['sha256'])
+            member.size = metadata['size']
+            archive.addfile(member, io.BytesIO(patch))
+        manifest = {'changes': [change]}
+        with mock.patch.object(up, 'ROOT', self.root):
+            blobs = up.read_blobs(manifest)
+        self.assertEqual(set(blobs), {metadata['sha256']})
+        up.apply_changes(manifest, self.root, blobs)
+        self.assertEqual(target.read_bytes(), new)
+
+        earlier = self.write('src/a', b'unchanged')
+        earlier_change = row('src/a', b'unchanged', b'first change')
+        manifest['changes'].insert(0, earlier_change)
+        for label, broken in (('shifted source', patch.replace(b'@@ -2,2', b'@@ -1,2')),
+                              ('shifted result', patch.replace(b'+2,3 @@', b'+1,3 @@')),
+                              ('wrong context', patch.replace(b' same\r\n', b' same\n')),
+                              ('wrong counts', patch.replace(b'@@ -2,2', b'@@ -2,1')),
+                              ('mismatched path', patch.replace(b'+++ b/f.cc', b'+++ b/wrong')),
+                              ('wrong index', patch.replace(git_id(new)[:8].encode(), b'00000000')),
+                              ('changed result', patch.replace(b'+more\n', b'+else\n')),
+                              ('trailing diff', patch + patch)):
+            with self.subTest(label=label):
+                target.write_bytes(old)
+                change['unified_patch'] = state(broken)
+                blobs = {change['unified_patch']['sha256']: broken, state(b'first change')['sha256']: b'first change'}
+                with self.assertRaises(ValueError):
+                    up.apply_changes(manifest, self.root, blobs)
+                self.assertEqual(earlier.read_bytes(), b'unchanged')
+                self.assertEqual(target.read_bytes(), old)
+
+        change['unified_patch'] = metadata
+        change['after']['sha256'] = '0' * 64
+        valid_blobs = {metadata['sha256']: patch, state(b'first change')['sha256']: b'first change'}
+        with self.assertRaisesRegex(ValueError, 'release hash'):
+            up.apply_changes(manifest, self.root, valid_blobs)
+        self.assertEqual(earlier.read_bytes(), b'unchanged')
+        self.assertEqual(target.read_bytes(), old)
+
     def test_builder_is_deterministic_and_rejects_changed_inputs(self):
         source=self.root/'source';source.mkdir();out=self.root/'out';cache=self.root/'cache'
         for name in ['update-runtime-sources.py','assemble-base-sources.py','README.md']:(source/name).write_text(name+'\n')

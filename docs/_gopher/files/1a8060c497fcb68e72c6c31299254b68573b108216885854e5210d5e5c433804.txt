@@ -31,3 +31,7 @@ The standalone HTML preview instead uses a clearly labelled synthetic test tone 
 Choose **Connect a server** in the banner, enter your server address and connect. The desktop application then reads that server’s collection list. A standalone HTML demo cannot establish a real server connection; use the native desktop build for that workflow.
 
 The [screenshot gallery](../Screenshots/alternative-gallery.md) uses this invented dataset so the manual can show actual controls without including personal conversations.
+
+## Explore layout and export details
+
+Open an illustrated notebook from the fictional library and inspect its sections at different window widths. Follow a guide link back to its source conversation. Search for a word in the response text, pin the conversation, then use the code or Markdown export to inspect its original content. Server availability and native speech output can be tested in the installed application.

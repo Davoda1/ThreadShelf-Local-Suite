@@ -1,9 +1,9 @@
 {
-  "application_version": "1.4.5",
+  "application_version": "1.5.0",
   "base_source": {
     "repository": "https://github.com/Davoda1/ThreadShelf-Local-Suite",
-    "tag": "v1.4.5",
-    "commit": "ae26252174ce5ee4d4fb2436fb56b1b558bcb156"
+    "tag": "v1.5.0",
+    "manual_baseline_commit": "907fb9cbc94323d67c51f0463a92ae88758c95d5"
   },
   "images": {
     "alternative-145-code-presentation.png": {
@@ -29,6 +29,18 @@
       "width": 1600,
       "height": 1000,
       "payload": "_gopher/files/65f60ad45a14941bb3a363ccc9c9290608e728ab4f7628d99403133335a19b8c.png"
+    },
+    "alternative-150-field-kit.png": {
+      "sha256": "5d37ef9519879e378f8bf08011f4e1db348537ce6b5345d76291d6e6164bca63",
+      "width": 1440,
+      "height": 1000,
+      "payload": "_gopher/files/35ea832c14a49ca9d62d6b6a43517777062d2e3c56eddc599be23e497b1850ac.png"
+    },
+    "alternative-150-survey.png": {
+      "sha256": "86295202a739c79088deee5abda2fcce32a9df9d384d8fb06819916567f53d04",
+      "width": 1440,
+      "height": 1000,
+      "payload": "_gopher/files/86580eb672e932beac42e87915a7f70a152361551a54960d34d47a0ec684aa9f.png"
     },
     "alternative-connect.png": {
       "sha256": "d04bbe8a4f1a9d52918d05a702fe4550f13d549e5e6807c413ea5e7229b7052d",
@@ -83,6 +95,18 @@
       "width": 1600,
       "height": 1000,
       "payload": "_gopher/files/8f6ae03036d07f04f36fd929032f1de3c86b421ae4ff2bdc5a2283fa61ec0900.png"
+    },
+    "analytics-150-overview.png": {
+      "sha256": "1f41a7ab4e07b2d9ca9ddae048fbcd05ee04adb684daaa9730ad6dd62e5770e3",
+      "width": 1440,
+      "height": 1000,
+      "payload": "_gopher/files/8a43bb964e225739010d5481a887f70f8c204b31edfb2e3081bb3b2f6b4333f4.png"
+    },
+    "analytics-150-response-evidence.png": {
+      "sha256": "b7a8180cd26b81eee4cb6eab2d7a8e33e396a32726b9c79182a9b648fdd34643",
+      "width": 1440,
+      "height": 1000,
+      "payload": "_gopher/files/d3a8822f589838f5eddbfa5f1b498a5a2d90b6c119e00402d16fdaa28ac0ec18.png"
     },
     "analytics-appearance-dark.png": {
       "sha256": "cd77e0ce52a238c529d223dd77d9516b2dce6cb2d09886ea47cf67d5f5eef6ed",
@@ -191,6 +215,18 @@
       "width": 1440,
       "height": 1000,
       "payload": "_gopher/files/ba6add85e84ca31a01813f9019919358c45585ea2603fe9b9f780d4fa9bc25fe.png"
+    },
+    "reader-150-compact-reading.png": {
+      "sha256": "9bb246b19085f639610b0485758cde4c39f6d7693fafdba7436111d7eebc30e4",
+      "width": 1440,
+      "height": 1000,
+      "payload": "_gopher/files/534d7e8228ff938f2118fa4edbdd117c4de27444745af1b3fc53d3955ed96ba7.png"
+    },
+    "reader-150-rich-layout.png": {
+      "sha256": "f338c4ab5b7d4f1bb6055905d6c61d16341beb3034f776830836ae4dfdf65f4f",
+      "width": 1440,
+      "height": 1000,
+      "payload": "_gopher/files/af156e6ad9bca3f4da328d27613f227136ca1350d91048fe4520551ead41c2fb.png"
     },
     "reader-about.png": {
       "sha256": "d59585c408aad34c3bd31e56101dae18ae68e9395e2f464bcbed1dc4f8fbb5f3",

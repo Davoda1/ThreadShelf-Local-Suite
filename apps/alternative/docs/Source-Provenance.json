@@ -1,24 +1,58 @@
 {
   "product": "ThreadShelf Local Alternative",
-  "version": "1.4.6",
+  "version": "1.5.0",
   "repository": "https://github.com/Davoda1/ThreadShelf-Local-Suite",
   "upstreamServer": {
     "repository": "https://github.com/ChrystianSchutz/ThreadShelf",
-    "compatibleVersion": "1.3.0",
     "license": "MIT",
-    "includedSource": false
+    "includedSource": false,
+    "compatibilityTargets": [
+      "1.3.0",
+      "1.4.1",
+      "1.5.0"
+    ],
+    "enhancedSearch": "server-patch/1.5.0"
   },
   "rendering": {
     "source": "ThreadShelf Local Reader",
     "license": "MIT",
     "notice": "vendor/licenses/Reader-MIT.txt",
-    "mermaidRepairSource": "vendor/reader-source/mermaid-repair.js"
+    "mermaidRepairSource": "vendor/reader-source/mermaid-repair.js",
+    "sharedModules": "vendor/reader-source/shared",
+    "rebuild": "vendor/reader-source/build-rich.py",
+    "iconProvenance": "vendor/licenses/Viewer-Icon-Provenance.json",
+    "sha256": {
+      "vendor/reader-source/shared/image-request.js": "20727bd8b956ea86e97e38e73dff23db5b5b765397e71d1fb907af9bf4a320f7",
+      "vendor/reader-source/shared/rich-parser.js": "af32a7ab11cd264ea3e02ebc48f286563424b92f5cf4a457ca1514daa56ac73c",
+      "vendor/reader-source/shared/rich-charts.js": "3a8e032998412a16f56ba60e9de8f357571f6045e970b7b0ef277778bb0d6402",
+      "vendor/reader-source/shared/rich-expressions.js": "07098bdf9da330f57bf17e681b6041085b2f70160b2d5850f8acb5a2801b8420",
+      "vendor/reader-source/shared/rich-products.js": "4119d57ac1277f8a1d71461545a95c9fc151cc33b4010660f85a6233804fd363",
+      "vendor/reader-source/shared/rich-chart-interactions.js": "12291d89733dab3dc3dedcb6912a66adbb455ddded05c433800427115571f0f5",
+      "vendor/reader-source/shared/saved-raster-assets.js": "a65c0280914658e7408777ec2d9546a935dda4cb97ff182a99d98ca6f30a30be",
+      "vendor/reader-source/shared/grok-renderer.js": "264de6255159b44d5e4b0cc6f511f0c9a362cabc8f79ccc6e5de5acd7378ad3a",
+      "vendor/reader-source/shared/official-icon-data.js": "7cacd4fe1c79601ebb6a97daa5cb9a188b987170c5cdb35111404734435dfb93",
+      "vendor/reader-source/shared/rich-form-models.js": "55e73d8cf400953474c9fe904a3f42444cd11cdf4f8449b34e0bf6e0bbd3bd72",
+      "vendor/reader-source/shared/rich-export-blocks.js": "5d290b47018e8b64f13198879d1e717c0892dc34e6387e1fa8d57d13aba39a5b",
+      "vendor/reader-source/shared/safe-html.js": "9f0ca19dd7b4b1c76a7520e75923be06a9012f639a78b371b16f2cfa00543e1f",
+      "vendor/reader-source/shared/rich-renderer.js": "75261103c4a9468765c67cd9f3bd9a3f09cd21c6ec27462f45bc91c665b183a6",
+      "vendor/reader-source/shared/official-icons.js": "7f5e125937dbb2d7386a407cc22fb9f0c317907077fa8b3619d49b0663dba403",
+      "vendor/reader-source/shared/rich-context.js": "74591e37895afb3e173c7e7621dbc7753527d84e566a61544101f406e08de8e5",
+      "vendor/reader-source/shared/mermaid-repair.js": "340e8cdb1d7c2e8e8036ffe342a854b3c388752f2505fa11e98a45e67b3a0d62",
+      "vendor/reader-source/shared/rich-form-controls.js": "f45920e652bf27cccfec993c2d3b51ef22fe62444d729c8010f51c7c1558a8e4",
+      "vendor/reader-source/shared/math.js": "8e35d31f245fea3d97daddfb6d2ae3e746c5b2e2d00dbf7f0f7be7eac444b10b",
+      "renderer/rich-compat.css": "6e3795440b0e7323ea81d7a8995b42baece1d6ec65dac8eb47bcdca70ef6729e",
+      "renderer/demo-data.js": "82db6fd3283d0b659403bca537fcf3eba5517a69189c80c03a8525f4fc4d1a73",
+      "vendor/marked.umd.js": "37cbf86d5a315ddec5bfdbe48e4faa381d58f15bd1fc8d2b304d7dd72adff6bb",
+      "vendor/reader-rich.js": "bb98166921a6cdb5596563b67e2b79aeaf5c71d3b3b0106ce9ac4c07b8bfe7c5",
+      "core/viewer-icon-extraction-map.json": "53beeeb4c01342289a904bdad78acd2b651fcc79514ea6a1c74928234ef1ba92",
+      "core/extract-viewer-icons.py": "485074001719c2933e095a61e9505ce079477008fd4d979b83c9d7cc0946488f"
+    }
   },
   "demoData": "Thirteen synthetic, authored demonstration conversations.",
   "toolchain": {
-    "node": "26.13.1",
-    "npm": "12.2.2",
-    "electron": "45.3.0"
+    "node": "26.15.0",
+    "npm": "12.2.3",
+    "electron": "45.7.0"
   },
   "speech": {
     "implementation": "ThreadShelf Local Suite speech service",

@@ -1,5 +1,7 @@
+import {imageAnchor, savedImageTitle, soleGeneratedImageGroup} from './image-request.js';
 import {createGrokContextResolver} from './grok-renderer.js';
 import {marked} from 'marked';
+import {savedProducts} from './rich-products.js';
 // Transient, message-scoped citation bindings. Never changes archived turns/raw.
 // Bind only explicit saved identities; never infer references from array order.
 const plain = value => value !== null && typeof value === 'object' &&
@@ -12,12 +14,86 @@ const own = (value, key) => {
 const bounded = (value, max) => typeof value === 'string' && value.length > 0 && value.length <= max;
 const empty = Object.freeze({ references: Object.freeze(Object.create(null)) });
 function safeUrl(value) {
-  if (!bounded(value, 4096) || /[\u0000-\u0020\u007f]/.test(value)) return null;
+  if (!bounded(value, 4096) || !/^https?:\/\//i.test(value) || /[\\\u0000-\u0020\u007f]/.test(value)) return null;
   try {
     const url = new URL(value);
     return ['https:', 'http:'].includes(url.protocol) && !url.username && !url.password ? value : null;
   } catch { return null; }
 }
+const arrayItem = (items, index) => Object.getOwnPropertyDescriptor(items, String(index))?.value;
+
+function imageSize(value) {
+  const width = own(value, 'width'), height = own(value, 'height');
+  return Number.isSafeInteger(width) && width > 0 && width <= 65535 &&
+    Number.isSafeInteger(height) && height > 0 && height <= 65535 ? Object.freeze({width, height}) : undefined;
+}
+
+// The exported view state describes layout and can still be loading. Only
+// populated, typed records in the same saved message describe actual images.
+export function savedImageGroups(message, charge = () => true) {
+  const metadata = own(message, 'metadata'), records = own(metadata, 'content_references');
+  const id = own(message, 'id');
+  if (!Array.isArray(records) || records.length > 1024) return [];
+  const widgets = own(own(metadata, 'view_state'), 'widgets');
+  const generated = soleGeneratedImageGroup(message, records, own);
+  const groups = [];
+  let imageCount = 0, remaining = 4096;
+  for (let index = 0; index < records.length && groups.length < 16 && imageCount < 64; index++) {
+    if (--remaining < 0 || !charge()) break;
+    const record = arrayItem(records, index);
+    if (own(record, 'type') !== 'image_group') continue;
+    const entries = own(record, 'images') ?? (record === generated ? [] : undefined);
+    if (!Array.isArray(entries) || entries.length > 256) continue;
+    const images = [];
+    for (let i = 0; i < entries.length && imageCount < 64; i++) {
+      if (--remaining < 0 || !charge()) break;
+      const entry = arrayItem(entries, i), result = own(entry, 'image_result');
+      if (!plain(result)) continue;
+      const contentUrl = safeUrl(own(result, 'content_url')), thumbnailUrl = safeUrl(own(result, 'thumbnail_url'));
+      const source = safeUrl(own(result, 'url'));
+      const title = savedImageTitle([own(result, 'title'), own(result, 'caption'), own(result, 'alt_text'),
+        own(result, 'alt'), own(entry, 'caption'), own(entry, 'alt_text')], source);
+      if (!contentUrl && !thumbnailUrl && !title && !source) continue;
+      images.push(Object.freeze({contentUrl, thumbnailUrl, title, source, size: imageSize(own(result, 'content_size')),
+        thumbnailSize: imageSize(own(result, 'thumbnail_size'))}));
+      imageCount++;
+    }
+    const view = bounded(id, 256) ? own(widgets, id + ':' + index) : undefined, ratio = own(view, 'aspect_ratio');
+    const layout = own(view, 'layout');
+    const anchor = own(own(message, 'author'), 'role') === 'assistant' && own(record, 'prefix') === 'genui'
+      ? imageAnchor(record, own) : undefined;
+    const requestCandidate = record === generated && (layout == null || layout === 'carousel');
+    if (!images.length && !requestCandidate && !anchor) continue;
+    const match = typeof ratio === 'string' && ratio.match(/^([1-9]\d{0,2}):([1-9]\d{0,2})$/);
+    const width = own(view, 'item_width');
+    const pixels = typeof width === 'string' && /^\d{1,3}px$/.test(width) ? Number.parseInt(width, 10) : 0;
+    groups.push(Object.freeze({images: Object.freeze(images), carousel: layout === 'carousel',
+      ...(requestCandidate ? {requestCandidate: true} : {}), ...(anchor ? {anchor} : {}),
+      aspectRatio: match && Number(match[1]) / Number(match[2]) >= .2 && Number(match[1]) / Number(match[2]) <= 5 ? match[1] + ' / ' + match[2] : '',
+      itemWidth: pixels >= 64 && pixels <= 640 ? pixels : 0}));
+  }
+  return Object.freeze(groups);
+}
+
+function savedSourceList(records) {
+  const sources = new Map();
+  let remaining = 4096;
+  for (let i = 0; i < records.length && remaining > 0 && sources.size < 64; i++) {
+    const record = arrayItem(records, i);
+    if (own(record, 'type') !== 'sources_footnote') continue;
+    const list = own(record, 'sources');
+    if (!Array.isArray(list) || list.length > 256) continue;
+    for (let j = 0; j < list.length && --remaining >= 0 && sources.size < 64; j++) {
+      const item = arrayItem(list, j), url = safeUrl(own(item, 'url'));
+      if (!url || sources.has(url)) continue;
+      const title = own(item, 'title'), attribution = own(item, 'attribution');
+      sources.set(url, Object.freeze({url, title: bounded(title, 2048) ? title : url,
+        attribution: bounded(attribution, 256) ? attribution : ''}));
+    }
+  }
+  return Object.freeze([...sources.values()]);
+}
+
 function referencesFor(message) {
   const metadata = own(message, 'metadata');
   const records = own(metadata, 'content_references');
@@ -60,7 +136,11 @@ function referencesFor(message) {
       } else if (['webpage', 'webpage_extended', 'file', 'file_citation'].includes(type)) add(record, type === 'file' || type === 'file_citation');
     }
   } catch { return empty; }
-  return Object.keys(references).length ? Object.freeze({references: Object.freeze(references)}) : empty;
+  const products = savedProducts(records, own);
+  const imageGroups = savedImageGroups(message), sourceList = savedSourceList(records);
+  return products || imageGroups.length || sourceList.length || Object.keys(references).length
+    ? Object.freeze({references: Object.freeze(references), ...(products ? {products} : {}),
+      ...(imageGroups.length ? {imageGroups} : {}), ...(sourceList.length ? {sourceList} : {})}) : empty;
 }
 // Page links are presentation metadata, scoped to this original message. A
 // saved link label is not asserted to be the Page's exact title or contents.
@@ -119,21 +199,20 @@ function mappingFor(thread) {
   const raw = own(thread, 'raw');
   const direct = own(raw, 'mapping');
   if (plain(direct)) return direct;
-  // The read-only Enhanced adapter preserves its original under
+  // The evidenced read-only Enhanced adapter preserves its original under
   // raw.thread.raw. This is a fixed wrapper path, not a recursive object scan.
   const wrapped = own(own(own(raw, 'thread'), 'raw'), 'mapping');
-  return plain(wrapped) ? wrapped : undefined;
+  if (plain(wrapped)) return wrapped;
+  // Importing a normalized Reader export retains its complete envelope.
+  const exported = Array.isArray(own(raw, 'turns')) && own(own(raw, 'raw'), 'mapping');
+  return plain(exported) ? exported : undefined;
 }
-function createChatGPTContextResolver(thread) {
+export function createSavedMessageLookup(thread) {
   const mapping = mappingFor(thread);
-  const withPages = (context, message, turn) => {
-    const pages = pageLinksFor(message, turn);
-    return Object.keys(pages).length ? Object.freeze({...context, pages}) : context;
-  };
-  if (!plain(mapping)) return turn => withPages(empty, undefined, turn);
+  if (!plain(mapping)) return () => undefined;
   const ids = Object.keys(mapping);
-  if (ids.length > 20000) return () => empty;
-  const messages = new Map(), duplicates = new Set(), cache = new WeakMap();
+  if (ids.length > 20000) return () => null;
+  const messages = new Map(), duplicates = new Set();
   for (const id of ids) {
     const message = own(own(mapping, id), 'message'), messageId = own(message, 'id');
     if (!bounded(messageId, 256)) continue;
@@ -142,18 +221,45 @@ function createChatGPTContextResolver(thread) {
   }
   return turn => {
     const messageId = own(turn, 'source_message_id'), nodeId = own(turn, 'source_node_id');
-    if (!bounded(messageId, 256)) return withPages(empty, undefined, turn);
-    let message;
+    if (!bounded(messageId, 256)) return undefined;
     if (bounded(nodeId, 256)) {
-      message = own(own(mapping, nodeId), 'message');
-      if (own(message, 'id') !== messageId) return empty;
-    } else {
-      if (duplicates.has(messageId)) return empty;
-      message = messages.get(messageId);
+      const message = own(own(mapping, nodeId), 'message');
+      return own(message, 'id') === messageId ? message : null;
     }
-    if (!plain(message)) return empty;
-    if (!cache.has(message)) cache.set(message, withPages(referencesFor(message), message, turn));
-    return cache.get(message);
+    return duplicates.has(messageId) ? null : messages.get(messageId) ?? null;
+  };
+}
+function createChatGPTContextResolver(thread) {
+  const lookup = createSavedMessageLookup(thread), cache = new WeakMap();
+  let answers;
+  function alsoHasAnswer(message) {
+    if (!answers) {
+      answers = new WeakSet();
+      const turns = own(thread, 'turns');
+      if (Array.isArray(turns) && turns.length <= 20000) for (let i = 0; i < turns.length; i++) {
+        const turn = arrayItem(turns, i);
+        if (typeof own(turn, 'ai') !== 'string' || own(turn, 'thinking') != null || own(turn, 'user') != null) continue;
+        const source = lookup(turn);
+        if (source) answers.add(source);
+      }
+    }
+    return answers.has(message);
+  }
+  return turn => {
+    const message = lookup(turn);
+    if (message === null) return empty;
+    let result = message && cache.get(message);
+    if (!result) {
+      const context = message ? referencesFor(message) : empty;
+      const pages = pageLinksFor(message, turn);
+      result = Object.keys(pages).length ? Object.freeze({...context, pages}) : context;
+      if (message) cache.set(message, result);
+    }
+    if (result.imageGroups && own(turn, 'thinking') != null && alsoHasAnswer(message)) {
+      const {imageGroups, ...otherContext} = result;
+      return Object.freeze(otherContext);
+    }
+    return result;
   };
 }
 

@@ -3,7 +3,7 @@ import { assertTransformersPrivacy } from './transformers-privacy.mjs';
 
 // The upstream Node bundle embeds an older Web runtime. Its public source
 // entry instead imports the exact external ONNX dependencies pinned by Reader.
-const supportedVersion = '4.3.2';
+const supportedVersion = '4.3.2+threadshelf.onnx.1.31.1';
 export async function resolveTransformersSource() {
   // Node resolves the declared export URL even when unused dist bundles are
   // omitted from desktop packages. Do not execute that prebuilt entry.

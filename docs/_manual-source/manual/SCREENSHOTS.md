@@ -1,6 +1,12 @@
 # Screenshot provenance
 
-All 44 images are fresh, unaltered captures of the public 1.4.5 native Linux
+## Public 1.5.0 renderer captures
+
+The 6 current images show the actual Reader and Analytics Preview and the Alternative Demo built from the public 1.5.0 source. The browser opened each self-contained HTML file offline in an isolated profile at 1440 × 1000, 100% zoom. All conversations and metrics come from bundled synthetic examples. Analytics computed its results with the shipped analysis worker. The capture records in `capture-1.5.0.json` identify the input HTML, browser version, screenshot dimensions, checksums and subjects. These screenshots document the renderer presentations. Native desktop qualification is recorded with the release evidence.
+
+## Historical native captures · 1.4.5
+
+The historical set contains 44 unaltered captures of the public 1.4.5 native Linux
 interfaces with synthetic demonstration records. The applications use Electron
 45.2.3 at 100% application zoom.
 

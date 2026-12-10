@@ -6,10 +6,10 @@
   "license": "MIT",
   "type": "module",
   "engines": {
-    "node": "26.13.1",
-    "npm": "12.2.2"
+    "node": "26.15.0",
+    "npm": "12.2.3"
   },
-  "packageManager": "npm@12.2.2",
+  "packageManager": "npm@12.2.3",
   "scripts": {
     "build": "node build.mjs",
     "check": "node build.mjs --check",
@@ -18,7 +18,7 @@
   "dependencies": {
     "dompurify": "3.5.1",
     "katex": "0.19.1",
-    "mermaid": "12.2.0"
+    "mermaid": "12.4.1"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

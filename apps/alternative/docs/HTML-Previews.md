@@ -1,6 +1,6 @@
 # Conversation styling and isolated HTML previews
 
-ThreadShelf Local Alternative 1.4.4.
+ThreadShelf Local Alternative 1.5.0.
 
 ## Conversation text
 

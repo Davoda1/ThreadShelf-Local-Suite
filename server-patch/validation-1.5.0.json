@@ -1,0 +1,117 @@
+{
+  "suite": "1.5.0",
+  "testedOn": "2026-12-10",
+  "platform": "linux-x64",
+  "node": "26.15.0",
+  "testInputs": "Synthetic fixtures",
+  "stableDependencies": {
+    "lockSha256": "5cd1807ebeb409f3d8a6384b301f15febc7a594b2200080a3eda8164b0f4cf0a",
+    "installedFrom": "server-patch/stable-deps/package-lock.json",
+    "curatedTransformersSha256": "d34cf2a3c39ffa5e30941fa7d33eb58845a6b8e614caf2624e65fbe914120e52",
+    "multer": "2.5.0",
+    "onnxRuntime": "1.31.1",
+    "prereleaseLocked": 0,
+    "audit": {
+      "vulnerabilities": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "dependencies": {
+        "prod": 121,
+        "dev": 12,
+        "optional": 61,
+        "peer": 26,
+        "peerOptional": 0,
+        "total": 219
+      }
+    }
+  },
+  "installerIntegrityAndDispatch": 86,
+  "upstreamTargets": [
+    {
+      "version": "1.3.0",
+      "commit": "3430dd04f50218fdea916b104709d24a651017fc",
+      "nativeChecks": 12,
+      "stockFallbackChecks": 5,
+      "typeCheck": true,
+      "reviewDiffApplies": true,
+      "restoredTrackedFiles": true
+    },
+    {
+      "version": "1.4.1",
+      "commit": "d8e59473e465180fcdd7d690cfb61b35c00a6efe",
+      "nativeChecks": 24,
+      "stockFallbackChecks": 5,
+      "typeCheck": true,
+      "reviewDiffApplies": true,
+      "restoredTrackedFiles": true
+    },
+    {
+      "version": "1.5.0",
+      "commit": "33b824901c19cc18628f525e656f86ef7fad61a0",
+      "nativeChecks": 26,
+      "stockFallbackChecks": 5,
+      "typeCheck": true,
+      "reviewDiffApplies": true,
+      "restoredTrackedFiles": true
+    }
+  ],
+  "actualServers": [
+    {
+      "passed": true,
+      "checks": 19,
+      "node": "v26.15.0",
+      "platform": "linux",
+      "arch": "x64",
+      "serverPackage": "threadshelf",
+      "upstreamVersion": "1.5.0",
+      "stock": false,
+      "model": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dimensions": 384,
+      "passages": 210,
+      "suite": {
+        "artifact": "source adapters",
+        "reader": {
+          "version": "1.5.0",
+          "sha256": "dd980bdd95ff07803c5e6ab957dcc4964dc920e63c463d210098f14535fef6a7"
+        },
+        "alternative": {
+          "version": "1.5.0",
+          "sha256": "086bac7e7cbcc1e8fe7881e30a0a47fe395ec3973a82151f6da387ecedef6856"
+        }
+      },
+      "commit": "33b824901c19cc18628f525e656f86ef7fad61a0",
+      "sourceTreeSha256": "bafcbe0d49f2342a2b3ecb5a8af96dd1030065dadafb95bb7fa6d971775543cf"
+    },
+    {
+      "passed": true,
+      "checks": 19,
+      "node": "v26.15.0",
+      "platform": "linux",
+      "arch": "x64",
+      "serverPackage": "threadshelf-enhanced",
+      "upstreamVersion": "1.5.0",
+      "stock": false,
+      "model": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+      "dimensions": 384,
+      "passages": 210,
+      "suite": {
+        "artifact": "source adapters",
+        "reader": {
+          "version": "1.5.0",
+          "sha256": "dd980bdd95ff07803c5e6ab957dcc4964dc920e63c463d210098f14535fef6a7"
+        },
+        "alternative": {
+          "version": "1.5.0",
+          "sha256": "086bac7e7cbcc1e8fe7881e30a0a47fe395ec3973a82151f6da387ecedef6856"
+        }
+      },
+      "commit": "fdd3f9b1a6ee902e7d218981a2ef405ea5f21875",
+      "sourceTreeSha256": "1ae5dadc13e42959deb16c768aa4404128615381523022eb6e8e215c616c9595"
+    }
+  ]
+}

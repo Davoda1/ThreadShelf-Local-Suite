@@ -1,9 +1,9 @@
-# Website authoring source — 1.4.5
+# Website authoring source — 1.5.0
 
 This is the editable source for this published manual website. It is based on
-the public Suite v1.4.5 source at commit
-`ae26252174ce5ee4d4fb2436fb56b1b558bcb156`, with current website-specific chapters,
-captions, all 44 fresh screenshots and attribution updates. Application code
+the public Suite 1.5.0 and the manual authoring baseline at commit
+`907fb9cbc94323d67c51f0463a92ae88758c95d5`, with website-specific chapters,
+captions, the labelled historical screenshots and the 1.5.0 renderer captures. Application code
 remains in the [main repository](https://github.com/Davoda1/ThreadShelf-Local-Suite).
 
 The original chapter structure and Gopher HTTP 3.0.0 publisher are retained.
@@ -35,7 +35,7 @@ Edit Markdown and `.menu.json`, `.catalog.json` or `.site.json` in
 gallery captions. Source PNGs take precedence over the existing image map.
 
 The published PNGs are stored once, in `_gopher/files/`. `images.json` maps the
-44 original filenames to those payloads and records dimensions and SHA-256
+original filenames to those payloads and records dimensions and SHA-256
 checksums. A rebuild updates the map from the current images and keeps the new
 authoring snapshot free of duplicate PNG binaries. To remove an image, remove its
 map entry, any supplied source PNG and the corresponding gallery references.

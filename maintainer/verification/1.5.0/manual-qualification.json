@@ -1,0 +1,54 @@
+{
+  "product": "ThreadShelf Local Suite manual",
+  "version": "1.5.0",
+  "source": {
+    "manualRepository": "Davoda1/ThreadShelf-Local-Suite-Manual",
+    "manualBaselineCommit": "907fb9cbc94323d67c51f0463a92ae88758c95d5"
+  },
+  "frozenPayload": {
+    "files": 337,
+    "manifestSha256": "2bc0b6d59117d05944132169125b2eb9e8e895b084addfb5c9538bfae6812aa7",
+    "gitArchiveMemberHashesMatch": true,
+    "zipRoot": "ThreadShelf-Local-Suite-1.5.0-Manual/",
+    "standaloneWorkingTreeMatches": true,
+    "standaloneOfflineRebuildMatches": true
+  },
+  "strictOfflineBuild": {
+    "publisher": "Gopher HTTP 3.0.0",
+    "php": "8.4.27",
+    "htmlPages": 126,
+    "relativeLinksAndAssets": 3066,
+    "brokenLocalTargetsOrFragments": 0
+  },
+  "screenshots": {
+    "public150": {
+      "ThreadShelf Local Reader": 2,
+      "ThreadShelf Local Alternative": 2,
+      "ThreadShelf Local Analytics": 2
+    },
+    "native145": 44,
+    "captureRecord": "manual/capture-1.5.0.json"
+  },
+  "browserChecks": {
+    "browser": "Chrome for Testing headless shell 160.0.8195.19",
+    "transports": [
+      "file",
+      "loopback HTTP"
+    ],
+    "viewports": [
+      390,
+      1440
+    ],
+    "colorSchemes": [
+      "light",
+      "dark"
+    ],
+    "pagesPerConfiguration": 10,
+    "pageLoads": 80,
+    "successfulStaticSearches": 8,
+    "decodedGalleryImageOccurrences": 400,
+    "decodedFileGalleryImageOccurrences": 200,
+    "currentScreenshotOccurrences": 48,
+    "errors": 0
+  }
+}

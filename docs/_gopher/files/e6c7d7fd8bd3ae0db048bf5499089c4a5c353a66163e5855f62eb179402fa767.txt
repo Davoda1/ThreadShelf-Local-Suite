@@ -1,8 +1,20 @@
-# Local Alternative 1.4.5 — screenshot guide
+# Local Alternative — screenshot guide
+
+## Public 1.5.0
+
+Alternative displays the notebook’s field-kit layout and session checklist.
+
+![ThreadShelf Local Alternative 1.5.0. Alternative displays the notebook’s field-kit layout and session checklist.](../Images/alternative-150-field-kit.png)
+
+Alternative displays survey intervals, coverage and schedule from its diagram notebook.
+
+![ThreadShelf Local Alternative 1.5.0. Alternative displays survey intervals, coverage and schedule from its diagram notebook.](../Images/alternative-150-survey.png)
+
+## Historical native captures · 1.4.5
 
 ## Reading and HTML features
 
-These screenshots show the public **Local Alternative 1.4.5** native Linux interface with fictional Demo conversations at 1600 × 1000 and 100% zoom. They cover current reading, rendering and speech controls without connecting a live server.
+These screenshots show the public **Local Alternative 1.4.5** native Linux interface with fictional Demo conversations at 1600 × 1000 and 100% zoom. They cover the 1.4.5 reading, rendering and speech controls without connecting a live server.
 
 ### Reading preferences and code presentation
 
@@ -38,7 +50,7 @@ The shelf and prompt outline support moving through conversations while the main
 
 ### Settings and version
 
-Theme, reading size, reading width, image loading and exported-reasoning visibility are saved automatically. The current application version is 1.4.5.
+Theme, reading size, reading width, image loading and exported-reasoning visibility are saved automatically. The historical images in this section show version 1.4.5.
 
 ![Alternative 1.4.5 Reading & appearance settings](../Images/alternative-settings.png)
 

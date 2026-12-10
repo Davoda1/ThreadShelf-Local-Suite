@@ -13,7 +13,7 @@ import { downloadArtifact, initializeProxy } from '@electron/get';
 import { releaseFilename } from './release-filenames.mjs';
 import { writeVerifiedRuntimeExecutable, verifyRuntimeExecutable } from './runtime-executable.mjs';
 import { walkPackageFiles, verifyNativeEntrypoint, assertNoLauncherScripts } from './package-layout.mjs';
-import { TOOLCHAIN, ensureNpm, npmEnvironment } from './npm-toolchain.mjs';
+import { TOOLCHAIN, ensureNpm, npmEnvironment, verifyStablePackages } from './npm-toolchain.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const pkg = JSON.parse(await fsp.readFile(path.join(root, 'package.json')));
@@ -37,6 +37,7 @@ const run = (cmd, args, options = {}) => {
 await fsp.mkdir(out, { recursive: true });
 await fsp.mkdir(staging, { recursive: true });
 const lock = await fsp.readFile(path.join(root, 'package-lock.json'));
+verifyStablePackages(JSON.parse(lock));
 const lockHash = hash(lock);
 const dependencyFingerprint = `${lockHash}\n${TOOLCHAIN.id}`;
 

@@ -1,0 +1,12 @@
+{
+  "name": "brace-expansion",
+  "version": "5.1.4",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juliangruber/brace-expansion.git"
+  },
+  "retainedNotices": [
+    "LICENSE"
+  ]
+}

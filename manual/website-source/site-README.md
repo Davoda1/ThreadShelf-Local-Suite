@@ -2,20 +2,19 @@
 
 Read the illustrated user manual at **https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/**.
 
-This repository hosts the generated documentation for ThreadShelf Local Reader 1.4.5,
-Local Analytics 1.4.5, Local Alternative 1.4.5 and the search integration patch for
-ThreadShelf 1.3.0 and 1.4.1. It includes installation, settings, workflows, troubleshooting,
+This repository hosts the generated documentation for ThreadShelf Local Reader 1.5.0,
+Local Analytics 1.5.0, Local Alternative 1.5.0 and the search integration patch for
+ThreadShelf 1.3.0, 1.4.1 and 1.5.0. It includes installation, settings, workflows, troubleshooting,
 Text-to-Speech in Reader and Alternative, collection-scoped Reader cleanup, code
 wrapping and display-only line numbers, isolated HTML previews, and screenshots
-made with synthetic data. All 44 screenshots are fresh captures of the public 1.4.5 interfaces using
-synthetic demonstration content.
+made with synthetic data. The galleries label new public 1.5.0 renderer captures and retain the original dates and scope of the 44 historical native 1.4.5 screenshots.
 
 Application sources and desktop releases are maintained in
 [Davoda1/ThreadShelf-Local-Suite](https://github.com/Davoda1/ThreadShelf-Local-Suite).
 The main repository supplies the public source, desktop packages and matching
 dependency-source access instructions. This website includes its own editable
 manual source in [`_manual-source/`](_manual-source/README.md), based on the
-public v1.4.5 source and retaining the website's current screenshots and captions.
+1.5.0 public Suite and the separate manual repository’s 1.4.5 authoring baseline.
 
 ## Website updates
 
@@ -27,7 +26,7 @@ python3 _manual-source/rebuild.py --check-only
 python3 _manual-source/rebuild.py --output ../rebuilt-manual
 ```
 
-Pass `--php PATH` if needed. The offline wrapper restores the 44 source PNGs
+Pass `--php PATH` if needed. The offline wrapper restores source PNGs
 from this site's hashed image payloads, validates the source,
 rebuilds the site and checks every local HTML link, image and fragment.
 The output directory must not already exist. See the authoring-source README

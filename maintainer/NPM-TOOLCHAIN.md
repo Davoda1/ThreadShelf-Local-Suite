@@ -1,21 +1,26 @@
 # Managed npm toolchain
 
-Suite 1.4.5 builds use **Node.js 26.13.0 LTS** and an isolated, verified copy of
-**npm 12.2.2**. The bootstrap replaces complete upstream dependency packages:
-Undici **6.29.1**, glob **14.0.3**, minimatch **11.0.2**, path-scurry **3.0.0** and
-`@isaacs/nonrecursive-glob-match` **1.1.0**. npm still reports **12.2.2**. This
+Suite 1.5.0 builds use **Node.js 26.15.0 LTS** and an isolated, verified copy of
+**npm 12.2.3**. The bootstrap replaces complete upstream dependency packages:
+Undici **6.29.2**, glob **14.0.9**, minimatch **11.0.12**, path-scurry **3.0.3**,
+`@isaacs/nonrecursive-glob-match` **1.1.0** and tar **7.5.24**. npm still reports **12.2.3**. This
 managed profile is a local toolchain modification, not an official npm release.
 
-Official npm 12.2.2 already includes Undici 6.29.1. Its security regression is
-retained for both the pristine package and managed profile. The newer glob and
-minimatch packages carry fixes for GHSA-3g3m-2fjr-6pw4 and GHSA-g3hv-75wg-m249;
-their required dependencies are pinned alongside them. The application lockfiles
+Official npm 12.2.3 already includes Undici 6.29.1. The regression check exercises both
+the pristine and managed versions. The glob 14 line matches `@electron/asar`’s
+published dependency range. The managed profile updates tar, glob and minimatch
+to the latest compatible patches. On December 10, 2026 the npm registry reported 21 high
+and one moderate advisory for tar 7.5.24.
+The upstream tar 8 API returns Web Streams and a clean install test confirmed
+that it cannot serve npm 12.2.3’s pacote 22 Node-stream extractor. The latest
+stable pacote 22.0.2 still declares `tar: ^7.4.3`. This exposure
+applies to maintenance of package archives by the build tool. The application lockfiles
 and Electron's embedded runtime are independent of these build dependencies.
 No npm toolchain files enter desktop packages.
 
 ## Commands
 
-Select Node 26.13.0 first. From the repository root:
+Select Node 26.15.0 first. From the repository root:
 
 ```sh
 node tools/npm.mjs --report
@@ -38,7 +43,7 @@ the suite build helper and CI all use the same managed profile.
 Preparation downloads pinned official registry archives, verifies SHA-512
 integrity before extraction, and verifies the complete resulting file tree.
 It does not execute package lifecycle scripts, change global npm, or fall back
-to an unverified system copy. All six archive URLs and SHA-512 values are in
+to an unverified system copy. All seven archive URLs and SHA-512 values are in
 `apps/reader/scripts/npm-toolchain.mjs` and its identical Analytics copy.
 
 ## Exact upstream inputs
@@ -48,17 +53,18 @@ bytes, in addition to the pinned SHA-512 checks. They are not publisher signatur
 
 | Package | Version | Compressed bytes | SHA-256 |
 | --- | --- | ---: | --- |
-| npm | 12.2.2 | 3,069,597 | `07fecbf753e2c3bc10ebeb3e9ed8738f6a0cc1292998b79e2e9f1dd2a5525e0c` |
-| undici | 6.29.1 | 297,796 | `29c4b8e0b2d86cb8795571c1959012ce057a14ecfd34858335f47c31e770a04f` |
-| glob | 14.0.3 | 434,414 | `f936d47081e316874bcd0ad9ed38a4275c7a16f5dd3300917231e0030a0acd91` |
-| minimatch | 11.0.2 | 100,552 | `e118e9d9150e71820608ecf8e1f8681cd4414b1e9d123e9320c88b2af4371548` |
-| path-scurry | 3.0.0 | 103,785 | `28d5862f70595973f00d63bb219083d6ed7a28488685a73a1c3340ba55688675` |
+| npm | 12.2.3 | 3,072,353 | `fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897` |
+| undici | 6.29.2 | 299,286 | `34fa0efc6d579df3d7519bdcd17ada0d9f5dfe5f655b76481a2bd5c9e43e76fb` |
+| glob | 14.0.9 | 459,058 | `2496cc925f2b0e50b74b565ba97add36146ee3cf995c3e602f2a9e5a4333c0ba` |
+| minimatch | 11.0.12 | 126,366 | `f71e452f231d8f2530f6198aa88622753d3a34fbcac49a22a74d09275f80645a` |
+| path-scurry | 3.0.3 | 106,766 | `04c716229f6826ef24c96592d30a2433f0956bb8df9575ea06b3c8a3c5404157` |
 | @isaacs/nonrecursive-glob-match | 1.1.0 | 106,359 | `d8eab172188bcaa83b950160fcd7c0b9dc68f44f7c470660e5d7f4c8a437d658` |
+| tar | 7.5.24 | 472,688 | `c6720e7bb10839d1bc01261741b12ec0e5f46d16f15f5e5691ce6bae561d85f6` |
 
 ## Verification contract
 
-The managed package contains **2,101 regular files**. Its inventory fingerprint
-is `504d1c0eaa0621f2e644739ed26e2d7ce73b6bcd32b9a38788d0b58bbd2c740b`.
+The managed package contains **2,284 regular files**. Its inventory fingerprint
+is `9eda614a02eeed1aad512c72ad1ce454766c0c8b01ed43a91145611ea5a202a6`.
 It is SHA-256 over sorted UTF-8 records of relative path, NUL, byte length, NUL,
 file SHA-256 and newline. Unexpected files, missing files and symlinks fail the
 check. The metadata and command shims live outside this immutable package tree;

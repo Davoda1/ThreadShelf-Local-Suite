@@ -1,4 +1,4 @@
-/* ThreadShelf Local Alternative 1.4.7 — isolated archive rendering. */
+/* ThreadShelf Local Alternative — isolated archive rendering. */
 (function () {
   'use strict';
   const rich = window.TSARich;
@@ -35,10 +35,37 @@
     const dimensions = saved ? ` data-saved-raster-width="${saved.width}" data-saved-raster-height="${saved.height}"` : '';
     return `<span class="tsa-image-slot" role="group" aria-label="${escape(label)}" data-image-state="${url ? 'deferred' : 'missing'}"${dimensions}><span class="tsa-image-icon" aria-hidden="true">▧</span><span class="tsa-image-label">${escape(label)}</span>${url ? `<button type="button" data-load-image="${escape(url)}" data-image-alt="${escape(label)}" aria-label="Load image · ${escape(label)}" title="Load this image here from ${escape(host)}">Load image · ${escape(host)}</button>` : '<span class="tsa-image-note">Image not available in this export</span>'}</span>`;
   }
-  function savedAssetHtml(message) {
-    const saved = rich?.Assets?.normalizeSavedRasterAssets(message.assets) || {images: [], unavailable: false};
+  function savedAssetHtml(saved, message) {
     if (!saved.images.length && !saved.unavailable && !message.unavailableAssets) return '';
     return `<div class="tsa-saved-assets" role="group" aria-label="Saved images"><p class="tsa-saved-assets-label">${saved.images.length ? 'Images retained with this message' : 'Saved image attachment'}</p>${saved.images.map(asset => `<figure class="tsa-saved-asset">${imageSlot(asset.url, asset.label || 'Saved image', asset)}${asset.label ? `<figcaption>${escape(asset.label)}</figcaption>` : ''}</figure>`).join('')}${saved.unavailable || message.unavailableAssets ? imageSlot('', 'Saved image unavailable') : ''}</div>`;
+  }
+  function messageBody(message, query) {
+    let html = markdown(message.displayContent ?? message.content, message.richContext, message.role);
+    const saved = rich?.Assets?.normalizeSavedRasterAssets(message.assets) || {images: [], unavailable: false};
+    const hasBindings = saved.images.some(asset => asset.query || asset.refs?.length);
+    const context = message.richContext;
+    if (!hasBindings && !context?.imageGroups?.length && !context?.sourceList?.length) {
+      return highlight(html, query) + savedAssetHtml(saved, message);
+    }
+    const template = document.createElement('template');
+    template.innerHTML = html;
+    const makeSlot = (url, label, dimensions) => {
+      const slot = document.createElement('template');
+      slot.innerHTML = imageSlot(url, label || 'Saved image', dimensions);
+      return slot.content.firstElementChild;
+    };
+    if (hasBindings) {
+      const placed = rich.Renderer.placeBoundRichImages(template.content, saved.images,
+        asset => makeSlot(asset.url, asset.label, asset));
+      saved.images = saved.images.filter(asset => !placed.has(asset));
+    }
+    template.innerHTML = highlight(template.innerHTML, query) + savedAssetHtml(saved, message);
+    // Source pages stay ordinary links. Only the explicit image/thumbnail URL
+    // enters Alternative's own click-to-load/automatic image controller.
+    rich.Renderer.appendSavedMessageReferences(template.content, context,
+      asset => makeSlot(asset.contentUrl || asset.thumbnailUrl, asset.title), undefined,
+      {assistant: message.role === 'assistant', sourceText: message.content});
+    return template.innerHTML;
   }
   // A linked image is never an external-browser action. Split only the image
   // out of its link and retain neighboring linked text and inline formatting.
@@ -95,27 +122,101 @@
     if (branch.length) return branch.reverse();
     return Object.entries(mapping).filter(([,node]) => node?.message).map(([id,node]) => ({...node.message, source_message_id:node.message.id, source_node_id:id})).sort((a, b) => (a.create_time || 0) - (b.create_time || 0));
   }
+  // The display projection is limited to typed assistant data. Keep ordinary
+  // JSON examples literal, including examples with the same envelope keys.
+  function createThoughtReader(thread) {
+    const raw = thread.raw || thread;
+    const mapping = raw.mapping || raw.thread?.raw?.mapping;
+    let byId;
+    function original(entry, item) {
+      if (entry.content === item && typeof item === 'object') return entry;
+      const id = entry.source_message_id;
+      if (typeof id !== 'string' || !id || !mapping) return null;
+      if (typeof entry.source_node_id === 'string') {
+        const message = Object.hasOwn(mapping, entry.source_node_id) && mapping[entry.source_node_id]?.message;
+        return message?.id === id ? message : null;
+      }
+      if (!byId) {
+        byId = new Map();
+        const keys = Object.keys(mapping);
+        if (keys.length <= 20_000) for (const key of keys) {
+          const message = mapping[key]?.message;
+          if (typeof message?.id === 'string') byId.set(message.id, byId.has(message.id) ? null : message);
+        }
+      }
+      return byId.get(id);
+    }
+    return (entry, item, text, role) => {
+      if (!['assistant','reasoning'].includes(role) || text.length > 1024 * 1024) return null;
+      const message = original(entry, item);
+      if (!message || (message.author?.role || entry.source_role || entry.role) !== 'assistant') return null;
+      const body = message.content;
+      if (!body || typeof body !== 'object') return null;
+      let display;
+      if (body.content_type === 'reasoning_recap' && typeof body.content === 'string'
+          && Object.keys(body).every(key => key === 'content_type' || key === 'content')) {
+        display = body.content;
+      } else if (body.content_type === 'thoughts' && Array.isArray(body.thoughts) && body.thoughts.length <= 1024
+          && Object.keys(body).every(key => ['content_type','source_analysis_msg_id','thoughts'].includes(key))) {
+        const sections = [];
+        for (const thought of body.thoughts) {
+          if (!thought || typeof thought !== 'object' || Array.isArray(thought)
+              || !Object.keys(thought).every(key => ['chunks','content','finished','summary'].includes(key))
+              || (thought.content != null && typeof thought.content !== 'string')
+              || (thought.summary != null && typeof thought.summary !== 'string')
+              || (thought.finished != null && typeof thought.finished !== 'boolean')) return null;
+          const chunks = thought.chunks ?? [];
+          if (!Array.isArray(chunks) || chunks.length > 8192 || chunks.some(chunk => typeof chunk !== 'string')) return null;
+          const joined = chunks.join('');
+          if (thought.content && joined && joined !== thought.content) return null;
+          const passage = thought.content || joined;
+          if (passage.trim()) sections.push(passage);
+        }
+        display = sections.join('\n\n');
+      }
+      if (!display?.trim()) return null;
+      if (body === item || text === display) return display;
+      // A converted turn may contain a serialization of this exact native record.
+      // A transformed turn that disagrees with its native message stays literal.
+      try { return JSON.stringify(JSON.parse(text)) === JSON.stringify(body) ? display : null; }
+      catch { return null; }
+    };
+  }
   function normalize(thread = {}) {
+    const readThought = createThoughtReader(thread);
     let entries = Array.isArray(thread) ? thread : thread.turns || thread.messages;
     const raw = thread.raw || thread;
     const sequenceKnown = Array.isArray(entries) || !!(raw.current_node && raw.mapping?.[raw.current_node]);
     if (!Array.isArray(entries)) entries = rawMessages(thread);
-    const resolveContext = rich?.Context?.createRichContextResolver(thread.raw ? thread : {...thread, raw:thread}) || (() => ({}));
+    const source = thread.raw ? thread : {...thread, raw:thread};
+    const resolveContext = rich?.Context?.createRichContextResolver(source) || (() => ({}));
+    let findOriginal;
     const result = [];
     for (let index = 0; index < entries.length; index++) {
       const entry = typeof entries[index] === 'object' && entries[index] !== null ? entries[index] : {content: entries[index]};
       const fields = ['user', 'thinking', 'ai'].filter(key => entry[key] !== undefined && entry[key] !== null);
       const items = fields.length ? fields.map(key => ({role: key === 'user' ? 'user' : key === 'thinking' ? 'reasoning' : ['tool','system'].includes(entry.source_role) ? entry.source_role : 'assistant', content: entry[key]})) : [{role: entry.role || entry.author?.role || entry.source_role || 'assistant', content: entry.content ?? entry.text ?? ''}];
+      const context = resolveContext(entry);
+      const compound = items.length > 1 && typeof entry.source_message_id === 'string';
+      let ownerRole;
+      if (compound && rich?.Context?.createSavedMessageLookup) {
+        findOriginal ??= rich.Context.createSavedMessageLookup(source);
+        const original = findOriginal(entry);
+        ownerRole = original?.author?.role;
+        if (ownerRole === 'assistant' && (original.channel === 'analysis' ||
+            ['thoughts','reasoning_recap'].includes(original.content?.content_type))) ownerRole = 'reasoning';
+      }
       for (const [itemIndex, item] of items.entries()) {
         let role = String(item.role).toLowerCase();
         if (['thinking', 'analysis', 'reasoning'].includes(role) || (role === 'assistant' && (entry.channel || entry.metadata?.channel) === 'analysis')) role = 'reasoning';
         if (!Object.hasOwn(labels, role)) role = 'assistant';
         const content = textValue(item.content);
+        const displayContent = readThought(entry, item.content, content, role);
         const assets = itemIndex === items.length - 1 && Array.isArray(entry.assets) ? entry.assets : [];
         if (!content.trim() && !entry.model && !assets.length) continue;
         const createdAt = entry.createdAt ?? entry.created_at ?? entry.create_time ?? '';
         const turnIndex = Number.isSafeInteger(Number(entry.turnIndex ?? entry.turn_index)) ? Number(entry.turnIndex ?? entry.turn_index) : index;
-        result.push({id: `message-${result.length}`, role, content, originalJsonOnly:sequenceKnown && window.TSAVisibility?.originalJsonOnly(entry, content) === true, ...(assets.length ? {assets} : {}), model: String(entry.model || entry.metadata?.model_slug || ''), createdAt, turnIndex, sourceTurnPosition:index, richContext: resolveContext(entry)});
+        result.push({id: `message-${result.length}`, role:displayContent == null ? role : 'reasoning', content, ...(displayContent == null ? {} : {displayContent, sourceRole:role}), originalJsonOnly:sequenceKnown && window.TSAVisibility?.originalJsonOnly(entry, content) === true, ...(assets.length ? {assets} : {}), model: String(entry.model || entry.metadata?.model_slug || ''), createdAt, turnIndex, sourceTurnPosition:index, richContext: !compound || role === ownerRole ? context : {}});
       }
     }
     return result;
@@ -145,8 +246,10 @@
       const language = parsed?.language || codeLanguage(rawFence).toLowerCase();
       const label = parsed?.label || language;
       const reason = parsed?.reason || 'plain';
+      const explicitJson = rawFence.trim().toLowerCase() === 'json' &&
+        typeof token.raw === 'string' && /^ {0,3}(?:`{3,}|~{3,})/.test(token.raw);
       const html = parsed?.html ?? escape(source);
-      return `<div class="tsa-code-block" data-code-language="${escape(language)}" data-highlight="${escape(reason)}"${svgFence ? ` data-svg-fence="${escape(rawFence.trim())}"` : ''}${htmlFence ? ` data-html-fence="${escape(rawFence.trim())}"` : ''}><div class="tsa-code-toolbar"><span${rawFence ? ` title="Original fence: ${escape(rawFence)}"` : ''}>${escape(label)}</span><button type="button" data-copy-code aria-label="Copy ${escape(label)} code">Copy code</button></div><pre><code class="hljs language-${escape(language)}">${html}</code></pre></div>\n`;
+      return `<div class="tsa-code-block" data-code-language="${escape(language)}"${explicitJson ? ' data-saved-request-fence=""' : ''} data-highlight="${escape(reason)}"${svgFence ? ` data-svg-fence="${escape(rawFence.trim())}"` : ''}${htmlFence ? ` data-html-fence="${escape(rawFence.trim())}"` : ''}><div class="tsa-code-toolbar"><span${rawFence ? ` title="Original fence: ${escape(rawFence)}"` : ''}>${escape(label)}</span><button type="button" data-copy-code aria-label="Copy ${escape(label)} code">Copy code</button></div><pre><code class="hljs language-${escape(language)}">${html}</code></pre></div>\n`;
     };
     renderer.link = function (token) {
       const label = this.parser.parseInline(token.tokens || []);
@@ -162,7 +265,7 @@
     const template = document.createElement('template'); template.innerHTML = html;
     const allowed = new Set(['P','BR','HR','H1','H2','H3','H4','H5','H6','BLOCKQUOTE','UL','OL','LI','STRONG','B','EM','I','DEL','S','CODE','PRE','A','TABLE','THEAD','TBODY','TFOOT','TR','TH','TD','SPAN','DIV','SUP','SUB','KBD','BUTTON','INPUT']);
     for (const tag of window.TSASafeHtml?.SAFE_HTML_TAGS || []) allowed.add(tag.toUpperCase());
-    const attributes = new Set(['class','title','href','target','rel','align','start','colspan','rowspan','type','disabled','checked','role','aria-label','data-code-language','data-highlight','data-svg-fence','data-html-fence','data-copy-code','data-load-image','data-image-alt','data-image-state']);
+    const attributes = new Set(['class','title','href','target','rel','align','start','colspan','rowspan','type','disabled','checked','role','aria-label','data-code-language','data-highlight','data-svg-fence','data-html-fence','data-saved-request-fence','data-copy-code','data-load-image','data-image-alt','data-image-state']);
     for (const element of [...template.content.querySelectorAll('*')]) {
       if (!allowed.has(element.tagName)) { element.replaceWith(document.createTextNode(element.textContent || '')); continue; }
       for (const attr of [...element.attributes]) {
@@ -185,6 +288,9 @@
     template.content.querySelectorAll('table').forEach(table => { const div = document.createElement('div'); div.className='tsa-table-scroll'; div.tabIndex=0; div.setAttribute('role','region'); div.setAttribute('aria-label','Scrollable table'); table.replaceWith(div); div.append(table); });
     unlinkImages(template.content);
     return template.innerHTML;
+  }
+  function renderCode(text, lang) {
+    return renderer ? sanitize(renderer.code({text, lang})) : `<pre><code>${escape(text)}</code></pre>`;
   }
   function basicMarkdown(text) {
     if (!renderer) return `<pre class="tsa-plain-fallback">${escape(text)}</pre>`;
@@ -209,9 +315,9 @@
     if (value.length > 2 * 1024 * 1024) return `<pre class="tsa-plain-fallback">${escape(value)}</pre>`;
     try {
       if (rich) {
-        const prepared = rich.Parser.prepareRichMarkdown(value);
+        const prepared = rich.Parser.prepareRichMarkdown(value, {preserveRejected: true});
         if (prepared.literalOnly) return `<pre class="tsa-plain-fallback">${escape(value)}</pre>`;
-        return rich.Renderer.renderRichHtml(basicMarkdown(prepared.content),prepared.records,{renderMarkdown:basicMarkdown,context});
+        return rich.Renderer.renderRichHtml(basicMarkdown(prepared.content),prepared.records,{renderMarkdown:basicMarkdown,renderCode,context});
       }
       return basicMarkdown(value);
     } catch { return basicMarkdown(value); }
@@ -292,31 +398,90 @@
     const providerLabel=({chatgpt:'ChatGPT',openai:'ChatGPT',claude:'Claude',anthropic:'Claude'})[String(thread?.provider||'').toLowerCase()]||'Assistant';
     const metricMessages=window.TSAVisibility?.visibleMessages(normalized,false)||normalized;
     const metrics={messages:metricMessages.length,user:0,assistant:0,reasoning:0,tool:0,system:0,words:0,characters:0,readingMinutes:0};
-    for(const message of metricMessages){metrics[message.role]++;metrics.words+=words(message.content);metrics.characters+=message.content.length;}
+    for(const message of metricMessages){metrics[message.role]++;const shown=message.displayContent ?? message.content;metrics.words+=words(shown);metrics.characters+=shown.length;}
     const outline=[];
     const html=messages.map((message,index)=>{
       if(message.role==='user')outline.push({id:message.id,label:summary(message.content)||`Prompt ${outline.length+1}`,index,role:message.role});
-      const key=`${run}-${index}`;sources.set(key,message.content);
+      const key=`${run}-${index}`;sources.set(key,message);
       const createdTime=window.TSAVisibility.timestampMillis(message.createdAt),date=createdTime===null?null:new Date(createdTime); const time=date ? `<time datetime="${escape(date.toISOString())}" title="${escape(date.toLocaleString())}">${escape(date.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}))}</time>` : '';
       const label=message.role==='assistant'?providerLabel:labels[message.role];
       const header=`<div class="tsa-message-meta"><span class="tsa-role">${label}</span>${message.model ? `<span class="tsa-model">${escape(message.model)}</span>` : ''}${time}<button type="button" class="tsa-copy-message" data-copy-message aria-label="Copy ${label.toLowerCase()} message">Copy</button></div>`;
-      const body=`<div class="message-content">${highlight(markdown(message.content,message.richContext,message.role),options.query)}${savedAssetHtml(message)}</div>`;
+      const body=`<div class="message-content">${messageBody(message,options.query)}</div>`;
       const fold=['reasoning','tool','system'].includes(message.role);
-      return `<article id="${message.id}" class="tsa-message message tsa-${message.role}" data-role="${message.role}" data-turn-index="${message.turnIndex}" data-message-index="${index}" data-source-key="${key}" tabindex="-1">${header}${fold ? `<details class="tsa-message-details"${message.role==='reasoning'&&options.showReasoning?' open':''}><summary>${message.role==='reasoning'?'Reasoning notes':'Saved '+labels[message.role].toLowerCase()+' message'}<span>${words(message.content).toLocaleString()} words</span></summary>${body}</details>`:body}</article>`;
+      return `<article id="${message.id}" class="tsa-message message tsa-${message.role}" data-role="${message.role}" data-turn-index="${message.turnIndex}" data-message-index="${index}" data-source-key="${key}" tabindex="-1">${header}${fold ? `<details class="tsa-message-details"${message.role==='reasoning'&&options.showReasoning?' open':''}><summary>${message.role==='reasoning'?'Reasoning notes':'Saved '+labels[message.role].toLowerCase()+' message'}<span>${words(message.displayContent ?? message.content).toLocaleString()} words</span></summary>${body}</details>`:body}</article>`;
     }).join('');
     metrics.readingMinutes=metrics.words?Math.max(1,Math.ceil(metrics.words/220)):0;
     return {html:html||'<p class="tsa-empty-thread">This conversation has no readable messages.</p>',outline,metrics,messages};
   }
-  function plainText(thread) { return normalize(thread).map(message=>`${labels[message.role]}${message.model?' · '+message.model:''}\n\n${message.content}`).join('\n\n────────────────────\n\n'); }
+  function plainText(thread) { return normalize(thread).map(message=>`${labels[message.sourceRole ?? message.role]}${message.model?' · '+message.model:''}\n\n${message.content}`).join('\n\n────────────────────\n\n'); }
   async function clipboard(text, custom) {
     if(custom) return custom(text);
     if(navigator.clipboard?.writeText) {try{return await navigator.clipboard.writeText(text);}catch{}}
     const previous=document.activeElement;const textarea=document.createElement('textarea');textarea.value=text;textarea.style.cssText='position:fixed;left:-10000px;top:0';document.body.append(textarea);textarea.select();const ok=document.execCommand('copy');textarea.remove();previous?.focus?.();if(!ok)throw new Error('Copy unavailable');
   }
   function status(button,text) { const before=button.textContent;button.textContent=text;setTimeout(()=>{if(button.isConnected)button.textContent=before;},1400); }
+  // Some Mermaid diagram types emit HTML labels even with htmlLabels disabled.
+  // Keep the generated box coordinates and visible text in the SVG namespace.
+  function replaceDiagramLabels(root) {
+    const boxes = root.querySelectorAll('foreignObject');
+    if (!boxes.length) return;
+    const svgNamespace = 'http://www.w3.org/2000/svg';
+    const context = document.createElement('canvas').getContext('2d');
+    for (const box of boxes) {
+      const [x, y, width, height] = ['x', 'y', 'width', 'height'].map(key => Number(box.getAttribute(key)));
+      if (![x, y, width, height].every(Number.isFinite) || width <= 0 || height <= 0) {
+        box.remove();
+        continue;
+      }
+      const label = box.cloneNode(true);
+      for (const node of label.querySelectorAll('style,template')) node.remove();
+      for (const node of label.querySelectorAll('br')) node.replaceWith('\n');
+      for (const node of label.querySelectorAll('p,div,li')) node.append('\n');
+      const paragraphs = label.textContent.split('\n').map(value => value.trim()).filter(Boolean);
+      if (!paragraphs.length) { box.remove(); continue; }
+      const weight = label.querySelector('b,strong') ? 'bold' : 'normal';
+      const size = 16;
+      if (context) context.font = weight + ' ' + size + 'px sans-serif';
+      const measure = value => context ? context.measureText(value).width : value.length * size * 0.55;
+      const lines = [];
+      for (const paragraph of paragraphs) {
+        let line = '';
+        for (const word of paragraph.split(/\s+/)) {
+          const next = line ? line + ' ' + word : word;
+          if (line && measure(next) > width) {
+            lines.push(line);
+            line = word;
+          } else line = next;
+        }
+        lines.push(line);
+      }
+      const lineHeight = Math.min(size * 1.2, height / lines.length);
+      const fontSize = Math.min(size, lineHeight / 1.2);
+      const text = document.createElementNS(svgNamespace, 'text');
+      text.setAttribute('font-family', 'sans-serif');
+      text.setAttribute('font-size', String(fontSize));
+      text.setAttribute('font-weight', weight);
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('dominant-baseline', 'central');
+      for (const [index, line] of lines.entries()) {
+        const span = document.createElementNS(svgNamespace, 'tspan');
+        span.setAttribute('x', String(x + width / 2));
+        span.setAttribute('y', String(y + height / 2 + (index - (lines.length - 1) / 2) * lineHeight));
+        if (measure(line) * fontSize / size > width) {
+          span.setAttribute('textLength', String(width));
+          span.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+        }
+        span.textContent = line;
+        text.append(span);
+      }
+      box.replaceWith(text);
+    }
+  }
+
   function sanitizeDiagram(svg) {
     const template=document.createElement('template');template.innerHTML=svg;
-    for(const element of template.content.querySelectorAll('script,foreignObject,iframe,object,embed'))element.remove();
+    for(const element of template.content.querySelectorAll('script,iframe,object,embed'))element.remove();
+    replaceDiagramLabels(template.content);
     for(const style of template.content.querySelectorAll('style')) { if(/@import|@font-face|\\/i.test(style.textContent)) style.remove(); else style.textContent=style.textContent.replace(/url\s*\([^)]*\)/gi,'none'); }
     for(const element of template.content.querySelectorAll('*'))for(const attr of [...element.attributes])if(/^on/i.test(attr.name)||(/^(href|xlink:href)$/i.test(attr.name)&&!attr.value.startsWith('#')))element.removeAttribute(attr.name);
     return template.innerHTML;
@@ -586,18 +751,23 @@
     // outside this slot rather than its own hidden label/loading control.
     const beside=node=>node===wrapper?false:node.nodeType===3?Boolean(node.textContent.trim()):[...node.childNodes].some(beside);
     const proseBeside=paragraph&&[...paragraph.childNodes].some(node=>node!==wrapper&&(node.nodeType===3?node.textContent.trim():node.textContent.trim()||node.querySelector?.('.tsa-image-slot')));
-    const compact=Boolean(wrapper.closest('td,th,.rich-row')||proseBeside);
+    const compact=Boolean(wrapper.closest('td,th,.rich-row,.rich-saved-image-frame')||proseBeside);
     wrapper.dataset.imageDesign=compact?'compact':'wide';
     // Keep the existing fallback design unchanged; this refined context affects only
     // successfully loaded pixels and their responsive size.
-    wrapper.dataset.imageSize=wrapper.closest('td,th,.rich-row')||(paragraph&&beside(paragraph))?'compact':'wide';
+    wrapper.dataset.imageSize=wrapper.closest('td,th,.rich-row,.rich-saved-image-frame')||(paragraph&&beside(paragraph))?'compact':'wide';
     const original=[...wrapper.childNodes];
     const image=doc.createElement('img');image.className='tsa-image-content';image.alt=alt;image.decoding='async';image.referrerPolicy='no-referrer';image.draggable=false;image.hidden=true;
     const loading=doc.createElement('span');loading.className='tsa-image-note';loading.textContent='Loading image…';loading.setAttribute('role','status');loading.hidden=true;
-    const fallback=doc.createElement('span');fallback.className='tsa-image-failure';fallback.setAttribute('role','img');fallback.setAttribute('aria-label',['Image unavailable',alt].filter(Boolean).join(' · '));fallback.hidden=true;
+    const retryable=Boolean(wrapper.closest('.rich-saved-image-frame'));
+    const fallback=doc.createElement(retryable?'button':'span');
+    fallback.className='tsa-image-failure';fallback.hidden=true;
+    if(retryable){fallback.type='button';fallback.dataset.retryImage='';}
+    else fallback.setAttribute('role','img');
+    fallback.setAttribute('aria-label',[retryable?'Retry image':'Image unavailable',alt].filter(Boolean).join(' · '));
     const failureCopy=doc.createElement('span');failureCopy.className='tsa-image-failure-copy';
     const failureLabel=doc.createElement('strong');failureLabel.textContent='Image unavailable';
-    const failureDetail=doc.createElement('span');failureDetail.textContent='The image could not be loaded.';
+    const failureDetail=doc.createElement('span');failureDetail.textContent=retryable?'Retry image':'The image could not be loaded.';
     failureCopy.append(failureLabel,failureDetail);fallback.append(failedImageArt(doc,compact),failureCopy);
     wrapper.append(image,loading,fallback);
     let state='deferred',mode='click',manual=false,disposed=false;
@@ -620,7 +790,8 @@
     };
     const cancel=()=>{image.removeAttribute('src');};
     const start=activated=>{
-      if(disposed||state!=='deferred')return;
+      if(disposed || (state!=='deferred' && !(activated && retryable && state==='failed')))return;
+      if(state==='failed')image.removeAttribute('src');
       manual=activated;state='loading';image.loading=manual||/^data:/i.test(source)?'eager':'lazy';
       image.src=source;paint();if(image.complete)settle();
     };
@@ -677,7 +848,15 @@
     const queueDiagrams=()=>{diagramQueue=diagramQueue.catch(()=>{}).then(()=>diagrams(container,alive));return diagramQueue;};
     const localSources=new Map();container.querySelectorAll('[data-source-key]').forEach(element=>{const key=element.dataset.sourceKey;if(sources.has(key))localSources.set(key,sources.get(key));});
     const disposeCharts=rich?.Interactions?.mountChartInteractions(container);
-    const disposeWidgets=rich?.Renderer?.mountLocalWidgetInteractions(container,{renderMarkdown:basicMarkdown});
+    const disposeWidgets=rich?.Renderer?.mountLocalWidgetInteractions(container,{
+      renderMarkdown:basicMarkdown,
+      renderCode,
+      context:widget=>localSources.get(widget.closest('[data-source-key]')?.dataset.sourceKey)?.richContext || {},
+      copyText:async text=>{
+        const copied=await clipboard(text,options.copy);
+        if(copied===false)throw new Error('Clipboard access was denied.');
+      },
+    });
     unlinkImages(container);
     container.querySelectorAll('.tsa-code-block').forEach(block=>{
       codePresentationOptions.set(block,{codeWrap:options.codeWrap===true,codeLineNumbers:options.codeLineNumbers===true});
@@ -695,7 +874,7 @@
       const image=target?.closest('.tsa-image-slot');
       if(!image||!container.contains(image))return;
       event.preventDefault();event.stopPropagation();
-      if(eventName==='click'&&target.closest('[data-load-image]')) imageControllers.get(image)?.start(true);
+      if(eventName==='click'&&target.closest('[data-load-image],[data-retry-image]')) imageControllers.get(image)?.start(true);
     },{signal:controller.signal,capture:true});
     container.addEventListener('click',async event=>{
       const target=event.target instanceof Element?event.target:null;if(!target)return;
@@ -707,7 +886,7 @@
       const copy=target.closest('[data-copy-code],[data-copy-message],[data-copy-repaired]');
       if(copy&&container.contains(copy)){
         event.preventDefault();const block=copy.closest('.tsa-code-block'),state=mermaidStates.get(block);
-        const text=copy.hasAttribute('data-copy-repaired')?state?.repaired||'':copy.hasAttribute('data-copy-code')?state?.original??block?.querySelector('code')?.dataset.originalCode??block?.querySelector('code')?.textContent??'':localSources.get(copy.closest('[data-source-key]')?.dataset.sourceKey)||'';
+        const text=copy.hasAttribute('data-copy-repaired')?state?.repaired||'':copy.hasAttribute('data-copy-code')?state?.original??block?.querySelector('code')?.dataset.originalCode??block?.querySelector('code')?.textContent??'':localSources.get(copy.closest('[data-source-key]')?.dataset.sourceKey)?.content||'';
         try{await clipboard(text,options.copy);status(copy,'Copied');}catch{status(copy,'Copy failed');}return;
       }
       const link=target.closest('a[href]');if(link&&container.contains(link)){const url=safeUrl(link.getAttribute('href'));event.preventDefault();if(!url)return;if(options.openExternal){try{await options.openExternal(url);}catch{link.title='Could not open this link';}}else window.open(url,'_blank','noopener,noreferrer');}

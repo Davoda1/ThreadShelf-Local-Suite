@@ -16,7 +16,7 @@
   },
   {
     "name": "@huggingface/transformers",
-    "version": "4.3.2",
+    "version": "4.3.2+threadshelf.onnx.1.31.1",
     "license": "Apache-2.0",
     "repository": {
       "type": "git",
@@ -180,7 +180,7 @@
   },
   {
     "name": "entities",
-    "version": "8.1.0",
+    "version": "9.0.0",
     "license": "BSD-2-Clause",
     "repository": {
       "type": "git",
@@ -285,7 +285,7 @@
   },
   {
     "name": "marked",
-    "version": "18.1.2",
+    "version": "18.4.1",
     "license": "MIT",
     "repository": {
       "type": "git",
@@ -336,7 +336,7 @@
   },
   {
     "name": "parse5",
-    "version": "8.0.1",
+    "version": "8.1.1",
     "license": "MIT",
     "repository": {
       "type": "git",

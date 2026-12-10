@@ -1,10 +1,12 @@
 # ThreadShelf Local Reader
 
-**Public edition 1.4.7 · Windows x64 and GNU/Linux amd64**
+**Public edition 1.5.0 · Windows x64 and GNU/Linux amd64**
 
 An independent desktop archive and reader for exported AI conversations, with optional read access to a ThreadShelf server. Original exported messages remain available while the reading interface adds Markdown, code highlighting, mathematics, diagrams, supported rich content, saved reading and local search.
 
 Part of [ThreadShelf Local Suite](https://github.com/Davoda1/ThreadShelf-Local-Suite). The original [ThreadShelf project](https://github.com/ChrystianSchutz/ThreadShelf) provides the optional server. See the suite's illustrated Gopher manual for the full user guide.
+
+Version 1.5.0 adds conversation image carousels and export-viewer icons. Analytics 1.5.0 can capture the Reader archive read-only. The built-in multilingual search keeps its model and index identity when opening a verified 1.4.7 cache.
 
 Version 1.4.7 improves archived ChatGPT rendering, adds visual hiding of intermediate JSON-only responses, and introduces a collapsible conversation header. Existing storage, runtime and dependency versions remain compatible.
 
@@ -16,9 +18,9 @@ The reader uses bundled MathJax 4.1.3 with compatibility settings that preserve 
 
 ## Install
 
-- **Windows:** Extract `ThreadShelf-Local-Reader-1.4.7-Windows-x64-Portable.zip` and run `ThreadShelf Local Reader.exe` at the extraction root. Keep all accompanying files together.
-- **Linux portable:** Extract `ThreadShelf-Local-Reader-1.4.7-Linux-amd64.tar.gz` and run the root `threadshelf-local-reader` native executable. Preserve its adjacent runtime files and executable permissions.
-- **Debian/Ubuntu:** Install `threadshelf-local-reader_1.4.7_amd64.deb` using your package manager or `sudo apt install ./threadshelf-local-reader_1.4.7_amd64.deb`. Launch it from the application menu.
+- **Windows:** Extract `ThreadShelf-Local-Reader-1.5.0-Windows-x64-Portable.zip` and run `ThreadShelf Local Reader.exe` at the extraction root. Keep all accompanying files together.
+- **Linux portable:** Extract `ThreadShelf-Local-Reader-1.5.0-Linux-amd64.tar.gz` and run the root `threadshelf-local-reader` native executable. Preserve its adjacent runtime files and executable permissions.
+- **Debian/Ubuntu:** Install `threadshelf-local-reader_1.5.0_amd64.deb` using your package manager or `sudo apt install ./threadshelf-local-reader_1.5.0_amd64.deb`. Launch it from the application menu.
 
 The distributions include their Electron runtime. Users do not need Node.js, npm, Python or a GPU for the bundled voices. Windows executables are unsigned. Linux requires the desktop libraries listed by the DEB; use the DEB where distribution sandbox policies prevent the portable application from starting. Do not disable the sandbox for ordinary use.
 
@@ -88,9 +90,9 @@ Import and export actions use explicit file selection. Remote model setup and se
 
 ## Build from source
 
-Pinned release tools: **Node.js 26.13.1 LTS**, **Electron 45.3.0**, and an isolated managed copy of **npm 12.2.2** with its bundled Undici replaced by the complete official **6.29.1** package. The helper verifies pinned archive integrity and the resulting files before use. This is a documented local modification of npm, not an official patched npm release, and does not change global npm. See [Toolchain](docs/Toolchain.md).
+Pinned release tools: **Node.js 26.15.0 LTS**, **Electron 45.7.0**, and an isolated managed copy of **npm 12.2.3** with its bundled Undici replaced by the complete official **6.29.2** package. The helper verifies pinned archive integrity and the resulting files before use. This is a documented local modification of npm, not an official patched npm release, and does not change global npm. See [Toolchain](docs/Toolchain.md).
 
-Reader pins `onnxruntime-web`, `onnxruntime-node` and `onnxruntime-common` to stable **1.31.1**. Transformers 4.3.2 uses its supplied source entry with those external dependencies. See [ONNX source and build details](licenses/ONNX-SOURCE-ACCESS.md).
+Reader pins `onnxruntime-web`, `onnxruntime-node` and `onnxruntime-common` to stable **1.31.1**. The reproducible Transformers 4.3.2 integration loads its privacy-checked source entry with those external dependencies. See [ONNX source and build details](licenses/ONNX-SOURCE-ACCESS.md).
 
 Run these commands from the Reader application directory in a source checkout or source archive. The build helper is included in source distributions; packaged desktop applications do not include it or require npm.
 

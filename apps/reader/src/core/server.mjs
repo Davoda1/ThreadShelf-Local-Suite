@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { normalizeServerUrl } from './state.mjs';
+import { serverChatGPTIdentity } from './conversation-identity.mjs';
 
 export const serverIdentity=(serverUrl,item)=>({kind:'threadshelf',serverUrl:normalizeServerUrl(serverUrl),collection:String(item.collection),sourceFile:String(item.sourceFile),conversationKey:String(item.conversationKey??'')});
 export const remoteId=(url,item)=>'server:'+createHash('sha256').update(JSON.stringify(serverIdentity(url,item))).digest('hex');
@@ -105,7 +106,16 @@ export class ThreadShelfClient {
     if(typeof item.collection!=='string'||typeof item.sourceFile!=='string')throw new Error('A server conversation needs its collection and complete source identity.');
     const r=await this.get('api/thread',{collection:item.collection,sourceFile:item.sourceFile,conversationKey:item.conversationKey??''});
     if(!Array.isArray(r.turns))throw new Error('ThreadShelf returned an invalid thread.');
-    return {...item,...r,id:remoteId(this.url,item),collection:item.collection,provider:r.provider||item.provider,sourceFile:item.sourceFile,conversationKey:item.conversationKey??r.conversationKey??'',turnCount:r.turns.length,sourceIdentity:serverIdentity(this.url,item)};
+    const sourceIdentity=serverIdentity(this.url,item);
+    const originalKey=r.sourceIdentity?.originalConversationKey;
+    // Preserve the pre-ZIP key when it differs. Ordinary copies already carry
+    // that key, and keep their existing representation and content fingerprint.
+    const provider=r.provider||item.provider;
+    if(typeof originalKey==='string'&&originalKey&&originalKey!==sourceIdentity.conversationKey){
+      const identityWithHint={...sourceIdentity,originalConversationKey:originalKey};
+      if(serverChatGPTIdentity({provider,raw:r.raw,sourceIdentity:identityWithHint}))sourceIdentity.originalConversationKey=originalKey;
+    }
+    return {...item,...r,id:remoteId(this.url,item),collection:item.collection,provider,sourceFile:item.sourceFile,conversationKey:item.conversationKey??r.conversationKey??'',turnCount:r.turns.length,sourceIdentity};
   }
   async search({q,collection='all',searchMode='keyword',provider,role,limit=50}){
     if(!['keyword','semantic'].includes(searchMode))throw new Error('ThreadShelf Server supports text and semantic search. Use the conversation filter to search titles.');

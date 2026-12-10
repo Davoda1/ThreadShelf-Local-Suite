@@ -1,4 +1,16 @@
-# Local Analytics 1.4.5 — screenshot guide
+# Local Analytics — screenshot guide
+
+## Public 1.5.0
+
+Analytics overview with response and conversation statistics calculated from the bundled synthetic collection.
+
+![ThreadShelf Local Analytics 1.5.0. Analytics overview with response and conversation statistics calculated from the bundled synthetic collection.](../Images/analytics-150-overview.png)
+
+Analytics shows the responses contributing to a selected overview result.
+
+![ThreadShelf Local Analytics 1.5.0. Analytics shows the responses contributing to a selected overview result.](../Images/analytics-150-response-evidence.png)
+
+## Historical native captures · 1.4.5
 
 These screenshots show the public **Local Analytics 1.4.5** native Linux interface using an Analytics-owned snapshot of the bundled 43-conversation synthetic fixture. The actual backend and analysis workers produce the displayed reports. Twelve images are 1600 × 1000; the compact example is 680 × 540, all at 100% zoom. Analytics has no Text-to-Speech settings.
 

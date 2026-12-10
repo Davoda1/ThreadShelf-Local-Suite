@@ -38,20 +38,15 @@ package and dependency notices with redistributed copies.
 
 ## Transformers integration
 
-Reader retains unchanged Transformers.js **4.3.2** source and its Apache-2.0
-license. Reader's `src/core/transformers-runtime.mjs` checks that version and
-loads the upstream `src/transformers.js` entry, whose ONNX imports resolve to
-the external packages pinned to 1.31.1. The packager omits only the unused
-Transformers `dist` directory because those prebuilt bundles embed an older
-ONNX Web runtime. Upstream source, package metadata and notices remain intact.
-
-Transformers 4.3.2's original package metadata still declares native 1.30.0
-and a Web development build. Reader intentionally overrides those dependency
-constraints in its own lockfile. This is a locally tested integration, not an
-upstream certification of this particular version combination. The original
-constraint strings do not describe the ONNX packages installed in Reader.
-Compatibility and package validation must cover the source adapter, real
-native inference and the Web/WASM fallback after any future update.
+Reader uses the local Apache-2.0 integration build
+`4.3.2+threadshelf.onnx.1.31.1`. The verified upstream sources and types,
+license, file hashes, deterministic build recipe and local npm archive are
+included under `vendor/transformers` in the source distribution. Three
+reconstructed entry bundles externalize the stable Node, Web and Common ONNX
+packages at 1.31.1. Each bundle and the source entry omit version and CI metadata
+from model downloads. The desktop source adapter checks the package version and
+request-header implementation before loading `src/transformers.js`. The native
+packages omit the unused bundles and preserve the source, license and types.
 
 ## Native telemetry control
 

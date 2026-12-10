@@ -1,0 +1,86 @@
+{
+  "version": "1.5.0",
+  "applications": [
+    {
+      "app": "ThreadShelf Local Reader",
+      "version": "1.5.0",
+      "source": "ThreadShelf-Local-Reader-1.5.0-Preview.html",
+      "sourceSha256": "6be19a77ac6ce83d01dd6d1512d462e511f9f876802931f29dacdbfe83587f1d",
+      "browser": "Chrome for Testing headless shell 160.0.8195.19",
+      "method": "Unaltered 1440 × 1000 screenshot of the compiled public Preview with its synthetic local data. Browser profile isolated, timezone UTC, zoom 100%.",
+      "offline": true,
+      "externalRequests": 0,
+      "pageErrors": 0,
+      "captures": [
+        {
+          "file": "reader-150-compact-reading.png",
+          "caption": "Reader displays a conversation with the compact header above the messages.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "9bb246b19085f639610b0485758cde4c39f6d7693fafdba7436111d7eebc30e4"
+        },
+        {
+          "file": "reader-150-rich-layout.png",
+          "caption": "Reader shows a saved bar chart with labelled category totals and a disclosure for the exact values.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "f338c4ab5b7d4f1bb6055905d6c61d16341beb3034f776830836ae4dfdf65f4f"
+        }
+      ]
+    },
+    {
+      "app": "ThreadShelf Local Alternative",
+      "version": "1.5.0",
+      "source": "ThreadShelf-Local-Alternative-1.5.0-Demo.html",
+      "sourceSha256": "1b1aec1722a4a4ad37589afd0d853c6814aeabb86b23dcc0763c3c30c5378371",
+      "browser": "Chrome for Testing headless shell 160.0.8195.19",
+      "method": "Unaltered 1440 × 1000 screenshot of the compiled public Demo with its synthetic local data. Browser profile isolated, timezone UTC, zoom 100%.",
+      "offline": true,
+      "externalRequests": 0,
+      "pageErrors": 0,
+      "captures": [
+        {
+          "file": "alternative-150-field-kit.png",
+          "caption": "Alternative displays the notebook’s field-kit layout and session checklist.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "5d37ef9519879e378f8bf08011f4e1db348537ce6b5345d76291d6e6164bca63"
+        },
+        {
+          "file": "alternative-150-survey.png",
+          "caption": "Alternative displays survey intervals, coverage and schedule from its diagram notebook.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "86295202a739c79088deee5abda2fcce32a9df9d384d8fb06819916567f53d04"
+        }
+      ]
+    },
+    {
+      "app": "ThreadShelf Local Analytics",
+      "version": "1.5.0",
+      "source": "ThreadShelf-Local-Analytics-1.5.0-Preview.html",
+      "sourceSha256": "7cb5a385b3ea98c9e5a1bf916768d0d9346c678a197303011b4267e782f49cf8",
+      "browser": "Chrome for Testing headless shell 160.0.8195.19",
+      "method": "Unaltered 1440 × 1000 screenshot of the compiled public Preview with its synthetic local data. Browser profile isolated, timezone UTC, zoom 100%.",
+      "offline": true,
+      "externalRequests": 0,
+      "pageErrors": 0,
+      "captures": [
+        {
+          "file": "analytics-150-overview.png",
+          "caption": "Analytics overview with response and conversation statistics calculated from the bundled synthetic collection.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "1f41a7ab4e07b2d9ca9ddae048fbcd05ee04adb684daaa9730ad6dd62e5770e3"
+        },
+        {
+          "file": "analytics-150-response-evidence.png",
+          "caption": "Analytics shows the responses contributing to a selected overview result.",
+          "width": 1440,
+          "height": 1000,
+          "sha256": "b7a8180cd26b81eee4cb6eab2d7a8e33e396a32726b9c79182a9b648fdd34643"
+        }
+      ]
+    }
+  ]
+}

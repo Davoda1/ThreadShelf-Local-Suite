@@ -1,8 +1,8 @@
 diff --git a/include/platform/autogen/FeaturesGL_autogen.h b/include/platform/autogen/FeaturesGL_autogen.h
-index 572c11c..3372903 100644
+index 572c11c..27d73b0 100644
 --- a/include/platform/autogen/FeaturesGL_autogen.h
 +++ b/include/platform/autogen/FeaturesGL_autogen.h
-@@ -800,6 +800,11 @@
+@@ -800,6 +800,18 @@
          &members,
      };
  
@@ -11,14 +11,21 @@ index 572c11c..3372903 100644
 +        FeatureCategory::OpenGLWorkarounds,
 +        &members,
 +    };
++
++    FeatureInfo doubleClearForRobustInit = {
++        "doubleClearForRobustInit",
++        FeatureCategory::OpenGLWorkarounds,
++        &members,
++    };
++
  };
  
  inline FeaturesGL::FeaturesGL()  = default;
 diff --git a/include/platform/gl_features.json b/include/platform/gl_features.json
-index 6557442..4a0c15e 100644
+index 6557442..2e6115f 100644
 --- a/include/platform/gl_features.json
 +++ b/include/platform/gl_features.json
-@@ -1054,6 +1054,15 @@
+@@ -1054,6 +1054,23 @@
                  "For non-power-of-two textures, upload via TexSubImage2D instead of TexImage2D when uploading client-side data."
              ],
              "issue": "http://crbug.com/553172761"
@@ -31,14 +38,295 @@ index 6557442..4a0c15e 100644
 +                "destination texture to work around driver bugs."
 +            ],
 +            "issue": "https://crbug.com/552672183"
++        },
++        {
++            "name": "double_clear_for_robust_init",
++            "category": "Workarounds",
++            "description": [
++                "Issue a two-step clear with distinct values during robust resource init to prevent value-collision driver clear-dedup elision on invalidate."
++            ],
++            "issue": "http://crbug.com/550489336"
          }
      ]
  }
+diff --git a/src/compiler/translator/Compiler.cpp b/src/compiler/translator/Compiler.cpp
+index adf87da..ea0b75c 100644
+--- a/src/compiler/translator/Compiler.cpp
++++ b/src/compiler/translator/Compiler.cpp
+@@ -1063,14 +1063,6 @@
+         }
+     }
+ 
+-    if (compileOptions.avoidComplexExpressionsInStructConstructor)
+-    {
+-        if (!WrapStructConstructors(this, root, &mSymbolTable))
+-        {
+-            return false;
+-        }
+-    }
+-
+     if (compileOptions.clampIndirectArrayBounds)
+     {
+         if (!ClampIndirectIndices(this, root, &mSymbolTable, mExtensionBehavior))
+@@ -1156,6 +1148,15 @@
+         }
+     }
+ 
++    if (compileOptions.avoidComplexExpressionsInStructConstructor)
++    {
++        // Must run after InitializeUninitializedLocals, as that would introduce struct constructors
++        if (!WrapStructConstructors(this, root, &mSymbolTable))
++        {
++            return false;
++        }
++    }
++
+     if (compileOptions.clampPointSize)
+     {
+         if (!ClampPointSize(this, root, mResources.MinPointSize, mResources.MaxPointSize,
+diff --git a/src/libANGLE/renderer/gl/BlitGL.cpp b/src/libANGLE/renderer/gl/BlitGL.cpp
+index 216a40e..aeeb78b 100644
+--- a/src/libANGLE/renderer/gl/BlitGL.cpp
++++ b/src/libANGLE/renderer/gl/BlitGL.cpp
+@@ -271,6 +271,95 @@
+     return angle::Result::Continue;
+ }
+ 
++angle::Result RobustClear(const gl::Context *context,
++                          StateManagerGL *stateManager,
++                          const FunctionsGL *functions,
++                          GLbitfield clearMask)
++{
++    const angle::FeaturesGL &features = GetFeaturesGL(context);
++    if (features.doubleClearForRobustInit.enabled)
++    {
++        // Clear once with a different value, as a workaround for drivers that cache the cleared
++        // value and drop subsequent clears with the same value.
++        if ((clearMask & GL_COLOR_BUFFER_BIT) != 0)
++        {
++            stateManager->setClearColor(gl::ColorF(1.0f, 1.0f, 1.0f, 1.0f));
++        }
++        if ((clearMask & GL_DEPTH_BUFFER_BIT) != 0)
++        {
++            stateManager->setClearDepth(0.0f);
++        }
++        if ((clearMask & GL_STENCIL_BUFFER_BIT) != 0)
++        {
++            stateManager->setClearStencil(1);
++        }
++        ANGLE_GL_TRY(context, functions->clear(clearMask));
++
++        // Clear with the desired robust-init clear value after the driver-internal cache is
++        // modified by the previous clear.
++        if ((clearMask & GL_COLOR_BUFFER_BIT) != 0)
++        {
++            stateManager->setClearColor(gl::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
++        }
++        if ((clearMask & GL_DEPTH_BUFFER_BIT) != 0)
++        {
++            stateManager->setClearDepth(1.0f);
++        }
++        if ((clearMask & GL_STENCIL_BUFFER_BIT) != 0)
++        {
++            stateManager->setClearStencil(0);
++        }
++    }
++
++    ANGLE_GL_TRY(context, functions->clear(clearMask));
++    return angle::Result::Continue;
++}
++
++template <typename T>
++angle::Result RobustClearBuffer(const gl::Context *context,
++                                const FunctionsGL *functions,
++                                GLenum buffer,
++                                GLint drawbuffer,
++                                bool emulatedAlpha)
++{
++    auto clearBuffer = [&](const T *val) {
++        if constexpr (std::is_same_v<T, GLfloat>)
++        {
++            ANGLE_GL_TRY(context, functions->clearBufferfv(buffer, drawbuffer, val));
++        }
++        else if constexpr (std::is_same_v<T, GLint>)
++        {
++            ANGLE_GL_TRY(context, functions->clearBufferiv(buffer, drawbuffer, val));
++        }
++        else if constexpr (std::is_same_v<T, GLuint>)
++        {
++            ANGLE_GL_TRY(context, functions->clearBufferuiv(buffer, drawbuffer, val));
++        }
++        else
++        {
++            UNREACHABLE();
++            return angle::Result::Stop;
++        }
++        return angle::Result::Continue;
++    };
++
++    const angle::FeaturesGL &features = GetFeaturesGL(context);
++    if (features.doubleClearForRobustInit.enabled)
++    {
++        // Clear once with a different value, as a workaround for drivers that cache the cleared
++        // value and drop subsequent clears with the same value.
++        constexpr T kBurnValue[] = {static_cast<T>(1), static_cast<T>(1), static_cast<T>(1),
++                                    static_cast<T>(1)};
++        ANGLE_TRY(clearBuffer(kBurnValue));
++    }
++
++    // Clear with the desired robust-init clear value after the driver-internal cache is modified
++    // by the previous clear.
++    const T clearValue[] = {static_cast<T>(0), static_cast<T>(0), static_cast<T>(0),
++                            emulatedAlpha ? static_cast<T>(1) : static_cast<T>(0)};
++    return clearBuffer(clearValue);
++}
++
+ }  // anonymous namespace
+ 
+ BlitGL::BlitGL(const FunctionsGL *functions,
+@@ -989,7 +1078,7 @@
+         GLenum status = ANGLE_GL_TRY(context, mFunctions->checkFramebufferStatus(GL_FRAMEBUFFER));
+         if (status == GL_FRAMEBUFFER_COMPLETE)
+         {
+-            ANGLE_GL_TRY(context, mFunctions->clear(clearMask));
++            ANGLE_TRY(RobustClear(context, mStateManager, mFunctions, clearMask));
+         }
+         else
+         {
+@@ -1016,7 +1105,7 @@
+                 ANGLE_GL_TRY(context, mFunctions->checkFramebufferStatus(GL_FRAMEBUFFER));
+             if (status == GL_FRAMEBUFFER_COMPLETE)
+             {
+-                ANGLE_GL_TRY(context, mFunctions->clear(clearMask));
++                ANGLE_TRY(RobustClear(context, mStateManager, mFunctions, clearMask));
+             }
+             else
+             {
+@@ -1048,7 +1137,7 @@
+                     ANGLE_GL_TRY(context, mFunctions->checkFramebufferStatus(GL_FRAMEBUFFER));
+                 if (status == GL_FRAMEBUFFER_COMPLETE)
+                 {
+-                    ANGLE_GL_TRY(context, mFunctions->clear(clearMask));
++                    ANGLE_TRY(RobustClear(context, mStateManager, mFunctions, clearMask));
+                 }
+                 else
+                 {
+@@ -1095,15 +1184,15 @@
+         {
+             case GL_INT:
+             {
+-                constexpr GLint clearValue[] = {0, 0, 0, 0};
+-                ANGLE_GL_TRY(context, mFunctions->clearBufferiv(GL_COLOR, 0, clearValue));
++                ANGLE_TRY(RobustClearBuffer<GLint>(context, mFunctions, GL_COLOR, 0,
++                                                   /*emulatedAlpha=*/false));
+             }
+             break;
+ 
+             case GL_UNSIGNED_INT:
+             {
+-                constexpr GLuint clearValue[] = {0, 0, 0, 0};
+-                ANGLE_GL_TRY(context, mFunctions->clearBufferuiv(GL_COLOR, 0, clearValue));
++                ANGLE_TRY(RobustClearBuffer<GLuint>(context, mFunctions, GL_COLOR, 0,
++                                                    /*emulatedAlpha=*/false));
+             }
+             break;
+ 
+@@ -1114,7 +1203,7 @@
+     }
+     else
+     {
+-        ANGLE_GL_TRY(context, mFunctions->clear(clearMask));
++        ANGLE_TRY(RobustClear(context, mStateManager, mFunctions, clearMask));
+     }
+ 
+     // Unbind
+@@ -1198,28 +1287,25 @@
+                 case GL_SIGNED_NORMALIZED:
+                 case GL_FLOAT:
+                 {
+-                    const GLfloat clearValue[] = {0.0f, 0.0f, 0.0f, emulatedAlpha ? 1.0f : 0.0f};
+-                    ANGLE_GL_TRY(context,
+-                                 mFunctions->clearBufferfv(
+-                                     GL_COLOR, static_cast<GLint>(colorAttachmentIdx), clearValue));
++                    ANGLE_TRY(RobustClearBuffer<GLfloat>(context, mFunctions, GL_COLOR,
++                                                         static_cast<GLint>(colorAttachmentIdx),
++                                                         emulatedAlpha));
+                 }
+                 break;
+ 
+                 case GL_INT:
+                 {
+-                    const GLint clearValue[] = {0, 0, 0, emulatedAlpha ? 1 : 0};
+-                    ANGLE_GL_TRY(context,
+-                                 mFunctions->clearBufferiv(
+-                                     GL_COLOR, static_cast<GLint>(colorAttachmentIdx), clearValue));
++                    ANGLE_TRY(RobustClearBuffer<GLint>(context, mFunctions, GL_COLOR,
++                                                       static_cast<GLint>(colorAttachmentIdx),
++                                                       emulatedAlpha));
+                 }
+                 break;
+ 
+                 case GL_UNSIGNED_INT:
+                 {
+-                    const GLuint clearValue[] = {0, 0, 0, emulatedAlpha ? 1u : 0u};
+-                    ANGLE_GL_TRY(context,
+-                                 mFunctions->clearBufferuiv(
+-                                     GL_COLOR, static_cast<GLint>(colorAttachmentIdx), clearValue));
++                    ANGLE_TRY(RobustClearBuffer<GLuint>(context, mFunctions, GL_COLOR,
++                                                        static_cast<GLint>(colorAttachmentIdx),
++                                                        emulatedAlpha));
+                 }
+                 break;
+ 
+@@ -1235,7 +1321,7 @@
+ 
+     if (clearMask != 0)
+     {
+-        ANGLE_GL_TRY(context, mFunctions->clear(clearMask));
++        ANGLE_TRY(RobustClear(context, mStateManager, mFunctions, clearMask));
+     }
+ 
+     return angle::Result::Continue;
 diff --git a/src/libANGLE/renderer/gl/TextureGL.cpp b/src/libANGLE/renderer/gl/TextureGL.cpp
-index 0ae680b..c2338d6 100644
+index 0ae680b..8c54843 100644
 --- a/src/libANGLE/renderer/gl/TextureGL.cpp
 +++ b/src/libANGLE/renderer/gl/TextureGL.cpp
-@@ -1117,6 +1117,12 @@
+@@ -467,6 +467,8 @@
+ 
+     if (isCompressed)
+     {
++        ANGLE_TRY(resetBaseLevelForASTC(context, internalFormat));
++
+         const gl::InternalFormat &originalInternalFormatInfo =
+             gl::GetSizedInternalFormatInfo(internalFormat);
+         nativegl::CompressedTexImageFormat compressedTexImageFormat =
+@@ -888,11 +890,7 @@
+     stateManager->bindTexture(getType(), mTextureID);
+     ANGLE_TRY(stateManager->setPixelUnpackState(context, unpack));
+ 
+-    const bool isASTC = gl::IsASTC2DFormat(internalFormat) || gl::IsASTC3DFormat(internalFormat);
+-    if (features.resetBaseLevelForASTCImage.enabled && isASTC)
+-    {
+-        ANGLE_TRY(setBaseLevel(context, 0));
+-    }
++    ANGLE_TRY(resetBaseLevelForASTC(context, internalFormat));
+ 
+     if (nativegl::UseTexImage2D(getType()))
+     {
+@@ -947,11 +945,7 @@
+     stateManager->bindTexture(getType(), mTextureID);
+     ANGLE_TRY(stateManager->setPixelUnpackState(context, unpack));
+ 
+-    const bool isASTC = gl::IsASTC2DFormat(format) || gl::IsASTC3DFormat(format);
+-    if (features.resetBaseLevelForASTCImage.enabled && isASTC)
+-    {
+-        ANGLE_TRY(setBaseLevel(context, 0));
+-    }
++    ANGLE_TRY(resetBaseLevelForASTC(context, format));
+ 
+     if (nativegl::UseTexImage2D(getType()))
+     {
+@@ -1117,6 +1111,12 @@
          TextureGL *sourceTexture = GetImplAs<TextureGL>(readBuffer->getTexture());
          if (sourceTexture && sourceTexture->mTextureID == mTextureID)
          {
@@ -51,7 +339,7 @@ index 0ae680b..c2338d6 100644
              GLuint attachedTextureLevel = readBuffer->mipLevel();
              if (attachedTextureLevel != mState.getEffectiveBaseLevel())
              {
-@@ -1293,6 +1299,21 @@
+@@ -1293,6 +1293,21 @@
                               destOffset.y + clippedArea.y - sourceArea.y, destOffset.z);
  
      stateManager->bindTexture(getType(), mTextureID);
@@ -73,11 +361,94 @@ index 0ae680b..c2338d6 100644
      GLenum framebufferTarget =
          stateManager->getHasSeparateFramebufferBindings() ? GL_READ_FRAMEBUFFER : GL_FRAMEBUFFER;
      stateManager->bindFramebuffer(framebufferTarget, sourceFramebufferGL->getFramebufferID());
+@@ -1555,6 +1570,8 @@
+             // Internal format must be sized
+             ASSERT(internalFormatInfo.sized);
+ 
++            ANGLE_TRY(resetBaseLevelForASTC(context, internalFormat));
++
+             for (size_t level = 0; level < levels; level++)
+             {
+                 gl::Extents levelSize(std::max(size.width >> level, 1),
+@@ -1669,6 +1686,8 @@
+             // Internal format must be sized
+             ASSERT(internalFormatInfo.sized);
+ 
++            ANGLE_TRY(resetBaseLevelForASTC(context, internalFormat));
++
+             for (GLsizei i = 0; i < static_cast<GLsizei>(levels); i++)
+             {
+                 gl::Extents levelSize(
+@@ -2419,6 +2438,18 @@
+     return angle::Result::Continue;
+ }
+ 
++angle::Result TextureGL::resetBaseLevelForASTC(const gl::Context *context, GLenum format)
++{
++    // https://crbug.com/562857750
++    const angle::FeaturesGL &features = GetFeaturesGL(context);
++    if (features.resetBaseLevelForASTCImage.enabled &&
++        (gl::IsASTC2DFormat(format) || gl::IsASTC3DFormat(format)))
++    {
++        ANGLE_TRY(setBaseLevel(context, 0));
++    }
++    return angle::Result::Continue;
++}
++
+ angle::Result TextureGL::setMaxLevel(const gl::Context *context, GLuint maxLevel)
+ {
+     const GLuint maxLevelLimit   = GetMaxMipmapLevel(context->getCaps(), getType());
+@@ -3026,6 +3057,8 @@
+     stateManager->bindTexture(getType(), mTextureID);
+     if (internalFormatInfo.compressed)
+     {
++        ANGLE_TRY(resetBaseLevelForASTC(context, internalFormatInfo.internalFormat));
++
+         nativegl::CompressedTexSubImageFormat nativeSubImageFormat =
+             nativegl::GetCompressedSubTexImageFormat(functions, features,
+                                                      internalFormatInfo.internalFormat);
+diff --git a/src/libANGLE/renderer/gl/TextureGL.h b/src/libANGLE/renderer/gl/TextureGL.h
+index 788d26c..91cecfe 100644
+--- a/src/libANGLE/renderer/gl/TextureGL.h
++++ b/src/libANGLE/renderer/gl/TextureGL.h
+@@ -255,6 +255,8 @@
+                                                  bool isCompressed,
+                                                  size_t imageSize,
+                                                  const uint8_t *pixels);
++    angle::Result resetBaseLevelForASTC(const gl::Context *context, GLenum format);
++
+     // This changes the current pixel unpack state that will have to be reapplied.
+     angle::Result reserveTexImageToBeFilled(const gl::Context *context,
+                                             gl::TextureTarget target,
 diff --git a/src/libANGLE/renderer/gl/renderergl_utils.cpp b/src/libANGLE/renderer/gl/renderergl_utils.cpp
-index 488c6d7..fa32e5c 100644
+index 488c6d7..ee22709 100644
 --- a/src/libANGLE/renderer/gl/renderergl_utils.cpp
 +++ b/src/libANGLE/renderer/gl/renderergl_utils.cpp
-@@ -2791,6 +2791,11 @@
+@@ -164,6 +164,12 @@
+     return number != 0 && number >= 500 && number < 600;
+ }
+ 
++bool IsAdreno6xxOrOlder(const FunctionsGL *functions)
++{
++    int number = getAdrenoNumber(functions);
++    return number != 0 && number < 700;
++}
++
+ bool IsMaliT8xxOrOlder(const FunctionsGL *functions)
+ {
+     int number = getMaliTNumber(functions);
+@@ -2671,6 +2677,10 @@
+     // http://crbug.com/546252753
+     ANGLE_FEATURE_CONDITION(features, finishBeforeBlitFramebufferMultiAttachment, isMali);
+ 
++    // http://crbug.com/550489336
++    ANGLE_FEATURE_CONDITION(features, doubleClearForRobustInit,
++                            isMali || IsAdreno6xxOrOlder(functions));
++
+     // https://crbug.com/40264674
+     ANGLE_FEATURE_CONDITION(features, disableClipControl, IsMaliG72OrG76OrG51(functions));
+ 
+@@ -2791,6 +2801,11 @@
      // Mac Intel drivers are unable to allocate buffers larger than ~1gb
      ANGLE_FEATURE_CONDITION(features, limitMaxBufferSizeTo1gb, isApple && isIntel);
  
@@ -303,9 +674,18 @@ index 1dd725d..04a52b9 100644
  void CommandQueue::reset()
  {
 diff --git a/src/libANGLE/renderer/vulkan/FramebufferVk.cpp b/src/libANGLE/renderer/vulkan/FramebufferVk.cpp
-index f05b358..e3e5e5d 100644
+index f05b358..712ed1b 100644
 --- a/src/libANGLE/renderer/vulkan/FramebufferVk.cpp
 +++ b/src/libANGLE/renderer/vulkan/FramebufferVk.cpp
+@@ -2071,7 +2071,7 @@
+                                                       foveatedAttachmentSize));
+         ASSERT(mFragmentShadingRateImage.valid());
+ 
+-        serial = mFragmentShadingRateImageView.getSubresourceSerial(
++        serial = mFragmentShadingRateImageView.getSubresourceWriteSerial(
+             gl::OwnerLevel(0), 1, gl::OwnerLayer(0), vk::LayerMode::All);
+     }
+ 
 @@ -2252,27 +2252,8 @@
      // Shouldn't try to issue deferred clears if invalidating sub framebuffer.
      ASSERT(mDeferredClears.empty() || !isSubInvalidate);
@@ -410,6 +790,232 @@ index f05b358..e3e5e5d 100644
  
      // To ensure we invalidate the right renderpass we require that the current framebuffer be the
      // same as the current renderpass' framebuffer. E.g. prevent sequence like:
+diff --git a/src/libANGLE/renderer/vulkan/RenderTargetVk.cpp b/src/libANGLE/renderer/vulkan/RenderTargetVk.cpp
+index 89a1fac..76f0246 100644
+--- a/src/libANGLE/renderer/vulkan/RenderTargetVk.cpp
++++ b/src/libANGLE/renderer/vulkan/RenderTargetVk.cpp
+@@ -88,7 +88,7 @@
+ 
+     vk::LayerMode layerMode = vk::GetLayerMode(*mImage, mLayerCount);
+     vk::ImageOrBufferViewSubresourceSerial imageViewSerial =
+-        imageViews->getSubresourceSerial(mLevelIndexGL, 1, mLayerIndex, layerMode);
++        imageViews->getSubresourceWriteSerial(mLevelIndexGL, 1, mLayerIndex, layerMode);
+     return imageViewSerial;
+ }
+ 
+diff --git a/src/libANGLE/renderer/vulkan/TextureVk.cpp b/src/libANGLE/renderer/vulkan/TextureVk.cpp
+index dcbe2ab..75979fa 100644
+--- a/src/libANGLE/renderer/vulkan/TextureVk.cpp
++++ b/src/libANGLE/renderer/vulkan/TextureVk.cpp
+@@ -38,6 +38,10 @@
+ constexpr VkImageUsageFlags kColorAttachmentImageFlags =
+     VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_INPUT_ATTACHMENT_BIT;
+ 
++// The image usage flags that depend on the format (see updateFormatDependentImageUsageFlags()).
++constexpr VkImageUsageFlags kFormatDependentImageUsageFlags =
++    kColorAttachmentImageFlags | VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
++
+ constexpr VkImageUsageFlags kDrawStagingImageFlags =
+     vk::kImageUsageTransferBits | kColorAttachmentImageFlags;
+ 
+@@ -2526,13 +2530,15 @@
+     mDescriptorSetCacheManager.releaseKeys(contextVk->getRenderer());
+ }
+ 
+-void TextureVk::initImageUsageFlags(ContextVk *contextVk,
+-                                    const angle::Format &intendedFormat,
+-                                    angle::FormatID actualFormatID)
++void TextureVk::updateFormatDependentImageUsageFlags(ContextVk *contextVk,
++                                                     const angle::Format &intendedFormat,
++                                                     angle::FormatID actualFormatID)
+ {
+     ASSERT(actualFormatID != angle::FormatID::NONE);
+ 
+-    mImageUsageFlags = vk::kImageUsageTransferBits | VK_IMAGE_USAGE_SAMPLED_BIT;
++    // Only the usage flags that depend on the format are updated here.  The rest are kept as they
++    // are, as they are based on how the texture is used (such as storage).
++    mImageUsageFlags &= ~kFormatDependentImageUsageFlags;
+ 
+     // If the image has depth/stencil support, add those as possible usage.
+     vk::Renderer *renderer = contextVk->getRenderer();
+@@ -2572,8 +2578,9 @@
+         setImageHelper(contextVk, new vk::ImageHelper(), true);
+     }
+ 
+-    initImageUsageFlags(contextVk, format.getIntendedFormat(),
+-                        format.getActualImageFormatID(getRequiredFormatSupport()));
++    mImageUsageFlags = vk::kImageUsageTransferBits | VK_IMAGE_USAGE_SAMPLED_BIT;
++    updateFormatDependentImageUsageFlags(contextVk, format.getIntendedFormat(),
++                                         format.getActualImageFormatID(getRequiredFormatSupport()));
+ 
+     return angle::Result::Continue;
+ }
+@@ -3319,7 +3326,15 @@
+     }
+     else
+     {
+-        const vk::Format &format         = getBaseLevelFormat(contextVk->getRenderer());
++        // Reformat the image only if its own format now requires a different actual format, i.e.
++        // the texture has switched to a renderable fallback format.  Note that the format of the
++        // image is used and not that of the base level.  If the base level has changed to a level
++        // with a different format, the image still holds the data of the previous levels, which
++        // must be preserved in their own format.  Converting them to the new base level's format
++        // would stage updates that are incompatible with those levels, leaving them uninitialized
++        // once the image is recreated for them.
++        const vk::Format &format =
++            contextVk->getRenderer()->getFormat(mImage->getIntendedFormatID());
+         const uint32_t enabledLevelCount = getMipLevelCount(ImageMipLevels::EnabledLevels);
+         const angle::Format &dstFormat   = format.getActualImageFormat(getRequiredFormatSupport());
+         const bool canReformatImage      = mImage->getActualFormatID() != dstFormat.id &&
+@@ -4035,7 +4050,7 @@
+     localBits.reset(gl::Texture::DIRTY_BIT_BASE_LEVEL);
+     localBits.reset(gl::Texture::DIRTY_BIT_MAX_LEVEL);
+ 
+-    bool refreshAllImageViews = false;
++    bool refreshAllReadImageViews = false;
+ 
+     // For AHBs, the ImageViews are created with VkSamplerYcbcrConversionInfo's chromaFilter
+     // matching min/magFilters as part of the eglEGLImageTargetTexture2DOES() call. However, the
+@@ -4051,7 +4066,7 @@
+         if (mImage->updateChromaFilter(renderer, chromaFilter))
+         {
+             resetSampler();
+-            refreshAllImageViews = true;
++            refreshAllReadImageViews = true;
+         }
+     }
+ 
+@@ -4061,7 +4076,7 @@
+         localBits.test(gl::Texture::DIRTY_BIT_SWIZZLE_ALPHA) ||
+         localBits.test(gl::Texture::DIRTY_BIT_ASTC_DECODE_PRECISION))
+     {
+-        refreshAllImageViews = true;
++        refreshAllReadImageViews = true;
+     }
+ 
+     if (localBits.test(gl::Texture::DIRTY_BIT_SRGB_OVERRIDE) ||
+@@ -4085,9 +4100,9 @@
+                                          : ImageMipLevels::EnabledLevels;
+     ANGLE_TRY(ensureImageInitialized(contextVk, mipLevels));
+     // If needed, drop the read image views.  In either case, ensure read image views are created.
+-    if (refreshAllImageViews)
++    if (refreshAllReadImageViews)
+     {
+-        ANGLE_TRY(refreshImageViews(contextVk));
++        ANGLE_TRY(refreshReadImageViews(contextVk));
+     }
+     else
+     {
+@@ -4320,6 +4335,13 @@
+ {
+     vk::Renderer *renderer = contextVk->getRenderer();
+ 
++    // The format-dependent usage flags (such as color attachment) are initialized based on the
++    // format of whichever level was last specified (see redefineLevel()), which is not necessarily
++    // the format the image is created with, i.e. that of the base level.  Derive them from the
++    // image's format instead.
++    updateFormatDependentImageUsageFlags(contextVk, angle::Format::Get(intendedImageFormatID),
++                                         actualImageFormatID);
++
+     // Create the image. For immutable texture, we always allocate the full immutable levels
+     // specified by texStorage call. Otherwise we only try to allocate from base to max levels.
+     const gl::ImageDesc *firstLevelDesc;
+@@ -4934,8 +4956,8 @@
+     // getMipmapMaxLevel will clamp to the max level if it is smaller than the number of mips.
+     uint32_t levelCount = maxLevel - baseLevel + 1;
+ 
+-    return mImageView.getSubresourceSerialForColorspace(baseLevel, levelCount, gl::OwnerLayer(0),
+-                                                        vk::LayerMode::All, colorspace);
++    return mImageView.getSubresourceReadSerialForColorspace(
++        baseLevel, levelCount, gl::OwnerLayer(0), vk::LayerMode::All, colorspace);
+ }
+ 
+ vk::ImageOrBufferViewSubresourceSerial TextureVk::getBufferViewSerial() const
+@@ -4953,7 +4975,7 @@
+     const gl::OwnerLevel baseLevel =
+         mState.toOwnerLevel(gl::LevelIndex(static_cast<uint32_t>(binding.level)));
+ 
+-    return mImageView.getSubresourceSerial(baseLevel, 1, nativeLayer, layerMode);
++    return mImageView.getSubresourceWriteSerial(baseLevel, 1, nativeLayer, layerMode);
+ }
+ 
+ uint32_t TextureVk::getImageViewLayerCount() const
+@@ -4974,7 +4996,7 @@
+                : 1;
+ }
+ 
+-angle::Result TextureVk::refreshImageViews(ContextVk *contextVk)
++angle::Result TextureVk::refreshReadImageViews(ContextVk *contextVk)
+ {
+     if (mImage == nullptr)
+     {
+@@ -4983,34 +5005,14 @@
+     else
+     {
+         vk::Renderer *renderer = contextVk->getRenderer();
+-        mImageView.release(renderer, mImage->getResourceUse());
++        mImageView.releaseReadImageViews(renderer, mImage->getResourceUse());
+ 
+         // Since view has changed, some descriptorSet cache maybe obsolete. So proactively release
+         // cache.
+         mDescriptorSetCacheManager.releaseKeys(renderer);
+-
+-        for (auto &renderTargets : mSingleLayerRenderTargets)
+-        {
+-            for (RenderTargetVector &renderTargetLevels : renderTargets)
+-            {
+-                for (RenderTargetVk &renderTargetVk : renderTargetLevels)
+-                {
+-                    renderTargetVk.releaseFramebuffers(contextVk);
+-                }
+-            }
+-        }
+-        for (auto &renderTargetPair : mMultiLayerRenderTargets)
+-        {
+-            renderTargetPair.second->releaseFramebuffers(contextVk);
+-        }
+     }
+ 
+-    ANGLE_TRY(initReadImageViews(contextVk, getMipLevelCount(ImageMipLevels::EnabledLevels)));
+-
+-    // Let any Framebuffers know we need to refresh the RenderTarget cache.
+-    onStateChange(angle::SubjectMessage::SubjectChanged);
+-
+-    return angle::Result::Continue;
++    return initReadImageViews(contextVk, getMipLevelCount(ImageMipLevels::EnabledLevels));
+ }
+ 
+ angle::Result TextureVk::ensureRenderable(ContextVk *contextVk,
+@@ -5074,7 +5076,7 @@
+     if (imageWasInitialized)
+     {
+         ANGLE_TRY(ensureImageInitialized(contextVk, ImageMipLevels::EnabledLevels));
+-        ANGLE_TRY(refreshImageViews(contextVk));
++        ANGLE_TRY(refreshReadImageViews(contextVk));
+     }
+ 
+     if (updateResultOut != nullptr)
+diff --git a/src/libANGLE/renderer/vulkan/TextureVk.h b/src/libANGLE/renderer/vulkan/TextureVk.h
+index 6fa1224..5326c0a 100644
+--- a/src/libANGLE/renderer/vulkan/TextureVk.h
++++ b/src/libANGLE/renderer/vulkan/TextureVk.h
+@@ -602,10 +602,12 @@
+                                                     : VK_IMAGE_TILING_OPTIMAL;
+     }
+ 
+-    angle::Result refreshImageViews(ContextVk *contextVk);
+-    void initImageUsageFlags(ContextVk *contextVk,
+-                             const angle::Format &intendedFormat,
+-                             angle::FormatID actualFormatID);
++    angle::Result refreshReadImageViews(ContextVk *contextVk);
++    // Updates the usage flags that depend on the format (i.e. attachment usages), leaving the
++    // other usage flags intact.
++    void updateFormatDependentImageUsageFlags(ContextVk *contextVk,
++                                              const angle::Format &intendedFormat,
++                                              angle::FormatID actualFormatID);
+     void handleImmutableSamplerTransition(const vk::ImageHelper *previousImage,
+                                           const vk::ImageHelper *nextImage);
+ 
 diff --git a/src/libANGLE/renderer/vulkan/VertexArrayVk.cpp b/src/libANGLE/renderer/vulkan/VertexArrayVk.cpp
 index 1a238eb..f96ae25 100644
 --- a/src/libANGLE/renderer/vulkan/VertexArrayVk.cpp
@@ -457,8 +1063,425 @@ index 1a238eb..f96ae25 100644
  
          // default attributes handler will update active attributes.
          const gl::AttributesMask defaultAttribBits =
+diff --git a/src/libANGLE/renderer/vulkan/vk_helpers.cpp b/src/libANGLE/renderer/vulkan/vk_helpers.cpp
+index a1802b5..ae78010 100644
+--- a/src/libANGLE/renderer/vulkan/vk_helpers.cpp
++++ b/src/libANGLE/renderer/vulkan/vk_helpers.cpp
+@@ -105,14 +105,19 @@
+     return depthEqual && stencilEqual;
+ }
+ 
++void ReleaseImageView(ImageView *imageView, GarbageObjects *garbage)
++{
++    if (imageView->valid())
++    {
++        garbage->emplace_back(GetGarbage(imageView));
++    }
++}
++
+ void ReleaseImageViews(ImageViewVector *imageViewVector, GarbageObjects *garbage)
+ {
+     for (ImageView &imageView : *imageViewVector)
+     {
+-        if (imageView.valid())
+-        {
+-            garbage->emplace_back(GetGarbage(&imageView));
+-        }
++        ReleaseImageView(&imageView, garbage);
+     }
+     imageViewVector->clear();
+ }
+@@ -133,10 +138,7 @@
+     {
+         for (ImageView &imageView : layerViews)
+         {
+-            if (imageView.valid())
+-            {
+-                garbage->emplace_back(GetGarbage(&imageView));
+-            }
++            ReleaseImageView(&imageView, garbage);
+         }
+     }
+     imageViewVector->clear();
+@@ -159,10 +161,7 @@
+     for (auto &iter : *imageViews)
+     {
+         std::unique_ptr<ImageView> &imageView = iter.second;
+-        if (imageView->valid())
+-        {
+-            garbage->emplace_back(GetGarbage(imageView.get()));
+-        }
++        ReleaseImageView(imageView.get(), garbage);
+     }
+     imageViews->clear();
+ }
+@@ -859,9 +858,13 @@
+                     // afterwards)
+                     break;
+                 case RenderPassLoadOp::Load:
+-                    // Make sure the attachment is neither loaded nor stored (as it's neither used
+-                    // nor invalidated), if possible.
+-                    if (supportsLoadStoreOpNone)
++                    // If the render pass has an active subpass resolve attachment, keep loadOp
++                    // as Load so the resolve operation can read the source data; Otherwise,
++                    // loadOp can be optimized to None.
++                    // storeOp can still be optimized to None regardless of active subpass resolve
++                    // attachment, because the attachment was not modified (mAccess ==
++                    // ResourceAccess::Unused)
++                    if (supportsLoadStoreOpNone && !hasResolveAttachment)
+                     {
+                         *loadOp = RenderPassLoadOp::None;
+                     }
+@@ -12644,16 +12647,23 @@
+     std::swap(mLevelStorageImageViews, other.mLevelStorageImageViews);
+     std::swap(mLayerLevelStorageImageViews, other.mLayerLevelStorageImageViews);
+     std::swap(mFragmentShadingRateImageView, other.mFragmentShadingRateImageView);
+-    std::swap(mImageViewSerial, other.mImageViewSerial);
++    std::swap(mWriteImageViewSerial, other.mWriteImageViewSerial);
++    std::swap(mReadImageViewSerial, other.mReadImageViewSerial);
+ }
+ 
+ ImageViewHelper::~ImageViewHelper() {}
+ 
+ void ImageViewHelper::init(Renderer *renderer)
+ {
+-    if (!mImageViewSerial.valid())
++    if (!mWriteImageViewSerial.valid())
+     {
+-        mImageViewSerial = renderer->getResourceSerialFactory().generateImageOrBufferViewSerial();
++        mWriteImageViewSerial =
++            renderer->getResourceSerialFactory().generateImageOrBufferViewSerial();
++    }
++    if (!mReadImageViewSerial.valid())
++    {
++        mReadImageViewSerial =
++            renderer->getResourceSerialFactory().generateImageOrBufferViewSerial();
+     }
+ }
+ 
+@@ -12676,14 +12686,8 @@
+     ReleaseImageViews(&mPerLevelRangeSamplerExternal2DY2YEXTImageViews, &garbage);
+ 
+     // Release the copy views
+-    if (mLinearCopyImageView.valid())
+-    {
+-        garbage.emplace_back(GetGarbage(&mLinearCopyImageView));
+-    }
+-    if (mSRGBCopyImageView.valid())
+-    {
+-        garbage.emplace_back(GetGarbage(&mSRGBCopyImageView));
+-    }
++    ReleaseImageView(&mLinearCopyImageView, &garbage);
++    ReleaseImageView(&mSRGBCopyImageView, &garbage);
+ 
+     // Release the draw views
+     ReleaseLayerLevelImageViews(&mLayerLevelDrawImageViews, &garbage);
+@@ -12713,10 +12717,7 @@
+     mLayerLevelStorageImageViews.clear();
+ 
+     // Release fragment shading rate view
+-    if (mFragmentShadingRateImageView.valid())
+-    {
+-        garbage.emplace_back(GetGarbage(&mFragmentShadingRateImageView));
+-    }
++    ReleaseImageView(&mFragmentShadingRateImageView, &garbage);
+ 
+     if (!garbage.empty())
+     {
+@@ -12724,7 +12725,34 @@
+     }
+ 
+     // Update image view serial.
+-    mImageViewSerial = renderer->getResourceSerialFactory().generateImageOrBufferViewSerial();
++    mWriteImageViewSerial = renderer->getResourceSerialFactory().generateImageOrBufferViewSerial();
++    mReadImageViewSerial  = renderer->getResourceSerialFactory().generateImageOrBufferViewSerial();
++}
++
++void ImageViewHelper::releaseReadImageViews(Renderer *renderer, const ResourceUse &use)
++{
++    mCurrentBaseMaxLevelHash = 0;
++    mReadColorspace          = ImageViewColorspace::Invalid;
++
++    GarbageObjects garbage;
++    garbage.reserve(6);
++
++    // Release the read views
++    ReleaseImageViews(&mPerLevelRangeLinearReadImageViews, &garbage);
++    ReleaseImageViews(&mPerLevelRangeSRGBReadImageViews, &garbage);
++    ReleaseImageViews(&mPerLevelRangeStencilReadImageViews, &garbage);
++    ReleaseImageViews(&mPerLevelRangeSamplerExternal2DY2YEXTImageViews, &garbage);
++
++    // Release the copy views
++    ReleaseImageView(&mLinearCopyImageView, &garbage);
++    ReleaseImageView(&mSRGBCopyImageView, &garbage);
++
++    if (!garbage.empty())
++    {
++        renderer->collectGarbage(use, std::move(garbage));
++    }
++
++    mReadImageViewSerial = renderer->getResourceSerialFactory().generateImageOrBufferViewSerial();
+ }
+ 
+ bool ImageViewHelper::isImageViewGarbageEmpty() const
+@@ -12787,7 +12815,8 @@
+     // Destroy fragment shading rate view
+     mFragmentShadingRateImageView.destroy(device);
+ 
+-    mImageViewSerial = kInvalidImageOrBufferViewSerial;
++    mWriteImageViewSerial = kInvalidImageOrBufferViewSerial;
++    mReadImageViewSerial  = kInvalidImageOrBufferViewSerial;
+ }
+ 
+ angle::Result ImageViewHelper::initReadViews(ContextVk *contextVk,
+@@ -12858,7 +12887,7 @@
+                                                  VkImageUsageFlags imageUsageFlags,
+                                                  GLenum astcDecodePrecision)
+ {
+-    ASSERT(mImageViewSerial.valid());
++    ASSERT(mReadImageViewSerial.valid());
+     ASSERT(mReadColorspace != ImageViewColorspace::Invalid);
+ 
+     const VkImageAspectFlags aspectFlags = GetFormatAspectFlags(image.getIntendedFormat());
+@@ -13010,7 +13039,7 @@
+                                                         angle::FormatID formatID,
+                                                         const ImageView **imageViewOut)
+ {
+-    ASSERT(mImageViewSerial.valid());
++    ASSERT(mWriteImageViewSerial.valid());
+ 
+     if (!mLevelStorageImageViews.contains(formatID))
+     {
+@@ -13045,7 +13074,7 @@
+                                                              const ImageView **imageViewOut)
+ {
+     ASSERT(image.valid());
+-    ASSERT(mImageViewSerial.valid());
++    ASSERT(mWriteImageViewSerial.valid());
+     ASSERT(!image.getActualFormat().isBlock);
+ 
+     if (!mLayerLevelStorageImageViews.contains(formatID))
+@@ -13115,7 +13144,7 @@
+                                                      const ImageView **imageViewOut)
+ {
+     ASSERT(image.valid());
+-    ASSERT(mImageViewSerial.valid());
++    ASSERT(mWriteImageViewSerial.valid());
+     ASSERT(!image.getActualFormat().isBlock);
+ 
+     if (mWriteColorspace == ImageViewColorspace::Invalid)
+@@ -13148,7 +13177,7 @@
+                                                           const ImageView **imageViewOut)
+ {
+     ASSERT(image.valid());
+-    ASSERT(mImageViewSerial.valid());
++    ASSERT(mWriteImageViewSerial.valid());
+     ASSERT(!image.getActualFormat().isBlock);
+ 
+     if (mWriteColorspace == ImageViewColorspace::Invalid)
+@@ -13183,7 +13212,7 @@
+                                                                const ImageView **imageViewOut)
+ {
+     ASSERT(image.valid());
+-    ASSERT(mImageViewSerial.valid());
++    ASSERT(mWriteImageViewSerial.valid());
+     ASSERT((image.getAspectFlags() & aspect) != 0);
+ 
+     ImageSubresourceRange range = MakeImageSubresourceDrawRange(
+@@ -13216,7 +13245,7 @@
+                                                                     const ImageView **imageViewOut)
+ {
+     ASSERT(image.valid());
+-    ASSERT(mImageViewSerial.valid());
++    ASSERT(mWriteImageViewSerial.valid());
+     ASSERT((image.getAspectFlags() & aspect) != 0);
+ 
+     LayerLevelImageViewVector &imageViews = aspect == VK_IMAGE_ASPECT_DEPTH_BIT
+@@ -13257,7 +13286,7 @@
+ angle::Result ImageViewHelper::initFragmentShadingRateView(ContextVk *contextVk, ImageHelper *image)
+ {
+     ASSERT(image->valid());
+-    ASSERT(mImageViewSerial.valid());
++    ASSERT(mWriteImageViewSerial.valid());
+ 
+     // Determine if we already have ImageView
+     if (mFragmentShadingRateImageView.valid())
+@@ -13356,26 +13385,32 @@
+     ASSERT(mWriteColorspace != ImageViewColorspace::Invalid);
+ }
+ 
+-ImageOrBufferViewSubresourceSerial ImageViewHelper::getSubresourceSerial(gl::OwnerLevel levelGL,
+-                                                                         uint32_t levelCount,
+-                                                                         gl::OwnerLayer layer,
+-                                                                         LayerMode layerMode) const
++ImageOrBufferViewSubresourceSerial ImageViewHelper::getSubresourceWriteSerial(
++    gl::OwnerLevel levelGL,
++    uint32_t levelCount,
++    gl::OwnerLayer layer,
++    LayerMode layerMode) const
+ {
+-    return getSubresourceSerialForColorspace(levelGL, levelCount, layer, layerMode,
+-                                             mReadColorspace);
++    ASSERT(mWriteImageViewSerial.valid());
++
++    ImageOrBufferViewSubresourceSerial serial = {};
++    serial.viewSerial                         = mWriteImageViewSerial;
++    serial.subresource = MakeImageSubresourceReadRange(levelGL, levelCount, layer, layerMode,
++                                                       mWriteColorspace, mWriteColorspace);
++    return serial;
+ }
+ 
+-ImageOrBufferViewSubresourceSerial ImageViewHelper::getSubresourceSerialForColorspace(
++ImageOrBufferViewSubresourceSerial ImageViewHelper::getSubresourceReadSerialForColorspace(
+     gl::OwnerLevel levelGL,
+     uint32_t levelCount,
+     gl::OwnerLayer layer,
+     LayerMode layerMode,
+     ImageViewColorspace readColorspace) const
+ {
+-    ASSERT(mImageViewSerial.valid());
++    ASSERT(mReadImageViewSerial.valid());
+ 
+     ImageOrBufferViewSubresourceSerial serial = {};
+-    serial.viewSerial                         = mImageViewSerial;
++    serial.viewSerial                         = mReadImageViewSerial;
+     serial.subresource = MakeImageSubresourceReadRange(levelGL, levelCount, layer, layerMode,
+                                                        readColorspace, mWriteColorspace);
+     return serial;
+diff --git a/src/libANGLE/renderer/vulkan/vk_helpers.h b/src/libANGLE/renderer/vulkan/vk_helpers.h
+index 74e860c..b742e81 100644
+--- a/src/libANGLE/renderer/vulkan/vk_helpers.h
++++ b/src/libANGLE/renderer/vulkan/vk_helpers.h
+@@ -3790,14 +3790,15 @@
+     // Creates a fragment shading rate view.
+     angle::Result initFragmentShadingRateView(ContextVk *contextVk, ImageHelper *image);
+ 
+-    // Return unique Serial for an imageView.
+-    ImageOrBufferViewSubresourceSerial getSubresourceSerial(gl::OwnerLevel levelGL,
+-                                                            uint32_t levelCount,
+-                                                            gl::OwnerLayer layer,
+-                                                            LayerMode layerMode) const;
++    // Return unique Serial for a write imageView. Used for framebuffer draw attachments,
++    // storage image views, and fragment shading rate attachments.
++    ImageOrBufferViewSubresourceSerial getSubresourceWriteSerial(gl::OwnerLevel levelGL,
++                                                                 uint32_t levelCount,
++                                                                 gl::OwnerLayer layer,
++                                                                 LayerMode layerMode) const;
+ 
+-    // Return unique Serial for an imageView for a specific colorspace.
+-    ImageOrBufferViewSubresourceSerial getSubresourceSerialForColorspace(
++    // Return unique Serial for a read imageView for a specific colorspace.
++    ImageOrBufferViewSubresourceSerial getSubresourceReadSerialForColorspace(
+         gl::OwnerLevel levelGL,
+         uint32_t levelCount,
+         gl::OwnerLayer layer,
+@@ -3811,6 +3812,7 @@
+     bool isImageViewGarbageEmpty() const;
+ 
+     void release(Renderer *renderer, const ResourceUse &use);
++    void releaseReadImageViews(Renderer *renderer, const ResourceUse &use);
+ 
+     // Helpers for colorspace state
+     ImageViewColorspace getColorspaceForRead() const { return mReadColorspace; }
+@@ -4008,8 +4010,13 @@
+     // Fragment shading rate view
+     ImageView mFragmentShadingRateImageView;
+ 
+-    // Serial for the image view set. getSubresourceSerial combines it with subresource info.
+-    ImageOrBufferViewSerial mImageViewSerial;
++    // Serial for write image views (used for framebuffer attachments, storage images, and FSR).
++    // It remains stable as long as the underlying VkImage does not change.
++    ImageOrBufferViewSerial mWriteImageViewSerial;
++
++    // Serial for the read (sampled) image views (used by TextureVk for descriptor set caching).
++    // It is updated whenever read image views are released/recreated (e.g., on swizzle changes).
++    ImageOrBufferViewSerial mReadImageViewSerial;
+ };
+ 
+ class BufferViewHelper final : public Resource
+diff --git a/src/libANGLE/validationES3.cpp b/src/libANGLE/validationES3.cpp
+index 9528cf7..3ae7a69 100644
+--- a/src/libANGLE/validationES3.cpp
++++ b/src/libANGLE/validationES3.cpp
+@@ -230,18 +230,34 @@
+     return true;
+ }
+ 
+-bool ValidES3ExtensionFormatCombination(GLenum format, GLenum type, GLenum internalFormat)
++bool ValidES3ExtensionFormatCombination(const Context *context,
++                                        GLenum format,
++                                        GLenum type,
++                                        GLenum internalFormat)
+ {
+     switch (internalFormat)
+     {
+         case GL_LUMINANCE4_ALPHA4_OES:
+-            return (type == GL_UNSIGNED_BYTE && format == GL_LUMINANCE_ALPHA);
++            return (context->getExtensions().requiredInternalformatOES &&
++                    type == GL_UNSIGNED_BYTE && format == GL_LUMINANCE_ALPHA);
+         case GL_DEPTH_COMPONENT32_OES:
+-            return (type == GL_UNSIGNED_INT && format == GL_DEPTH_COMPONENT);
++            return (context->getExtensions().requiredInternalformatOES &&
++                    context->getExtensions().depthTextureOES &&
++                    context->getExtensions().depth32OES && type == GL_UNSIGNED_INT &&
++                    format == GL_DEPTH_COMPONENT);
+         case GL_RGB10_EXT:
++            return (context->getExtensions().textureType2101010REVEXT &&
++                    type == GL_UNSIGNED_INT_2_10_10_10_REV_EXT && format == GL_RGB);
+         case GL_RGB8_OES:
+         case GL_RGB565_OES:
+-            return (type == GL_UNSIGNED_INT_2_10_10_10_REV_EXT && format == GL_RGB);
++            // Core ES3 types for GL_RGB8 and GL_RGB565 (GL_UNSIGNED_BYTE,
++            // GL_UNSIGNED_SHORT_5_6_5) are already handled by ValidES3FormatCombination.
++            // GL_OES_required_internalformat together with GL_EXT_texture_type_2_10_10_10_REV
++            // additionally allows uploading to GL_RGB8_OES and GL_RGB565_OES with
++            // GL_UNSIGNED_INT_2_10_10_10_REV_EXT.
++            return (context->getExtensions().requiredInternalformatOES &&
++                    context->getExtensions().textureType2101010REVEXT &&
++                    type == GL_UNSIGNED_INT_2_10_10_10_REV_EXT && format == GL_RGB);
+         default:
+             return false;
+     }
+@@ -318,7 +334,7 @@
+     else
+     {
+         if (!ValidES3FormatCombination(format, type, internalFormat) &&
+-            !ValidES3ExtensionFormatCombination(format, type, internalFormat))
++            !ValidES3ExtensionFormatCombination(context, format, type, internalFormat))
+         {
+             ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kInvalidFormatCombination);
+             return false;
+@@ -564,18 +580,6 @@
+                 ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kInvalidFormatCombination);
+                 return false;
+             }
+-
+-            // GL_RGB8_OES and GL_RGB565_OES paired with GL_UNSIGNED_INT_2_10_10_10_REV_EXT require
+-            // GL_EXT_texture_type_2_10_10_10_REV and GL_OES_required_internalformat for image
+-            // creation.
+-            if ((internalformat == GL_RGB8_OES || internalformat == GL_RGB565_OES) &&
+-                type == GL_UNSIGNED_INT_2_10_10_10_REV_EXT &&
+-                (!context->getExtensions().requiredInternalformatOES ||
+-                 !context->getExtensions().textureType2101010REVEXT))
+-            {
+-                ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kInvalidFormatCombination);
+-                return false;
+-            }
+         }
+ 
+         if (!ValidateTexImageFormatCombination(context, entryPoint, texType, actualInternalFormat,
+@@ -588,7 +592,8 @@
+         {
+             const GLenum textureSizedInternalFormat = actualFormatInfo.sizedInternalFormat;
+             if (!ValidES3FormatCombination(format, type, textureSizedInternalFormat) &&
+-                !ValidES3ExtensionFormatCombination(format, type, textureSizedInternalFormat))
++                !ValidES3ExtensionFormatCombination(context, format, type,
++                                                    textureSizedInternalFormat))
+             {
+                 ANGLE_VALIDATION_ERROR(GL_INVALID_OPERATION, kTextureTypeMismatch);
+                 return false;
 diff --git a/src/tests/angle_end2end_tests_expectations.txt b/src/tests/angle_end2end_tests_expectations.txt
-index 30defb8..b07d815 100644
+index 30defb8..4ec15e7 100644
 --- a/src/tests/angle_end2end_tests_expectations.txt
 +++ b/src/tests/angle_end2end_tests_expectations.txt
 @@ -325,6 +325,8 @@
@@ -478,7 +1501,26 @@ index 30defb8..b07d815 100644
  
  42267082 PIXEL4ORXL GLES : BlobCacheTest.FragmentOutputLocationKey/* = SKIP
  42267082 PIXEL4ORXL GLES : EGLBlobCacheTest.FragmentOutputLocationKey/* = SKIP
-@@ -3015,6 +3018,11 @@
+@@ -1802,6 +1805,7 @@
+ 40096700 LINUX OPENGL INTEL : MultithreadingTestES3.RenderThenSampleInNewContextWithDifferentPriority/* = SKIP
+ 
+ 42266091 WIN INTEL : *EmulateCopyTexImage2DFromRenderbuffers* = SKIP
++580842459 WIN INTEL OPENGL : Texture2DBaseMaxTestES3.BaseLevelRoundTripWithDifferentFormat/* = SKIP
+ 
+ 42266092 WIN SWIFTSHADER : VulkanPerformanceCounterTest.EndXfbAfterRenderPassClosed/* = SKIP
+ 466331749 SWIFTSHADER : GLSLTest_ES31.ShortCircuitOutOfBoundsAccess/* = SKIP
+@@ -2431,10 +2435,6 @@
+ 42266649 MALIG710 VULKAN : VulkanPerformanceCounterTest_DepthStencilLoadStoreOps.RenderToTextureUninitializedAndUnusedDepthStencil/* = SKIP
+ 42266649 MALIG710 VULKAN : WebGLCompatibilityTest.FramebufferFloatColorAttachmentMRT/* = SKIP
+ 
+-42266807 VULKAN : Texture2DBaseMaxTestES3.NotColorRenderableWithColorRenderableBeyondMaxLevel/* = SKIP
+-42266807 VULKAN : Texture2DBaseMaxTestES3.DepthRenderableWithColorRenderableBeyondMaxLevel/* = SKIP
+-42266807 VULKAN : Texture2DBaseMaxTestES3.NotColorRenderableAfterColorRenderableBelowBaseLevel/* = SKIP
+-42266807 VULKAN : Texture2DBaseMaxTestES3.DepthRenderableAfterColorRenderableBelowBaseLevel/* = SKIP
+ 42266807 WIN INTEL OPENGL : Texture2DBaseMaxTestES3.NotColorRenderableAfterColorRenderableBelowBaseLevel/* = SKIP
+ 42266807 WIN INTEL OPENGL : Texture2DBaseMaxTestES3.DepthRenderableAfterColorRenderableBelowBaseLevel/* = SKIP
+ 
+@@ -3015,6 +3015,11 @@
  526706312 PIXEL10 VULKAN : MSRTTES3Test.FramebufferFetchSampleID/* = SKIP
  526706312 SWIFTSHADER : MSRTTES3Test.FramebufferFetchSampleID/* = SKIP
  
@@ -490,6 +1532,59 @@ index 30defb8..b07d815 100644
  // Timeout on Intel/Vulkan
  517981272 WIN INTEL VULKAN : EGLMultiContextTest.RepeatedEglInitAndTerminate/* = SKIP
  
+@@ -3138,6 +3143,12 @@
+ 564918838 METAL : RobustResourceInitTestES3.InvalidateSliceOf3DBlendReadback/* = SKIP
+ 564918838 METAL : RobustResourceInitTestES3.InvalidateLayerOf2DArrayBlendReadback/* = SKIP
+ 
++566108153 WIN NVIDIA VULKAN : RobustResourceInitWithInvalidationTest.InvalidateAfterDrawAndClearZeroStencil/* = SKIP
++
++568338695 VULKAN : ClearTestES3.DrawClearInvalidateClear/* = SKIP
++568338695 ARM GLES : ClearTestES3.DrawClearInvalidateClear/* = SKIP
++568338695 PIXEL4ORXL GLES : ClearTestES3.DrawClearInvalidateClear/* = SKIP
++
+ // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+ // Slow tests, should appear last in this file
+ // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+diff --git a/src/tests/gl_tests/ClearTest.cpp b/src/tests/gl_tests/ClearTest.cpp
+index 30f0c86..0799b61 100644
+--- a/src/tests/gl_tests/ClearTest.cpp
++++ b/src/tests/gl_tests/ClearTest.cpp
+@@ -4465,6 +4465,35 @@
+     ASSERT_GL_NO_ERROR();
+ }
+ 
++// Test that reclearing color to the same value works after draw, clear, and invalidate.
++TEST_P(ClearTestES3, DrawClearInvalidateClear)
++{
++    GLTexture texture;
++    glBindTexture(GL_TEXTURE_2D, texture);
++    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, getWindowWidth(), getWindowHeight());
++
++    GLFramebuffer fbo;
++    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
++    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
++    ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++    ANGLE_GL_PROGRAM(drawRed, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
++    drawQuad(drawRed, essl1_shaders::PositionAttrib(), 0.5f);
++
++    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
++    glClear(GL_COLOR_BUFFER_BIT);
++
++    const GLenum discard = GL_COLOR_ATTACHMENT0;
++    glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, &discard);
++
++    glClearColor(0.0f, 0.0f, 1.0f, 1.0f);
++    glClear(GL_COLOR_BUFFER_BIT);
++
++    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
++
++    ASSERT_GL_NO_ERROR();
++}
++
+ // Test that reclearing depth to the same value works if depth was written to in between with a draw
+ // call.
+ TEST_P(ClearTestES3, RepeatedDepthClearWithDrawInBetween)
 diff --git a/src/tests/gl_tests/CopyTexImageTest.cpp b/src/tests/gl_tests/CopyTexImageTest.cpp
 index bfe6b9e..635eb52 100644
 --- a/src/tests/gl_tests/CopyTexImageTest.cpp
@@ -685,6 +1780,135 @@ index bfe6b9e..635eb52 100644
  ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND(
      CopyTexImageTest,
      ES2_D3D11_PRESENT_PATH_FAST(),
+diff --git a/src/tests/gl_tests/GLSLTest.cpp b/src/tests/gl_tests/GLSLTest.cpp
+index 06b28eb..4a1ee0e 100644
+--- a/src/tests/gl_tests/GLSLTest.cpp
++++ b/src/tests/gl_tests/GLSLTest.cpp
+@@ -26487,6 +26487,94 @@
+     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::white);
+ }
+ 
++// Test that uninitialized local struct containing arrays compiles when both
++// AvoidComplexExpressionsInStructConstructor and ForceInitShaderVariables are enabled.
++// https://crbug.com/562777838
++TEST_P(GLSLTest_ES3, StructConstructorUninitializedWithArrayMember)
++{
++    constexpr char kFS[] = R"(#version 300 es
++precision highp float;
++precision mediump int;
++uniform int u_zero;
++struct S {
++    int prime_numbers[10];
++};
++
++out vec4 color;
++void main()
++{
++    S s;
++    s.prime_numbers[0] = u_zero + 42;
++    color = vec4(s.prime_numbers[0] == 42, 0.0, 0.0, 1.0);
++})";
++
++    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
++    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
++    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
++    ASSERT_GL_NO_ERROR();
++}
++
++// Test that uninitialized local array of structs compiles when both
++// AvoidComplexExpressionsInStructConstructor and ForceInitShaderVariables are enabled.
++// https://crbug.com/562777838
++TEST_P(GLSLTest_ES3, StructConstructorUninitializedArrayOfStructs)
++{
++    constexpr char kFS[] = R"(#version 300 es
++precision highp float;
++precision mediump int;
++uniform int u_zero;
++struct BST {
++    int data;
++    int leftIndex;
++    int rightIndex;
++};
++
++out vec4 color;
++void main()
++{
++    BST tree[10];
++    tree[0].data = u_zero + 42;
++    color = vec4(tree[0].data == 42, 0.0, 0.0, 1.0);
++})";
++
++    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
++    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
++    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
++    ASSERT_GL_NO_ERROR();
++}
++
++// Test that uninitialized nested local struct containing arrays compiles when both
++// AvoidComplexExpressionsInStructConstructor and ForceInitShaderVariables are enabled.
++// https://crbug.com/562777838
++TEST_P(GLSLTest_ES3, StructConstructorUninitializedNestedWithArrayMember)
++{
++    constexpr char kFS[] = R"(#version 300 es
++precision highp float;
++uniform float u_zero;
++struct Leaf {
++    float a[4];
++};
++struct Branch {
++    Leaf leaves[3];
++};
++struct Tree {
++    Branch branches[2];
++};
++
++out vec4 color;
++void main()
++{
++    Tree t;
++    t.branches[1].leaves[2].a[3] = u_zero + 1.0;
++    color = vec4(t.branches[1].leaves[2].a[3] == 1.0, 0.0, 0.0, 1.0);
++})";
++
++    ANGLE_GL_PROGRAM(program, essl3_shaders::vs::Simple(), kFS);
++    drawQuad(program, essl3_shaders::PositionAttrib(), 0.5f);
++    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
++    ASSERT_GL_NO_ERROR();
++}
++
+ // Test that having dynamic indexing of a vector inside the right hand side of logical or works
+ // correctly.
+ TEST_P(GLSLTest_ES3, DynamicIndexingOfVectorOnRightSideOfLogicalOr)
+@@ -27045,8 +27133,14 @@
+     ES3_OPENGL().enable(Feature::ForceInitShaderVariables),
+     ES3_OPENGL().enable(Feature::ScalarizeVecAndMatConstructorArgs),
+     ES3_OPENGL().enable(Feature::AvoidComplexExpressionsInStructConstructor),
++    ES3_OPENGL()
++        .enable(Feature::AvoidComplexExpressionsInStructConstructor)
++        .enable(Feature::ForceInitShaderVariables),
+     ES3_OPENGLES().enable(Feature::ScalarizeVecAndMatConstructorArgs),
+     ES3_OPENGLES().enable(Feature::AvoidComplexExpressionsInStructConstructor),
++    ES3_OPENGLES()
++        .enable(Feature::AvoidComplexExpressionsInStructConstructor)
++        .enable(Feature::ForceInitShaderVariables),
+     ES3_VULKAN().enable(Feature::AvoidOpSelectWithMismatchingRelaxedPrecision),
+     ES3_VULKAN().enable(Feature::ForceInitShaderVariables),
+     ES3_VULKAN().disable(Feature::SupportsSPIRV14),
+@@ -27063,8 +27157,14 @@
+     ES3_OPENGL().enable(Feature::ForceInitShaderVariables),
+     ES3_OPENGL().enable(Feature::ScalarizeVecAndMatConstructorArgs),
+     ES3_OPENGL().enable(Feature::AvoidComplexExpressionsInStructConstructor),
++    ES3_OPENGL()
++        .enable(Feature::AvoidComplexExpressionsInStructConstructor)
++        .enable(Feature::ForceInitShaderVariables),
+     ES3_OPENGLES().enable(Feature::ScalarizeVecAndMatConstructorArgs),
+     ES3_OPENGLES().enable(Feature::AvoidComplexExpressionsInStructConstructor),
++    ES3_OPENGLES()
++        .enable(Feature::AvoidComplexExpressionsInStructConstructor)
++        .enable(Feature::ForceInitShaderVariables),
+     ES3_VULKAN().enable(Feature::AvoidOpSelectWithMismatchingRelaxedPrecision),
+     ES3_VULKAN().enable(Feature::ForceInitShaderVariables),
+     ES3_VULKAN().disable(Feature::SupportsSPIRV14),
 diff --git a/src/tests/gl_tests/MultiDrawTest.cpp b/src/tests/gl_tests/MultiDrawTest.cpp
 index 4cdbd31..1d384ec 100644
 --- a/src/tests/gl_tests/MultiDrawTest.cpp
@@ -893,11 +2117,96 @@ index 4cdbd31..1d384ec 100644
  // Tests basic functionality of glMultiDrawArraysIndirectEXT
  TEST_P(MultiDrawIndirectTest, MultiDrawArraysIndirect)
  {
+diff --git a/src/tests/gl_tests/MultisampleTest.cpp b/src/tests/gl_tests/MultisampleTest.cpp
+index e346c1b..db02c7e 100644
+--- a/src/tests/gl_tests/MultisampleTest.cpp
++++ b/src/tests/gl_tests/MultisampleTest.cpp
+@@ -1349,6 +1349,71 @@
+     EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::green);
+ }
+ 
++// Test that draw with glColorMask set to false on the multisampled FBO and then resolve. The
++// content in multisampled FBO before the masked draw should be applied to the resolve target
++TEST_P(MultisampleResolveTest, ColorMaskedDrawThenResolve)
++{
++    constexpr GLsizei kWidth  = 16;
++    constexpr GLsizei kHeight = 24;
++
++    // Multisampled framebuffer.
++    GLRenderbuffer msaaRenderbuffer;
++    glBindRenderbuffer(GL_RENDERBUFFER, msaaRenderbuffer);
++    glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, GL_RGBA8, kWidth, kHeight);
++    GLFramebuffer msaaFBO;
++    glBindFramebuffer(GL_FRAMEBUFFER, msaaFBO);
++    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
++                              msaaRenderbuffer);
++    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++    // Single-sampled framebuffer, the resolve target.
++    GLTexture resolveTexture;
++    glBindTexture(GL_TEXTURE_2D, resolveTexture);
++    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth, kHeight);
++    GLFramebuffer resolveFBO;
++    glBindFramebuffer(GL_FRAMEBUFFER, resolveFBO);
++    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, resolveTexture, 0);
++    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++    ANGLE_GL_PROGRAM(redProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
++    ANGLE_GL_PROGRAM(greenProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
++    glViewport(0, 0, kWidth, kHeight);
++
++    // Store red content to the multisampled color attachment.
++    glBindFramebuffer(GL_FRAMEBUFFER, msaaFBO);
++    glClearColor(0, 0, 1, 1);
++    glClear(GL_COLOR_BUFFER_BIT);
++    drawQuad(redProgram, essl1_shaders::PositionAttrib(), 0.5f);
++
++    // Store blue content to the resolved color attachment.
++    glBindFramebuffer(GL_FRAMEBUFFER, resolveFBO);
++    glClear(GL_COLOR_BUFFER_BIT);
++
++    // Flush the commands so far
++    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
++    ASSERT_GL_NO_ERROR();
++
++    // Issue a masked draw to multisampled framebuffer, which should not change the framebuffer
++    // content because color mask is GL_FALSE
++    glBindFramebuffer(GL_FRAMEBUFFER, msaaFBO);
++    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
++    drawQuad(greenProgram, essl1_shaders::PositionAttrib(), 0.5f);
++    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
++
++    // Resolve into the single-sampled framebuffer
++    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolveFBO);
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, msaaFBO);
++    glBlitFramebuffer(0, 0, kWidth, kHeight, 0, 0, kWidth, kHeight, GL_COLOR_BUFFER_BIT,
++                      GL_NEAREST);
++    ASSERT_GL_NO_ERROR();
++
++    // Reading the resolve target. The result must be the stored content
++    // of the multisampled attachment, which is the red quad drawn earlier
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, resolveFBO);
++    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::red);
++    ASSERT_GL_NO_ERROR();
++}
++
+ ANGLE_INSTANTIATE_TEST_ES2_AND_ES3_AND_ES31_AND(
+     MultisampleTest,
+     ES3_VULKAN().enable(Feature::EmulatedPrerotation90),
 diff --git a/src/tests/gl_tests/RobustResourceInitTest.cpp b/src/tests/gl_tests/RobustResourceInitTest.cpp
-index c35f062..1765ba2 100644
+index c35f062..f1e559c 100644
 --- a/src/tests/gl_tests/RobustResourceInitTest.cpp
 +++ b/src/tests/gl_tests/RobustResourceInitTest.cpp
-@@ -1071,6 +1071,299 @@
+@@ -312,6 +312,8 @@
+     void testFloatRenderbufferInit(GLenum internalFormat, GLenum type);
+ };
+ 
++using RobustResourceInitWithInvalidationTest = RobustResourceInitTestES3;
++
+ class RobustResourceInitTestES31 : public RobustResourceInitTest
+ {};
+ 
+@@ -1071,6 +1073,569 @@
      }
  }
  
@@ -1194,14 +2503,768 @@ index c35f062..1765ba2 100644
 +    EXPECT_GL_NO_ERROR();
 +}
 +
++// Tests that invalidating an FBO attachment preceded by a draw and clearColor(0,0,0,0)
++// correctly re-initializes the attachment when read back under robust resource initialization.
++TEST_P(RobustResourceInitWithInvalidationTest, InvalidateAfterDrawAndClearZero)
++{
++    ANGLE_SKIP_TEST_IF(!hasGLExtension());
++
++    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
++    ASSERT_NE(0u, program);
++
++    for (int iteration = 0; iteration < 2; ++iteration)
++    {
++        GLTexture tex;
++        GLRenderbuffer rb;
++        GLFramebuffer fbo;
++        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
++
++        constexpr GLColor kPrimeColor(0xBB, 0xBB, 0xBB, 0xBB);
++
++        if (iteration == 0)
++        {
++            glBindTexture(GL_TEXTURE_2D, tex);
++            std::vector<GLColor> initData(kWidth * kHeight, kPrimeColor);
++            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                         initData.data());
++            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
++        }
++        else
++        {
++            glBindRenderbuffer(GL_RENDERBUFFER, rb);
++            glRenderbufferStorage(GL_RENDERBUFFER, GL_RGBA8, kWidth, kHeight);
++            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, rb);
++            glClearColor(kPrimeColor.R / 255.0f, kPrimeColor.G / 255.0f, kPrimeColor.B / 255.0f,
++                         kPrimeColor.A / 255.0f);
++            glClear(GL_COLOR_BUFFER_BIT);
++            glFinish();
++        }
++        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++        // Render to the attachment.
++        drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
++
++        // Clear the attachment to transparent black.
++        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
++        glClear(GL_COLOR_BUFFER_BIT);
++
++        // Invalidate the attachment.
++        std::array<GLenum, 1> attachments = {GL_COLOR_ATTACHMENT0};
++        glInvalidateFramebuffer(GL_FRAMEBUFFER, 1, attachments.data());
++
++        // Read back the attachment. With robust resource initialization enabled, this must
++        // return transparent black and never the uninitialized/primed non-zero data.
++        GLColor pixel(100, 100, 100, 100);
++        glReadPixels(kWidth / 2, kHeight / 2, 1, 1, GL_RGBA, GL_UNSIGNED_BYTE, &pixel);
++
++        EXPECT_EQ(GLColor::transparentBlack, pixel)
++            << "Iteration " << iteration << " leaked primed data: " << pixel;
++        EXPECT_GL_NO_ERROR();
++    }
++}
++
++// Tests that invalidating attachments preceded by a draw and clear
++// correctly re-initializes depth when blitted under robust resource initialization.
++TEST_P(RobustResourceInitWithInvalidationTest, InvalidateAfterDrawAndClearZeroDepth)
++{
++    ANGLE_SKIP_TEST_IF(!hasGLExtension());
++
++    ANGLE_GL_PROGRAM(red, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
++    ANGLE_GL_PROGRAM(green, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
++    ASSERT_NE(0u, red);
++    ASSERT_NE(0u, green);
++
++    for (int iteration = 0; iteration < 2; ++iteration)
++    {
++        // Prepare destination framebuffer to receive the blitted depth.
++        GLTexture dstColorTex;
++        glBindTexture(GL_TEXTURE_2D, dstColorTex);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                     nullptr);
++
++        GLRenderbuffer dstDepthRb;
++        glBindRenderbuffer(GL_RENDERBUFFER, dstDepthRb);
++        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, kWidth, kHeight);
++
++        GLFramebuffer dstFbo;
++        glBindFramebuffer(GL_FRAMEBUFFER, dstFbo);
++        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dstColorTex, 0);
++        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, dstDepthRb);
++        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++        // Clear destination to initial state (red color, 0.0f depth).
++        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
++        glClearDepthf(0.0f);
++        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
++
++        GLTexture srcColorTex;
++        glBindTexture(GL_TEXTURE_2D, srcColorTex);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                     nullptr);
++
++        GLTexture srcDepthTex;
++        GLRenderbuffer srcDepthRb;
++        GLFramebuffer srcFbo;
++        glBindFramebuffer(GL_FRAMEBUFFER, srcFbo);
++        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, srcColorTex, 0);
++
++        if (iteration == 0)
++        {
++            glBindTexture(GL_TEXTURE_2D, srcDepthTex);
++            glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, kWidth, kHeight, 0,
++                         GL_DEPTH_COMPONENT, GL_UNSIGNED_INT, nullptr);
++            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, srcDepthTex,
++                                   0);
++        }
++        else
++        {
++            glBindRenderbuffer(GL_RENDERBUFFER, srcDepthRb);
++            glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, kWidth, kHeight);
++            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER,
++                                      srcDepthRb);
++        }
++        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++        // Prime depth with non-default value (0.8f).
++        glClearDepthf(0.8f);
++        glClear(GL_DEPTH_BUFFER_BIT);
++        glFinish();
++
++        // Render to the attachments.
++        glEnable(GL_DEPTH_TEST);
++        glDepthFunc(GL_LESS);
++        drawQuad(red, essl1_shaders::PositionAttrib(), 0.0f);
++
++        // Clear color and depth to their default values.
++        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
++        glClearDepthf(1.0f);
++        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
++
++        // Invalidate attachments.
++        std::array<GLenum, 2> attachments = {GL_COLOR_ATTACHMENT0, GL_DEPTH_ATTACHMENT};
++        glInvalidateFramebuffer(GL_FRAMEBUFFER, 2, attachments.data());
++
++        // Blit depth from srcFbo to dstFbo.
++        glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFbo);
++        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dstFbo);
++        glBlitFramebuffer(0, 0, kWidth, kHeight, 0, 0, kWidth, kHeight, GL_DEPTH_BUFFER_BIT,
++                          GL_NEAREST);
++
++        // Verify dstFbo depth is 1.0f: drawing at depth 0.9f with GL_LESS should pass and produce
++        // green.
++        glBindFramebuffer(GL_FRAMEBUFFER, dstFbo);
++        glEnable(GL_DEPTH_TEST);
++        glDepthFunc(GL_LESS);
++        drawQuad(green, essl1_shaders::PositionAttrib(), 0.8f);
++
++        EXPECT_PIXEL_COLOR_EQ(kWidth / 2, kHeight / 2, GLColor::green)
++            << "Iteration " << iteration << " failed depth re-initialization verification";
++        EXPECT_GL_NO_ERROR();
++    }
++}
++
++// Tests that invalidating attachments preceded by a draw and clear
++// correctly re-initializes stencil when blitted under robust resource initialization.
++TEST_P(RobustResourceInitWithInvalidationTest, InvalidateAfterDrawAndClearZeroStencil)
++{
++    ANGLE_SKIP_TEST_IF(!hasGLExtension());
++
++    ANGLE_GL_PROGRAM(red, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
++    ANGLE_GL_PROGRAM(green, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
++    ASSERT_NE(0u, red);
++    ASSERT_NE(0u, green);
++
++    for (int iteration = 0; iteration < 2; ++iteration)
++    {
++        // Prepare destination framebuffer to receive the blitted stencil.
++        GLTexture dstColorTex;
++        glBindTexture(GL_TEXTURE_2D, dstColorTex);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                     nullptr);
++
++        GLRenderbuffer dstStencilRb;
++        glBindRenderbuffer(GL_RENDERBUFFER, dstStencilRb);
++        glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, kWidth, kHeight);
++
++        GLFramebuffer dstFbo;
++        glBindFramebuffer(GL_FRAMEBUFFER, dstFbo);
++        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, dstColorTex, 0);
++        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
++                                  dstStencilRb);
++        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++        // Clear destination to initial state (red color, stencil 0x55).
++        glClearColor(1.0f, 0.0f, 0.0f, 1.0f);
++        glClearStencil(0x55);
++        glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
++
++        GLTexture srcColorTex;
++        glBindTexture(GL_TEXTURE_2D, srcColorTex);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                     nullptr);
++
++        GLTexture srcStencilTex;
++        GLRenderbuffer srcStencilRb;
++        GLFramebuffer srcFbo;
++        glBindFramebuffer(GL_FRAMEBUFFER, srcFbo);
++        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, srcColorTex, 0);
++
++        if (iteration == 0)
++        {
++            if (!IsGLExtensionEnabled("GL_OES_texture_stencil8"))
++            {
++                continue;
++            }
++            glBindTexture(GL_TEXTURE_2D, srcStencilTex);
++            glTexImage2D(GL_TEXTURE_2D, 0, GL_STENCIL_INDEX8, kWidth, kHeight, 0, GL_STENCIL_INDEX,
++                         GL_UNSIGNED_BYTE, nullptr);
++            glFramebufferTexture2D(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_TEXTURE_2D,
++                                   srcStencilTex, 0);
++        }
++        else
++        {
++            glBindRenderbuffer(GL_RENDERBUFFER, srcStencilRb);
++            glRenderbufferStorage(GL_RENDERBUFFER, GL_STENCIL_INDEX8, kWidth, kHeight);
++            glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_STENCIL_ATTACHMENT, GL_RENDERBUFFER,
++                                      srcStencilRb);
++        }
++        ASSERT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++        // Prime stencil with non-default value (0x2).
++        glClearStencil(0x2);
++        glClear(GL_STENCIL_BUFFER_BIT);
++        glFinish();
++
++        // Render to the attachments with stencil test.
++        glEnable(GL_STENCIL_TEST);
++        glStencilFunc(GL_ALWAYS, 0x3, 0xFF);
++        glStencilOp(GL_REPLACE, GL_REPLACE, GL_REPLACE);
++        drawQuad(red, essl1_shaders::PositionAttrib(), 0.5f);
++        glDisable(GL_STENCIL_TEST);
++
++        // Clear color and stencil to their default values.
++        glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
++        glClearStencil(0);
++        glClear(GL_COLOR_BUFFER_BIT | GL_STENCIL_BUFFER_BIT);
++
++        // Invalidate attachments.
++        std::array<GLenum, 2> attachments = {GL_COLOR_ATTACHMENT0, GL_STENCIL_ATTACHMENT};
++        glInvalidateFramebuffer(GL_FRAMEBUFFER, 2, attachments.data());
++
++        // Blit stencil from srcFbo to dstFbo.
++        glBindFramebuffer(GL_READ_FRAMEBUFFER, srcFbo);
++        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, dstFbo);
++        glBlitFramebuffer(0, 0, kWidth, kHeight, 0, 0, kWidth, kHeight, GL_STENCIL_BUFFER_BIT,
++                          GL_NEAREST);
++
++        // Verify dstFbo stencil is 0: drawing with GL_EQUAL 0 should pass and produce green.
++        glBindFramebuffer(GL_FRAMEBUFFER, dstFbo);
++        glEnable(GL_STENCIL_TEST);
++        glStencilFunc(GL_EQUAL, 0, 0xFF);
++        glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
++        drawQuad(green, essl1_shaders::PositionAttrib(), 0.5f);
++        glDisable(GL_STENCIL_TEST);
++
++        EXPECT_PIXEL_COLOR_EQ(kWidth / 2, kHeight / 2, GLColor::green)
++            << "Iteration " << iteration << " failed stencil re-initialization verification";
++        EXPECT_GL_NO_ERROR();
++    }
++}
++
  // Calling invalidate after draw should either read back the result of the draw call (invalidate
  // didn't happen) or the init depth/stencil values.
  TEST_P(RobustResourceInitTestES3, DrawThenInvalidateThenReadBackDepthStencil)
+@@ -5198,6 +5763,11 @@
+                                ES3_METAL().enable(Feature::AllocateNonZeroTextures),
+                                ES3_VULKAN().enable(Feature::AllocateNonZeroMemory));
+ 
++GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(RobustResourceInitWithInvalidationTest);
++ANGLE_INSTANTIATE_TEST_ES3_AND(RobustResourceInitWithInvalidationTest,
++                               ES3_OPENGL().enable(Feature::DoubleClearForRobustInit),
++                               ES3_OPENGLES().enable(Feature::DoubleClearForRobustInit));
++
+ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(RobustResourceInitTestES31);
+ ANGLE_INSTANTIATE_TEST_ES31_AND(RobustResourceInitTestES31,
+                                 ES31_VULKAN().enable(Feature::AllocateNonZeroMemory));
+diff --git a/src/tests/gl_tests/SwizzleTest.cpp b/src/tests/gl_tests/SwizzleTest.cpp
+index c9967d6..3abb618 100644
+--- a/src/tests/gl_tests/SwizzleTest.cpp
++++ b/src/tests/gl_tests/SwizzleTest.cpp
+@@ -6,6 +6,7 @@
+ 
+ #include "common/unsafe_buffers.h"
+ #include "test_utils/ANGLETest.h"
++#include "test_utils/gl_raii.h"
+ 
+ #include <vector>
+ 
+@@ -208,35 +209,32 @@
+   protected:
+     void testSetUp() override
+     {
+-        constexpr char kVS[] =
+-            "#version 300 es\n"
+-            "precision highp float;\n"
+-            "in vec4 position;\n"
+-            "out vec2 texcoord;\n"
+-            "\n"
+-            "void main()\n"
+-            "{\n"
+-            "    gl_Position = position;\n"
+-            "    texcoord = (position.xy * 0.5) + 0.5;\n"
+-            "}\n";
++        constexpr char kVS[] = R"(#version 300 es
++precision highp float;
++in vec4 position;
++out vec2 texcoord;
++void main()
++{
++    gl_Position = position;
++    texcoord = (position.xy * 0.5) + 0.5;
++})";
+ 
+-        constexpr char kFS[] =
+-            "#version 300 es\n"
+-            "precision highp float;\n"
+-            "precision highp usampler2D;\n"
+-            "uniform usampler2D tex;\n"
+-            "in vec2 texcoord;\n"
+-            "out vec4 my_FragColor;\n"
+-            "\n"
+-            "void main()\n"
+-            "{\n"
+-            "    uvec4 s = texture(tex, texcoord);\n"
+-            "    if (s[0] == 1u) s[0] = 255u;\n"
+-            "    if (s[1] == 1u) s[1] = 255u;\n"
+-            "    if (s[2] == 1u) s[2] = 255u;\n"
+-            "    if (s[3] == 1u) s[3] = 255u;\n"
+-            "    my_FragColor = vec4(s) / 255.0;\n"
+-            "}\n";
++        constexpr char kFS[] = R"(#version 300 es
++precision highp float;
++precision highp usampler2D;
++uniform usampler2D tex;
++in vec2 texcoord;
++out vec4 my_FragColor;
++
++void main()
++{
++    uvec4 s = texture(tex, texcoord);
++    if (s[0] == 1u) s[0] = 255u;
++    if (s[1] == 1u) s[1] = 255u;
++    if (s[2] == 1u) s[2] = 255u;
++    if (s[3] == 1u) s[3] = 255u;
++    my_FragColor = vec4(s) / 255.0;
++})";
+ 
+         mProgram = CompileProgram(kVS, kFS);
+         ASSERT_NE(0u, mProgram);
+@@ -500,10 +498,94 @@
+     EXPECT_PIXEL_COLOR_EQ(0, 0, expectedUpdateData);
+ }
+ 
++// Tests that updating the swizzle state on a texture currently bound as a draw framebuffer
++// attachment (and sampled at a different mip level) does not cause subsequent draws to fail
++// after finishing.
++TEST_P(SwizzleTest, TextureSwizzleAttachedToDrawFBOThenFinish)
++{
++    // Define a texture to use its level 1 for sampling. Its level 0 will be drawn to later.
++    GLTexture texture;
++    glBindTexture(GL_TEXTURE_2D, texture);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 1);
++
++    constexpr size_t kWidth  = 64;
++    constexpr size_t kHeight = 64;
++    std::vector<GLColor> texColor(kWidth * kHeight, GLColor(128, 90, 255, 255));
++    glTexStorage2D(GL_TEXTURE_2D, 2, GL_RGBA8, kWidth, kHeight);
++    glTexSubImage2D(GL_TEXTURE_2D, 1, 0, 0, kWidth / 2, kHeight / 2, GL_RGBA, GL_UNSIGNED_BYTE,
++                    texColor.data());
++
++    // Bind the draw framebuffer to level 0 of the texture. Keep the read FBO as default.
++    GLFramebuffer fbo;
++    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
++    glFramebufferTexture2D(GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0);
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
++    glViewport(0, 0, kWidth, kHeight);
++    ASSERT_GL_NO_ERROR();
++    ASSERT_GLENUM_EQ(GL_FRAMEBUFFER_COMPLETE, glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER));
++
++    // Prepare to draw a full-screen triangle.
++    constexpr char kVS[] = R"(#version 300 es
++in vec2 posIn;
++out vec2 uv;
++void main(){
++    uv = posIn * 0.5 + 0.5;
++    gl_Position = vec4(posIn, 0.0, 1.0);
++})";
++    constexpr char kFS[] = R"(#version 300 es
++precision mediump float;
++uniform sampler2D tex2D;
++in vec2 uv;
++out vec4 outColor;
++void main(){
++    outColor = texture(tex2D, uv);
++})";
++
++    ANGLE_GL_PROGRAM(program, kVS, kFS);
++    glUseProgram(program);
++    glUniform1i(glGetUniformLocation(program, "tex2D"), 0);
++
++    GLVertexArray vao;
++    glBindVertexArray(vao);
++
++    std::vector<GLfloat> posData = {-1.0f, -1.0f, 3.0f, -1.0f, -1.0f, 3.0f};
++    GLBuffer posBuffer;
++    glBindBuffer(GL_ARRAY_BUFFER, posBuffer);
++    glBufferData(GL_ARRAY_BUFFER, posData.size() * sizeof(GLfloat), posData.data(), GL_STATIC_DRAW);
++
++    GLint posLoc = glGetAttribLocation(program, "posIn");
++    glEnableVertexAttribArray(posLoc);
++    glVertexAttribPointer(posLoc, 2, GL_FLOAT, GL_FALSE, 0, 0);
++
++    // Issue the first draw call after clearing.
++    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
++    glClear(GL_COLOR_BUFFER_BIT);
++    glDrawArrays(GL_TRIANGLES, 0, 3);
++
++    // Dirty the draw framebuffer bit, followed by changing red swizzling on the texture.
++    const GLenum drawBuffers[] = {GL_COLOR_ATTACHMENT0};
++    glDrawBuffers(1, drawBuffers);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_SWIZZLE_R, GL_GREEN);
++
++    // Issue the second draw call, and finish.
++    glDrawArrays(GL_TRIANGLES, 0, 3);
++    glFinish();
++
++    // Issue the third draw call.
++    glDrawArrays(GL_TRIANGLES, 0, 3);
++
++    // The sampled red component on the FBO should now reflect the green component due to swizzle.
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, fbo);
++    EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor(90, 90, 255, 255));
++}
++
+ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SwizzleTest);
+-ANGLE_INSTANTIATE_TEST_ES3_AND(SwizzleTest);
++ANGLE_INSTANTIATE_TEST_ES3(SwizzleTest);
+ 
+ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(SwizzleIntegerTest);
+-ANGLE_INSTANTIATE_TEST_ES3_AND(SwizzleIntegerTest);
++ANGLE_INSTANTIATE_TEST_ES3(SwizzleIntegerTest);
+ 
+ }  // namespace
 diff --git a/src/tests/gl_tests/TextureTest.cpp b/src/tests/gl_tests/TextureTest.cpp
-index da2ff61..cf6f9c8 100644
+index da2ff61..26c1737 100644
 --- a/src/tests/gl_tests/TextureTest.cpp
 +++ b/src/tests/gl_tests/TextureTest.cpp
-@@ -9814,6 +9814,52 @@
+@@ -543,6 +543,12 @@
+     Texture2DTestES3RobustInit() : Texture2DTestES3() { setRobustResourceInit(true); }
+ };
+ 
++class Texture2DTestES3NoExtensions : public Texture2DTestES3
++{
++  protected:
++    Texture2DTestES3NoExtensions() : Texture2DTestES3() { setExtensionsEnabled(false); }
++};
++
+ class Texture2DTestES3PBO : public Texture2DTestES3
+ {};
+ 
+@@ -3555,7 +3561,8 @@
+     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, kWidth, kHeight, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+     ASSERT_GL_NO_ERROR();
+     std::vector<std::pair<GLenum, GLenum>> acceptableCombosForRGB8 = {{GL_RGB, GL_UNSIGNED_BYTE}};
+-    if (IsGLExtensionEnabled("GL_OES_required_internalformat"))
++    if (IsGLExtensionEnabled("GL_OES_required_internalformat") &&
++        IsGLExtensionEnabled("GL_EXT_texture_type_2_10_10_10_REV"))
+     {
+         acceptableCombosForRGB8.emplace_back(
+             std::make_pair(GL_RGB, GL_UNSIGNED_INT_2_10_10_10_REV));
+@@ -3568,7 +3575,8 @@
+     ASSERT_GL_NO_ERROR();
+     std::vector<std::pair<GLenum, GLenum>> acceptableCombosForRGB565 = {
+         {GL_RGB, GL_UNSIGNED_SHORT_5_6_5}, {GL_RGB, GL_UNSIGNED_BYTE}};
+-    if (IsGLExtensionEnabled("GL_OES_required_internalformat"))
++    if (IsGLExtensionEnabled("GL_OES_required_internalformat") &&
++        IsGLExtensionEnabled("GL_EXT_texture_type_2_10_10_10_REV"))
+     {
+         acceptableCombosForRGB565.emplace_back(
+             std::make_pair(GL_RGB, GL_UNSIGNED_INT_2_10_10_10_REV));
+@@ -3629,6 +3637,66 @@
+     combinationTest(GL_UNSIGNED_INT_2_10_10_10_REV, acceptableCombosForRGB10A2REV);
+ }
+ 
++// Tests that glTexSubImage2D with GL_RGB and GL_UNSIGNED_INT_2_10_10_10_REV on sized GL_RGB8 or
++// GL_RGB565 textures requires both GL_OES_required_internalformat and
++// GL_EXT_texture_type_2_10_10_10_REV.
++TEST_P(Texture2DTestES3NoExtensions, SizedRGBSubImageWithUnsignedInt2101010RevRequiresExtensions)
++{
++    constexpr GLsizei kWidth  = 4;
++    constexpr GLsizei kHeight = 4;
++    std::vector<uint32_t> data(kWidth * kHeight, 0);
++
++    auto testSubImage = [&](GLenum expectedError) {
++        for (GLenum internalFormat : {GL_RGB8, GL_RGB565})
++        {
++            const GLenum initType =
++                (internalFormat == GL_RGB8) ? GL_UNSIGNED_BYTE : GL_UNSIGNED_SHORT_5_6_5;
++
++            GLTexture texImage;
++            glBindTexture(GL_TEXTURE_2D, texImage);
++            glTexImage2D(GL_TEXTURE_2D, 0, internalFormat, kWidth, kHeight, 0, GL_RGB, initType,
++                         nullptr);
++            ASSERT_GL_NO_ERROR();
++
++            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kWidth, kHeight, GL_RGB,
++                            GL_UNSIGNED_INT_2_10_10_10_REV, data.data());
++            EXPECT_GL_ERROR(expectedError);
++
++            GLTexture texStorage;
++            glBindTexture(GL_TEXTURE_2D, texStorage);
++            glTexStorage2D(GL_TEXTURE_2D, 1, internalFormat, kWidth, kHeight);
++            ASSERT_GL_NO_ERROR();
++
++            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kWidth, kHeight, GL_RGB,
++                            GL_UNSIGNED_INT_2_10_10_10_REV, data.data());
++            EXPECT_GL_ERROR(expectedError);
++        }
++    };
++
++    ASSERT_FALSE(IsGLExtensionEnabled("GL_OES_required_internalformat"));
++    ASSERT_FALSE(IsGLExtensionEnabled("GL_EXT_texture_type_2_10_10_10_REV"));
++    testSubImage(GL_INVALID_OPERATION);
++
++    if (EnsureGLExtensionEnabled("GL_EXT_texture_type_2_10_10_10_REV"))
++    {
++        testSubImage(GL_INVALID_OPERATION);
++
++        GLTexture texUnsized;
++        glBindTexture(GL_TEXTURE_2D, texUnsized);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, kWidth, kHeight, 0, GL_RGB, GL_UNSIGNED_BYTE,
++                     nullptr);
++        ASSERT_GL_NO_ERROR();
++        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kWidth, kHeight, GL_RGB,
++                        GL_UNSIGNED_INT_2_10_10_10_REV, data.data());
++        EXPECT_GL_ERROR(GL_INVALID_OPERATION);
++
++        if (EnsureGLExtensionEnabled("GL_OES_required_internalformat"))
++        {
++            testSubImage(GL_NO_ERROR);
++        }
++    }
++}
++
+ // Tests updating an RGB5A1 texture with bytes.
+ TEST_P(Texture2DTestES3, FormatBytesToRGB5A1)
+ {
+@@ -7924,6 +7992,201 @@
+     EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::red);
+ }
+ 
++// Test that a TEXTURE_BASE_LEVEL round trip (0 -> 1 -> 0) when level 1 has a different sized
++// format preserves level 0's contents.
++TEST_P(Texture2DBaseMaxTestES3, BaseLevelRoundTripWithDifferentFormat)
++{
++    constexpr GLsizei kWidth      = 128;
++    constexpr GLsizei kHeight     = 128;
++    constexpr size_t kRounds      = 6;
++    constexpr size_t kFillerCount = 3;
++
++    constexpr char kVS[] = R"(#version 300 es
++void main()
++{
++    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
++    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
++})";
++    constexpr char kFS[] = R"(#version 300 es
++precision highp float;
++uniform sampler2D t;
++out vec4 o;
++void main()
++{
++    o = texture(t, gl_FragCoord.xy / 128.0);
++})";
++
++    ANGLE_GL_PROGRAM(program, kVS, kFS);
++    glUseProgram(program);
++    glUniform1i(glGetUniformLocation(program, "t"), 0);
++
++    GLTexture rt;
++    glBindTexture(GL_TEXTURE_2D, rt);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                 nullptr);
++
++    GLFramebuffer fbo;
++    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
++    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, rt, 0);
++
++    GLFramebuffer fbo2;
++    glViewport(0, 0, kWidth, kHeight);
++
++    auto initTexParams = [](GLTexture &tex) {
++        glBindTexture(GL_TEXTURE_2D, tex);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++    };
++
++    auto draw = [&](GLuint tex) {
++        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
++        glBindTexture(GL_TEXTURE_2D, tex);
++        glDrawArrays(GL_TRIANGLES, 0, 3);
++    };
++
++    const std::vector<GLColor> greenData(kWidth * kHeight, GLColor::green);
++    const std::vector<GLColor> blueData(kWidth * kHeight, GLColor::blue);
++    const std::vector<GLColor> controlLevel1Data((kWidth / 2) * (kHeight / 2),
++                                                 GLColor(0x11, 0x22, 0x33, 255));
++    std::vector<GLubyte> rgData((kWidth / 2) * (kHeight / 2) * 2);
++    for (size_t k = 0; k < rgData.size(); k += 2)
++    {
++        rgData[k]     = 0x11;
++        rgData[k + 1] = 0x22;
++    }
++
++    // Warm up first-use allocations.
++    {
++        GLTexture warmupTex;
++        initTexParams(warmupTex);
++        const std::vector<GLColor> warmupData(8 * 8, GLColor(1, 2, 3, 255));
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 8, 8, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                     warmupData.data());
++        draw(warmupTex);
++        EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor(1, 2, 3, 255));
++    }
++    glFinish();
++
++    std::vector<GLTexture> keep(kRounds * kFillerCount + kFillerCount);
++    size_t keepIndex = 0;
++
++    auto runRound = [&](bool sameFormatControl) {
++        GLTexture tex;
++        initTexParams(tex);
++        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                     greenData.data());
++        if (sameFormatControl)
++        {
++            glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kWidth / 2, kHeight / 2, 0, GL_RGBA,
++                         GL_UNSIGNED_BYTE, controlLevel1Data.data());
++        }
++        else
++        {
++            glTexImage2D(GL_TEXTURE_2D, 1, GL_RG8, kWidth / 2, kHeight / 2, 0, GL_RG,
++                         GL_UNSIGNED_BYTE, rgData.data());
++        }
++
++        // Step A: draw with base level 0.
++        draw(tex);
++        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::green);
++
++        // Step B: draw with base level 1.
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
++        draw(tex);
++        const GLColor expectedLevel1Color =
++            sameFormatControl ? GLColor(0x11, 0x22, 0x33, 255) : GLColor(0x11, 0x22, 0, 255);
++        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, expectedLevel1Color);
++        glFinish();
++
++        // Occupy the memory the step-A image just gave back, so step C's new image gets a
++        // different sub-allocation.
++        for (size_t f = 0; f < kFillerCount; ++f)
++        {
++            GLTexture &filler = keep[keepIndex++];
++            initTexParams(filler);
++            glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                         blueData.data());
++            draw(filler);
++        }
++        glFinish();
++
++        // Step C: restore base level 0 and sample level 0.
++        glBindTexture(GL_TEXTURE_2D, tex);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
++        draw(tex);
++        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::green);
++
++        // Step D: read level 0 directly through an FBO attachment.
++        glBindFramebuffer(GL_FRAMEBUFFER, fbo2);
++        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
++        EXPECT_PIXEL_RECT_EQ(0, 0, kWidth, kHeight, GLColor::green);
++        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, 0, 0);
++
++        EXPECT_GL_NO_ERROR();
++    };
++
++    for (size_t i = 0; i < kRounds; ++i)
++    {
++        runRound(false);
++    }
++    runRound(true);
++}
++
++class Texture2DBaseMaxTestES3WithFormatFallback : public Texture2DBaseMaxTestES3
++{};
++
++// Similar to BaseLevelRoundTripWithDifferentFormat, but the texture is made renderable while the
++// base level is at a level with a different format.  Level 0's format (RGBA4) switches to its
++// renderable fallback format (forced by ForceRenderableFallbackFormat), so level 0's data must be
++// preserved and converted to that format.
++TEST_P(Texture2DBaseMaxTestES3WithFormatFallback, BaseLevelRoundTripWithRenderableFallback)
++{
++    constexpr GLsizei kSize = 16;
++
++    ANGLE_GL_PROGRAM(program, essl1_shaders::vs::Texture2D(), essl1_shaders::fs::Texture2D());
++
++    GLTexture texture;
++    glBindTexture(GL_TEXTURE_2D, texture);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++
++    // Level 0 is green RGBA4, level 1 is red RGBA8.
++    const std::vector<GLushort> level0Data(kSize * kSize, 0x0F0F);
++    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA4, kSize, kSize, 0, GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4,
++                 level0Data.data());
++    const std::vector<GLColor> level1Data((kSize / 2) * (kSize / 2), GLColor::red);
++    glTexImage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize / 2, kSize / 2, 0, GL_RGBA, GL_UNSIGNED_BYTE,
++                 level1Data.data());
++    ASSERT_GL_NO_ERROR();
++
++    // Sample level 0.  This allocates the image with RGBA4's non-renderable format.
++    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
++    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
++
++    // Switch to level 1 and make the texture renderable by attaching it to a framebuffer.
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 1);
++
++    GLFramebuffer fbo;
++    glBindFramebuffer(GL_FRAMEBUFFER, fbo);
++    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 1);
++    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++    EXPECT_PIXEL_RECT_EQ(0, 0, kSize / 2, kSize / 2, GLColor::red);
++    glBindFramebuffer(GL_FRAMEBUFFER, 0);
++
++    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
++    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::red);
++
++    // Switch back to level 0.  Its data must be intact.
++    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 0);
++    drawQuad(program, essl1_shaders::PositionAttrib(), 0.5f);
++    EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), GLColor::green);
++    EXPECT_GL_NO_ERROR();
++}
++
+ // Test that the following scenario works:
+ // - change a texture's max level to 0.
+ // - clear the texture with glClear.
+@@ -9814,6 +10077,52 @@
      EXPECT_PIXEL_COLOR_EQ(px, py, GLColor::green);
  }
  
@@ -1254,6 +3317,183 @@ index da2ff61..cf6f9c8 100644
  // Create a 2D array texture, use it, then redefine one level without changing dimensions.
  TEST_P(Texture2DArrayTestES3, RedefineLevelData)
  {
+@@ -13043,12 +13352,10 @@
+         ASSERT_GL_NO_ERROR();
+     }
+ 
+-    void runASTCCompressedWithBaseLevelTest(bool useSubImage)
++    // Sets up and binds a shader program that renders a quad from gl_VertexID and samples
++    // texture unit 0, matching the WebGL proof-of-concept for https://crbug.com/562857750.
++    void setUpProgram() override
+     {
+-        ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_KHR_texture_compression_astc_ldr"));
+-
+-        // Use shaders that match the proof-of-concept.
+-        // They don't use vertex attributes, but gl_VertexID to generate a quad.
+         const char *kVS = R"(#version 300 es
+ out vec2 uv;
+ void main()
+@@ -13068,12 +13375,18 @@
+     c = texture(t, uv);
+ })";
+ 
+-        ANGLE_GL_PROGRAM(program, kVS, kFS);
+-        glUseProgram(program);
+-        GLint texLocation = glGetUniformLocation(program, "t");
++        mProgram = CompileProgram(kVS, kFS);
++        ASSERT_NE(0u, mProgram);
++        glUseProgram(mProgram);
++        GLint texLocation = glGetUniformLocation(mProgram, "t");
+         ASSERT_NE(-1, texLocation);
+         glUniform1i(texLocation, 0);
+         ASSERT_GL_NO_ERROR();
++    }
++
++    void runASTCCompressedWithBaseLevelTest(bool useSubImage)
++    {
++        ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_KHR_texture_compression_astc_ldr"));
+ 
+         // 8x5 ASTC format.
+         GLenum format = GL_COMPRESSED_RGBA_ASTC_8x5_KHR;
+@@ -13160,6 +13473,104 @@
+     runASTCCompressedWithBaseLevelTest(/*useSubImage=*/false);
+ }
+ 
++class ASTCCompressedWithBaseLevelRobustInitTest : public ASTCCompressedWithBaseLevelTest
++{
++  protected:
++    ASTCCompressedWithBaseLevelRobustInitTest() { setRobustResourceInit(true); }
++};
++
++// Test that creating an ASTC texture with glTexStorage2D, setting TEXTURE_BASE_LEVEL > 0,
++// and drawing with robust resource initialization enabled does not crash.
++// https://crbug.com/562857750
++TEST_P(ASTCCompressedWithBaseLevelRobustInitTest, DrawWithoutUpload4x4)
++{
++    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_KHR_texture_compression_astc_ldr"));
++
++    // 4x4 ASTC format (poc_astc44.html)
++    GLenum format             = GL_COMPRESSED_RGBA_ASTC_4x4_KHR;
++    constexpr GLsizei kWidth  = 16;
++    constexpr GLsizei kHeight = 256;
++    constexpr GLsizei kLevels = 9;
++
++    constexpr int kIterations = 16;
++    std::vector<GLTexture> textures(kIterations);
++    for (int i = 0; i < kIterations; ++i)
++    {
++        glBindTexture(GL_TEXTURE_2D, textures[i]);
++
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++        glTexStorage2D(GL_TEXTURE_2D, kLevels, format, kWidth, kHeight);
++        ASSERT_GL_NO_ERROR();
++
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 8);
++        ASSERT_GL_NO_ERROR();
++
++        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++        glFinish();
++        ASSERT_GL_NO_ERROR();
++
++        // Zero-initialized ASTC blocks are invalid (error) blocks. Depending on whether the
++        // implementation decodes ASTC error blocks to LDR8 magenta (e.g. SwiftShader/Mesa),
++        // decodes to FP16 NaN which converts to 0 in an RGBA8 framebuffer (hardware ASTC),
++        // or emulates ASTC with RGBA8, the rendered color is either magenta or transparent black.
++        const GLColor actualColor = angle::ReadColor(0, 0);
++        EXPECT_TRUE(actualColor == GLColor::transparentBlack || actualColor == GLColor::magenta)
++            << actualColor;
++        EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), actualColor);
++    }
++}
++
++// Test that creating an 8x5 ASTC texture with glTexStorage2D, setting TEXTURE_BASE_LEVEL > 0,
++// and drawing with robust resource initialization enabled does not crash.
++// https://crbug.com/562857750
++TEST_P(ASTCCompressedWithBaseLevelRobustInitTest, DrawWithoutUpload8x5)
++{
++    ANGLE_SKIP_TEST_IF(!EnsureGLExtensionEnabled("GL_KHR_texture_compression_astc_ldr"));
++
++    // 8x5 ASTC format (poc.html)
++    GLenum format             = GL_COMPRESSED_RGBA_ASTC_8x5_KHR;
++    constexpr GLsizei kWidth  = 8;
++    constexpr GLsizei kHeight = 160;
++    constexpr GLsizei kLevels = 5;
++
++    constexpr int kIterations = 16;
++    std::vector<GLTexture> textures(kIterations);
++    for (int i = 0; i < kIterations; ++i)
++    {
++        glBindTexture(GL_TEXTURE_2D, textures[i]);
++
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
++        glTexStorage2D(GL_TEXTURE_2D, kLevels, format, kWidth, kHeight);
++        ASSERT_GL_NO_ERROR();
++
++        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_BASE_LEVEL, 4);
++        ASSERT_GL_NO_ERROR();
++
++        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
++        glFinish();
++        ASSERT_GL_NO_ERROR();
++
++        // Zero-initialized ASTC blocks are invalid (error) blocks. Depending on whether the
++        // implementation decodes ASTC error blocks to LDR8 magenta (e.g. SwiftShader/Mesa),
++        // decodes to FP16 NaN which converts to 0 in an RGBA8 framebuffer (hardware ASTC),
++        // or emulates ASTC with RGBA8, the rendered color is either magenta or transparent black.
++        const GLColor actualColor = angle::ReadColor(0, 0);
++        EXPECT_TRUE(actualColor == GLColor::transparentBlack || actualColor == GLColor::magenta)
++            << actualColor;
++        EXPECT_PIXEL_RECT_EQ(0, 0, getWindowWidth(), getWindowHeight(), actualColor);
++    }
++}
++
++// Test that sub-image updates on an ASTC texture with TEXTURE_BASE_LEVEL > 0
++// work correctly when robust resource initialization is enabled.
++// https://crbug.com/562857750
++TEST_P(ASTCCompressedWithBaseLevelRobustInitTest, SubImage)
++{
++    runASTCCompressedWithBaseLevelTest(/*useSubImage=*/true);
++}
++
+ // Test that the selected decode precision is actually used for texture decoding.
+ TEST_P(Texture2DTestES3, ASTCDecodeModeSwitch)
+ {
+@@ -25884,6 +26295,9 @@
+     ES3_VULKAN().enable(Feature::PreferSkippingInvalidateForEmulatedFormats),
+     ES3_VULKAN().disable(Feature::PreferSkippingInvalidateForEmulatedFormats));
+ 
++GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DTestES3NoExtensions);
++ANGLE_INSTANTIATE_TEST_ES3(Texture2DTestES3NoExtensions);
++
+ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DTestES3PBO);
+ ANGLE_INSTANTIATE_TEST_ES3_AND(Texture2DTestES3PBO,
+                                ES3_OPENGL().enable(Feature::SplitLevel0PboFullSubImage2D),
+@@ -25905,6 +26319,11 @@
+ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DBaseMaxTestES3);
+ ANGLE_INSTANTIATE_TEST_ES3(Texture2DBaseMaxTestES3);
+ 
++GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture2DBaseMaxTestES3WithFormatFallback);
++ANGLE_INSTANTIATE_TEST(Texture2DBaseMaxTestES3WithFormatFallback,
++                       ES3_VULKAN().enable(Feature::ForceRenderableFallbackFormat),
++                       ES3_VULKAN_SWIFTSHADER().enable(Feature::ForceRenderableFallbackFormat));
++
+ ANGLE_INSTANTIATE_TEST_ES2(Texture3DTestES2);
+ 
+ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(Texture3DTestES3);
+@@ -26085,6 +26504,11 @@
+ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ASTCCompressedWithBaseLevelTest);
+ ANGLE_INSTANTIATE_TEST_ES3(ASTCCompressedWithBaseLevelTest);
+ 
++GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(ASTCCompressedWithBaseLevelRobustInitTest);
++ANGLE_INSTANTIATE_TEST_ES3_AND(ASTCCompressedWithBaseLevelRobustInitTest,
++                               ES3_OPENGL().enable(Feature::ResetBaseLevelForASTCImage),
++                               ES3_OPENGLES().enable(Feature::ResetBaseLevelForASTCImage));
++
+ GTEST_ALLOW_UNINSTANTIATED_PARAMETERIZED_TEST(TextureSizeLimitTest);
+ ANGLE_INSTANTIATE_TEST(TextureSizeLimitTest,
+                        ES2_D3D11().enable(Feature::LimitMaxTextureBytesTo1MB),
 diff --git a/src/tests/gl_tests/VertexAttributeTest.cpp b/src/tests/gl_tests/VertexAttributeTest.cpp
 index 62ddc2b..0f739fd 100644
 --- a/src/tests/gl_tests/VertexAttributeTest.cpp
@@ -1367,11 +3607,104 @@ index 62ddc2b..0f739fd 100644
  class VertexAttributeTestES3 : public VertexAttributeTest
  {
    protected:
+diff --git a/src/tests/gl_tests/VulkanPerformanceCounterTest.cpp b/src/tests/gl_tests/VulkanPerformanceCounterTest.cpp
+index 47d8cfb..abd2391 100644
+--- a/src/tests/gl_tests/VulkanPerformanceCounterTest.cpp
++++ b/src/tests/gl_tests/VulkanPerformanceCounterTest.cpp
+@@ -2759,6 +2759,80 @@
+     EXPECT_COLOR_OP_COUNTERS(getPerfCounters(), expected);
+ }
+ 
++TEST_P(VulkanPerformanceCounterTest, ColorMaskedDrawThenSubpassResolve)
++{
++    ANGLE_SKIP_TEST_IF(!IsGLExtensionEnabled(kPerfMonitorExtensionName));
++
++    constexpr GLsizei kSize = 16;
++
++    // Multisampled framebuffer.
++    GLRenderbuffer msaaRenderbuffer;
++    glBindRenderbuffer(GL_RENDERBUFFER, msaaRenderbuffer);
++    glRenderbufferStorageMultisample(GL_RENDERBUFFER, 4, GL_RGBA8, kSize, kSize);
++    GLFramebuffer msaaFBO;
++    glBindFramebuffer(GL_FRAMEBUFFER, msaaFBO);
++    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
++                              msaaRenderbuffer);
++    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++    // Single-sampled framebuffer, the resolve target.
++    GLTexture resolveTexture;
++    glBindTexture(GL_TEXTURE_2D, resolveTexture);
++    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA8, kSize, kSize);
++    GLFramebuffer resolveFBO;
++    glBindFramebuffer(GL_FRAMEBUFFER, resolveFBO);
++    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, resolveTexture, 0);
++    EXPECT_GL_FRAMEBUFFER_COMPLETE(GL_FRAMEBUFFER);
++
++    ANGLE_GL_PROGRAM(redProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Red());
++    ANGLE_GL_PROGRAM(greenProgram, essl1_shaders::vs::Simple(), essl1_shaders::fs::Green());
++    glViewport(0, 0, kSize, kSize);
++
++    // Store red content to the multisampled color attachment.
++    glBindFramebuffer(GL_FRAMEBUFFER, msaaFBO);
++    glClearColor(0, 0, 1, 1);
++    glClear(GL_COLOR_BUFFER_BIT);
++    drawQuad(redProgram, essl1_shaders::PositionAttrib(), 0.5f);
++
++    // Store blue content to the resolved color attachment.
++    glBindFramebuffer(GL_FRAMEBUFFER, resolveFBO);
++    glClear(GL_COLOR_BUFFER_BIT);
++
++    // Flush the commands so far
++    EXPECT_PIXEL_COLOR_EQ(0, 0, GLColor::blue);
++    ASSERT_GL_NO_ERROR();
++
++    // In the following renderpass, the masked draw doesn't access the attachment, but the
++    // attachment is resolved in the same render pass, so the renderpass LoadOp must still be Load.
++    // The multisampled color attachment: LoadOp:Load, StoreOp:None
++    // The resolved color attachment: LoadOp:DontCare, StoreOp:Store
++    // Expect rpCount+1, color(Clears+0, Loads+1, LoadNones+0, Stores+1, StoreNones+1)
++    angle::VulkanPerfCounters expected;
++    setExpectedCountersForColorOps(getPerfCounters(), 1, 0, 1, 0, 1, 1, &expected);
++    expected.colorAttachmentResolves = getPerfCounters().colorAttachmentResolves + 1;
++
++    glBindFramebuffer(GL_FRAMEBUFFER, msaaFBO);
++    glColorMask(GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
++    drawQuad(greenProgram, essl1_shaders::PositionAttrib(), 0.5f);
++    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
++
++    // Resolve into the single-sampled framebuffer while the render pass is still open.
++    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, resolveFBO);
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, msaaFBO);
++    glBlitFramebuffer(0, 0, kSize, kSize, 0, 0, kSize, kSize, GL_COLOR_BUFFER_BIT, GL_NEAREST);
++    ASSERT_GL_NO_ERROR();
++
++    // Reading the resolve target ends the render pass.  The result must be the stored content
++    // of the multisampled attachment.
++    glBindFramebuffer(GL_READ_FRAMEBUFFER, resolveFBO);
++    EXPECT_PIXEL_RECT_EQ(0, 0, kSize, kSize, GLColor::red);
++
++    EXPECT_EQ(expected.renderPasses, getPerfCounters().renderPasses);
++    EXPECT_EQ(expected.colorAttachmentResolves, getPerfCounters().colorAttachmentResolves);
++    EXPECT_COLOR_OP_COUNTERS(getPerfCounters(), expected);
++    ASSERT_GL_NO_ERROR();
++}
++
+ // Tests that discarded draws results in no load and store.
+ //
+ // - Scenario: rasterizer discard, draw
 diff --git a/util/autogen/angle_features_autogen.cpp b/util/autogen/angle_features_autogen.cpp
-index 20700bf..c97d895 100644
+index 20700bf..6c7b004 100644
 --- a/util/autogen/angle_features_autogen.cpp
 +++ b/util/autogen/angle_features_autogen.cpp
-@@ -187,6 +187,7 @@
+@@ -130,6 +130,7 @@
+     {Feature::DontInitializeUninitializedLocals, "dontInitializeUninitializedLocals"},
+     {Feature::DontInvalidateIncompleteFBOs, "dontInvalidateIncompleteFBOs"},
+     {Feature::DontUseLoopsToInitializeVariables, "dontUseLoopsToInitializeVariables"},
++    {Feature::DoubleClearForRobustInit, "doubleClearForRobustInit"},
+     {Feature::DoubleDepthBiasConstantFactor, "doubleDepthBiasConstantFactor"},
+     {Feature::DropDepthStencilClearOnInvalidate, "dropDepthStencilClearOnInvalidate"},
+     {Feature::DumpShaderSource, "dumpShaderSource"},
+@@ -187,6 +188,7 @@
      {Feature::ExposeNonConformantExtensionsAndVersions, "exposeNonConformantExtensionsAndVersions"},
      {Feature::ExternallySynchronizePipelineCacheAccess, "externallySynchronizePipelineCacheAccess"},
      {Feature::FinishBeforeBlitFramebufferMultiAttachment, "finishBeforeBlitFramebufferMultiAttachment"},
@@ -1380,10 +3713,18 @@ index 20700bf..c97d895 100644
      {Feature::FlushAfterEndingTransformFeedback, "flushAfterEndingTransformFeedback"},
      {Feature::FlushAfterStreamVertexData, "flushAfterStreamVertexData"},
 diff --git a/util/autogen/angle_features_autogen.h b/util/autogen/angle_features_autogen.h
-index 9806d53..32594e3 100644
+index 9806d53..b015da1 100644
 --- a/util/autogen/angle_features_autogen.h
 +++ b/util/autogen/angle_features_autogen.h
-@@ -187,6 +187,7 @@
+@@ -130,6 +130,7 @@
+     DontInitializeUninitializedLocals,
+     DontInvalidateIncompleteFBOs,
+     DontUseLoopsToInitializeVariables,
++    DoubleClearForRobustInit,
+     DoubleDepthBiasConstantFactor,
+     DropDepthStencilClearOnInvalidate,
+     DumpShaderSource,
+@@ -187,6 +188,7 @@
      ExposeNonConformantExtensionsAndVersions,
      ExternallySynchronizePipelineCacheAccess,
      FinishBeforeBlitFramebufferMultiAttachment,

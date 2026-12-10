@@ -318,23 +318,46 @@ def patch_environment(root: Path) -> dict:
     return env
 
 
-def checked_patch_paths(contents: bytes, repository: str) -> list[str]:
-    """Fail closed outside the reviewed text-patch forms used by this release."""
-    paths, current, in_hunk = [], None, False
+def checked_patch_edges(contents: bytes, repository: str) -> list[tuple[str, str]]:
+    """Validate both paths of each regular-file diff before invoking Git."""
+    edges = []
+    current = None
+    transfer = []
+    in_hunk = False
+
+    def finish_file():
+        if current is None:
+            return
+        old, new = current
+        if old != new:
+            if transfer not in ([('rename from', old), ('rename to', new)],
+                                [('copy from', old), ('copy to', new)]):
+                raise SourceError('Patch rename/copy headers disagree')
+        elif transfer:
+            raise SourceError('Unexpected rename/copy on an unchanged path')
+        edges.append((relative(repository + '/' + old), relative(repository + '/' + new)))
+
     for line in contents.decode('utf-8').splitlines():
         if line.startswith('diff --git '):
+            finish_file()
             match = re.fullmatch(r'diff --git a/(\S+) b/(\S+)', line)
             if not match:
                 raise SourceError('Unreviewed diff header syntax')
-            old, new = [relative(name) for name in match.groups()]
-            if old != new or '.git' in PurePosixPath(old).parts:
-                raise SourceError('Rename/copy/Git-metadata patch requires review')
-            current, in_hunk = old, False
-            paths.append(relative(repository + '/' + old))
-        elif line.startswith(('rename from ', 'rename to ', 'copy from ', 'copy to ', 'GIT binary patch', 'Binary files ')):
-            raise SourceError('Unreviewed binary or rename/copy patch')
+            current = tuple(relative(name) for name in match.groups())
+            if any(part.lower() == '.git' for path in current for part in PurePosixPath(path).parts):
+                raise SourceError('Git metadata in patch path')
+            transfer, in_hunk = [], False
+        elif line.startswith(('rename from ', 'rename to ', 'copy from ', 'copy to ')):
+            if current is None or in_hunk:
+                raise SourceError('Misplaced patch rename/copy header')
+            op, direction, path = line.split(' ', 2)
+            transfer.append((op + ' ' + direction, relative(path)))
+        elif current is not None and line.startswith(('rename ', 'copy ')):
+            raise SourceError('Unreviewed rename/copy header syntax')
+        elif line.startswith(('GIT binary patch', 'Binary files ')):
+            raise SourceError('Unreviewed binary patch')
         elif line.startswith(('new file mode ', 'deleted file mode ', 'old mode ', 'new mode ')):
-            if current is None or line.rsplit(' ', 1)[-1] not in ('100644', '100755'):
+            if current is None or not re.fullmatch(r'(?:new file|deleted file|old|new) mode 100(?:644|755)', line):
                 raise SourceError('Unreviewed source patch file mode')
         elif current is not None and not in_hunk and line.startswith('index '):
             match = re.fullmatch(r'index [0-9a-f]+\.\.[0-9a-f]+(?: ([0-9]{6}))?', line)
@@ -343,12 +366,19 @@ def checked_patch_paths(contents: bytes, repository: str) -> list[str]:
         elif line.startswith('@@'):
             in_hunk = True
         elif not in_hunk and line.startswith(('--- ', '+++ ')):
-            expected = ('a/' if line.startswith('--- ') else 'b/') + str(current)
-            if current is None or line[4:] not in (expected, '/dev/null'):
+            if current is None:
+                raise SourceError('Patch file header without a diff')
+            expected = 'a/' + current[0] if line.startswith('--- ') else 'b/' + current[1]
+            if line[4:] != expected and (line[4:] != '/dev/null' or current[0] != current[1]):
                 raise SourceError('Patch file headers disagree')
-    if not paths or len(paths) != len(set(paths)):
+    finish_file()
+    if not edges or len(edges) != len({new for _, new in edges}):
         raise SourceError('Missing or repeated patch file headers')
-    return paths
+    return edges
+
+
+def checked_patch_paths(contents: bytes, repository: str) -> list[str]:
+    return [new for _, new in checked_patch_edges(contents, repository)]
 
 
 def apply_patches(root: Path, inventory: Inventory) -> list[dict]:
@@ -383,9 +413,14 @@ def apply_patches(root: Path, inventory: Inventory) -> list[dict]:
             patch_row = inventory.entry(path)
             if not patch_row or patch_row['kind'] != 'file' or digest_file(patch) != patch_row['sha256']:
                 raise SourceError('Patch data differs from verified source')
-            touched_paths = checked_patch_paths(patch.read_bytes(), repo_name)
-            for touched in touched_paths:
-                safe_target(root, touched)
+            edges = checked_patch_edges(patch.read_bytes(), repo_name)
+            for old, new in edges:
+                source = safe_target(root, old)
+                if old != new:
+                    safe_target(root, new)
+                    if not source.is_file():
+                        raise SourceError(f'Rename/copy source must be a regular file: {old}')
+            touched_paths = [new for _, new in edges]
             command = ['git', '-c', 'core.autocrlf=false', '-c', 'core.safecrlf=false', 'apply']
             statistics = subprocess.run([*command, '--numstat', '-z', str(patch)], cwd=repo, env=env, check=True, capture_output=True).stdout
             parsed_paths = []

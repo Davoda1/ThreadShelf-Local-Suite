@@ -8,7 +8,7 @@ import childProcess from 'node:child_process';
 import { spawnSync } from 'node:child_process';
 import { syncBuiltinESMExports } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { ARCHIVES, TOOLCHAIN, ensureNpm, npmEnvironment, treeFingerprint, verifyIntegrity, verifyNpm } from '../../apps/reader/scripts/npm-toolchain.mjs';
+import { ARCHIVES, TOOLCHAIN, ensureNpm, npmEnvironment, treeFingerprint, verifyIntegrity, verifyNpm, verifyStablePackages } from '../../apps/reader/scripts/npm-toolchain.mjs';
 
 const repository = fileURLToPath(new URL('../../', import.meta.url));
 const helper = fileURLToPath(new URL('../../apps/reader/scripts/npm-toolchain.mjs', import.meta.url));
@@ -145,7 +145,7 @@ describe('managed npm archive and cache boundary', { concurrency: false }, () =>
   test('wrong internal Undici version is rejected independently of the tree hash', async () => {
     const file = path.join(toolchain.root, 'node_modules/undici/package.json');
     await changeFile(file, bytes => JSON.stringify({ ...JSON.parse(bytes), version: '6.29.0' }), async () => {
-      await assert.rejects(verifyNpm(toolchain.cli), /must resolve patched Undici 6\.29\.1/);
+      await assert.rejects(verifyNpm(toolchain.cli), /must resolve patched Undici 6\.29\.2/);
     });
   });
 
@@ -293,7 +293,27 @@ console.log('MANAGED_NESTED_PROFILE_OK');\n`);
   });
 });
 
-test('official npm 12.2.2 and the managed profile both reject the content-encoding advisory safely', async () => {
+test('managed npm ci extracts a locked local package completely offline', async () => {
+  const project = path.join(temporary, 'clean install');
+  const archive = ARCHIVES.matcher;
+  const spec = `file:${archive.name}`;
+  const manifest = { name: 'threadshelf-local-ci-fixture', version: '1.0.0', dependencies: { [archive.package]: spec } };
+  await fs.mkdir(project);
+  await fs.writeFile(path.join(project, archive.name), fixtures.get(archive.name));
+  await fs.writeFile(path.join(project, 'package.json'), JSON.stringify(manifest));
+  await fs.writeFile(path.join(project, 'package-lock.json'), JSON.stringify({
+    name: manifest.name, version: manifest.version, lockfileVersion: 3,
+    packages: { '': manifest, [`node_modules/${archive.package}`]: { version: archive.version, resolved: spec, integrity: archive.integrity } },
+  }));
+  const result = node([helper, '--', 'ci', '--offline', '--ignore-scripts', '--no-audit', '--no-fund'], {
+    cwd: project, env: { ...process.env, TSL_NPM_CACHE: cacheRoot },
+  });
+  assert.equal(result.status, 0, result.stderr + result.stdout);
+  const installed = JSON.parse(await fs.readFile(path.join(project, 'node_modules', archive.package, 'package.json'), 'utf8'));
+  assert.equal(installed.version, archive.version);
+});
+
+test('official npm 12.2.3 and the managed profile both reject the content-encoding advisory safely', async () => {
   const original = path.join(temporary, 'original npm');
   await fs.mkdir(original);
   // Feed the already integrity-checked pristine fixture through stdin. Native
@@ -314,11 +334,19 @@ await assert.rejects(fetch('http://127.0.0.1:'+server.address().port,{dispatcher
 await new Promise(resolve=>setTimeout(resolve,100));await dispatcher.close();await new Promise(resolve=>server.close(resolve));clearTimeout(timeout);console.log('SURVIVED_EARLY_CLOSE');
 })().catch(error=>{console.error(error);process.exit(3);});\n`);
   for (const root of [original, toolchain.root]) {
-    assert.equal(JSON.parse(await fs.readFile(path.join(root, 'node_modules/undici/package.json'))).version, '6.29.1');
+    assert.equal(JSON.parse(await fs.readFile(path.join(root, 'node_modules/undici/package.json'))).version, root === original ? '6.29.1' : TOOLCHAIN.undici);
     const result = node(['--max-old-space-size=128', child, path.join(root, 'node_modules/undici')]);
     assert.match(result.stdout, /CAUGHT_FETCH_REJECTION/);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /SURVIVED_EARLY_CLOSE/);
     assert.doesNotMatch(result.stderr, /Unhandled 'error' event/);
+  }
+});
+
+test('stable install policy accepts build metadata and rejects prerelease lock entries', () => {
+  const lock = version => ({ name: 'threadshelf-local-analytics', packages: { 'node_modules/example': { version } } });
+  assert.doesNotThrow(() => verifyStablePackages(lock('4.3.2+threadshelf.onnx.1.31.1')));
+  for (const version of ['1.32.0-rc.1', '1.32.0-dev.20261201', '1.32.0-alpha.2']) {
+    assert.throws(() => verifyStablePackages(lock(version)), /Expected stable package/);
   }
 });

@@ -1,0 +1,30 @@
+{
+  "passed": true,
+  "model": "Xenova/paraphrase-multilingual-MiniLM-L12-v2",
+  "runtime": {
+    "node": "26.15.0",
+    "electron": null,
+    "platform": "linux"
+  },
+  "versions": {
+    "@huggingface/transformers": "4.3.2+threadshelf.onnx.1.31.1",
+    "onnxruntime-node": "1.31.1",
+    "onnxruntime-web": "1.31.1",
+    "onnxruntime-common": "1.31.1"
+  },
+  "vectors": 5,
+  "dimension": 384,
+  "nativeVsPortableCosines": [
+    0.9991737906013867,
+    0.9999998552989809,
+    0.9991009520628914,
+    1.0000001833685854,
+    0.9989553340517097
+  ],
+  "minimumCosine": 0.9989553340517097,
+  "englishAndHungarianFoodRanking": true,
+  "automaticWasmFallbackConfirmed": true,
+  "javascriptFetchAttempts": 0,
+  "nativeNetworkInstrumented": false,
+  "scope": "Actual configured multilingual q8 model through production search workers; synthetic English/Hungarian texts, cached offline inference, no native GUI."
+}

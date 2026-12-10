@@ -152,9 +152,22 @@ class NativeCheckRunnerTests(unittest.TestCase):
         self.assertEqual(block.count("steps.native_runtime.outcome == 'success'"), 8)
         self.assertEqual(block.count('!cancelled()'), 8)
         self.assertNotIn('continue-on-error', block)
-        self.assertNotIn('if:', publication.split('  publish:', 1)[0])
+        # Check only the remainder of the packages job. Other jobs can
+        # run conditionally, while recording and uploading a failed build cannot.
+        package_artifacts = re.split(r'^  [\w-]+:\s*$', publication, maxsplit=1, flags=re.MULTILINE)[0]
+        self.assertIn('tools/assemble-release.py --record-inputs', package_artifacts)
+        self.assertIn('actions/upload-artifact@', package_artifacts)
+        self.assertNotRegex(package_artifacts, r'(?m)^\s+(?:if|continue-on-error):')
+        self.assertIn('if-no-files-found: error', package_artifacts)
         for app, check in native.CHECKS:
             self.assertEqual(block.count(f'--app {app} --check {check} '), 1)
+
+    def test_native_gui_startup_precedes_model_and_package_builds(self):
+        workflow = (ROOT / '.github/workflows/build.yml').read_text(encoding='utf-8')
+        before_build, after_build = workflow.split('      - name: Build pinned packages', 1)
+        self.assertIn('tools/prepare-test-electron.py --platform ${{ matrix.platform }} --startup-preflight', before_build)
+        self.assertLess(before_build.index('install-deps chromium'), before_build.index('--startup-preflight'))
+        self.assertIn('tools/build-suite.py', after_build)
 
     def test_workflow_run_titles_describe_the_release_instead_of_a_commit_message(self):
         expected = {

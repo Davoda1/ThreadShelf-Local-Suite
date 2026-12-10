@@ -193,11 +193,15 @@ export class ContentStore {
     }
   }
 
-  readDocument(ref) {
+  readHeader(ref) {
     validateContentRef(ref);
     const header = JSON.parse(this.readBlob(ref.header).toString('utf8'));
     if (!header || typeof header !== 'object' || Array.isArray(header)) throw new Error('Invalid Local conversation header.');
-    return { ...header, turns: [...this.iterateTurns(ref)] };
+    return header;
+  }
+
+  readDocument(ref) {
+    return { ...this.readHeader(ref), turns: [...this.iterateTurns(ref)] };
   }
 
   transcodeRef(ref, target, { signal, onProgress } = {}) {

@@ -7,10 +7,10 @@ Copyright (c) 2026 davoda1. MIT, see licenses/Reader-MIT.txt.
 Adapted to an isolated browser bundle, with generated math links disabled and chart category labels moved below
 negative-value labels to prevent overlap.
 
-Marked 18.1.3: Markdown parser. MIT, see licenses/Marked-LICENSE.md.
+Marked 18.4.1: Markdown parser. MIT, see licenses/Marked-LICENSE.md.
 MathJax 4.1.3 and MathJax TeX font 4.1.3: local TeX/MathML to SVG. Apache 2.0, see licenses/MathJax-LICENSE.txt and licenses/MathJax-Original-TeX-Font-LICENSE.txt. The v3 font package is build-time constant-data input only; no v3 executable runtime is shipped. See ../scripts/mathjax-vendor-lock.json and ../docs/MathJax-4.md.
-Mermaid 12.2.0: local diagram renderer, shared with the Local Reader bundle.
-Includes DOMPurify 3.4.17 and KaTeX 0.19.1. MIT for Mermaid itself;
+Mermaid 12.4.1: local diagram renderer, shared with the Local Reader bundle.
+Includes DOMPurify 3.5.1 and KaTeX 0.19.1. MIT for Mermaid itself;
 see licenses/Mermaid-LICENSE.txt and the complete incorporated-component
 notices/versions in licenses/Mermaid-BUNDLE-NOTICES.txt and
 licenses/Mermaid-BUNDLE-MANIFEST.json. Reproducible source recipe and lockfile:

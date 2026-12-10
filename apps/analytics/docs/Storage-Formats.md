@@ -1,6 +1,6 @@
 # Storage formats and legacy compatibility
 
-The public application release is 1.4.6 and uses storage format 2. References to legacy 1.0 and current 2.0 below describe historical storage producers, not the public product version. The root `analytics-owner.json` identity remains `threadshelf-local-analytics:1`. Product, storage, normalized-schema, adapter, text-index and report versions have separate identities. The explicit supported capture readers accept adapter/content producer versions `1.0.0` and `2.0.0`; unfamiliar formats are preserved and reported unsupported rather than relabelled or deleted.
+The public application release is 1.5.0 and uses storage format 2. References to legacy 1.0 and current 2.0 below describe historical storage producers, not the public product version. The root `analytics-owner.json` identity remains `threadshelf-local-analytics:1`. Product, storage, normalized-schema, adapter, text-index and report versions have separate identities. The explicit supported capture readers accept adapter/content producer versions `1.0.0` and `2.0.0`; unfamiliar formats are preserved and reported unsupported rather than relabelled or deleted.
 
 ## Incremental captures in 1.4.6
 

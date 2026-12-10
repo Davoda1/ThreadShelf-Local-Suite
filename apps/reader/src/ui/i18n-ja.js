@@ -1,6 +1,10 @@
 // Complete Japanese application chrome. Conversation and code content remain unchanged.
 // Theme and product names intentionally retain their established names.
 export const japanese = Object.freeze({
+  viewerIconsImport: "エクスポートビューアーのアイコンを読み込む",
+  viewerIconsHelp: "OpenAI エクスポートの index.html を選ぶと、このコンピューターの Reader と Alternative Reader に残りのアイコンが追加されます。",
+  viewerIconsInstalled: "{count} 個のローカルアイコンを追加しました。",
+
 hideIntermediateJson:"途中のJSONのみのAI応答を非表示",
 hideIntermediateJsonHelp:"次のユーザーメッセージまでに別のAI応答がある場合、JSONのみのメッセージ全体を非表示にします。最後のJSON応答、明示的なコード例、保存データは変更しません。",
 codeWrap:"長いコード行を折り返す",

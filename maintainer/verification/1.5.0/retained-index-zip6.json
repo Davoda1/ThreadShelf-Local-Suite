@@ -1,0 +1,56 @@
+{
+  "passed": true,
+  "archivedPackage": "v1.4.7 official Linux x64 desktop package",
+  "archivedReleaseSha256": "4347e7395753ef3244fb90e46f6365803a2e8fd452cac68c86245ef2b3f9af12",
+  "candidate": "1.5.0",
+  "host": "v26.15.0",
+  "runtime": "actual production worker and verified cached q8 weights",
+  "compressionProfile": "zip6",
+  "dimension": 384,
+  "retainedIndex": true,
+  "retainedGenerationAndVectorBytes": true,
+  "vectorBlockDigests": [
+    "4bd89267b5f997950ff05f9f1ac724da2bb47f30286c602e545456495ea3baaf"
+  ],
+  "syntheticPassages": 4,
+  "queries": 2,
+  "rankedResults": [
+    [
+      [
+        "dinner",
+        0.5289567221324425
+      ],
+      [
+        "astronomy",
+        0.1706386410426626
+      ],
+      [
+        "music",
+        0.009303691358291788
+      ],
+      [
+        "hardware",
+        -0.06537298159302059
+      ]
+    ],
+    [
+      [
+        "dinner",
+        0.5108141666035667
+      ],
+      [
+        "astronomy",
+        0.10593032636212442
+      ],
+      [
+        "music",
+        0.009478261541719468
+      ],
+      [
+        "hardware",
+        -0.09410058158743109
+      ]
+    ]
+  ],
+  "maximumScoreDelta": 0
+}

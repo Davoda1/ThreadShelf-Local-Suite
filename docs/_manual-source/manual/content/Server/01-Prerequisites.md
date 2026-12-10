@@ -6,17 +6,18 @@ Use one of the exact source baselines from the original ThreadShelf project:
 
 | Version | Upstream source | Supported commit |
 | --- | --- | --- |
+| **1.5.0** | [v1.5.0](https://github.com/ChrystianSchutz/ThreadShelf/tree/v1.5.0) | `33b824901c19cc18628f525e656f86ef7fad61a0` |
 | **1.4.1** | [v1.4.1](https://github.com/ChrystianSchutz/ThreadShelf/tree/v1.4.1) | `d8e59473e465180fcdd7d690cfb61b35c00a6efe` |
 | **1.3.0** | [v1.3.0](https://github.com/ChrystianSchutz/ThreadShelf/tree/v1.3.0) | `3430dd04f50218fdea916b104709d24a651017fc` |
 
-For a new 1.4.1 source checkout:
+For a new 1.5.0 source checkout:
 
 ```sh
-git clone --config core.autocrlf=false --branch v1.4.1 --depth 1 https://github.com/ChrystianSchutz/ThreadShelf.git ThreadShelf
+git clone --config core.autocrlf=false --branch v1.5.0 --depth 1 https://github.com/ChrystianSchutz/ThreadShelf.git ThreadShelf
 git -C ThreadShelf rev-parse HEAD
 ```
 
-For an intentionally retained 1.3.0 deployment, select `--branch v1.3.0` instead.
+For a retained 1.3.0 or 1.4.1 deployment, use its matching release tag.
 Compare the printed commit with the matching table entry. Alternatively extract
 the matching upstream source archive. The patcher validates the expected files
 whether the source came from Git or an archive. Do not install a different
@@ -45,7 +46,7 @@ The patcher’s own backup protects files it changes. It is not a complete backu
 
 ## Environment and network configuration
 
-These settings belong to the **upstream server**, not to a GUI preference or the patcher. The [1.4.1 configuration reference](https://github.com/ChrystianSchutz/ThreadShelf/blob/d8e59473e465180fcdd7d690cfb61b35c00a6efe/README.md#configuration-optional-env-vars) and [1.3.0 configuration reference](https://github.com/ChrystianSchutz/ThreadShelf/blob/3430dd04f50218fdea916b104709d24a651017fc/README.md#configuration-optional-env-vars) document their supported releases. Keep real secrets and private paths outside the suite repository. Preserve an existing server’s configuration when applying the patch.
+These settings belong to the **upstream server**, not to a GUI preference or the patcher. The [1.5.0 configuration reference](https://github.com/ChrystianSchutz/ThreadShelf/blob/33b824901c19cc18628f525e656f86ef7fad61a0/README.md#configuration-optional-env-vars), [1.4.1 configuration reference](https://github.com/ChrystianSchutz/ThreadShelf/blob/d8e59473e465180fcdd7d690cfb61b35c00a6efe/README.md#configuration-optional-env-vars) and [1.3.0 configuration reference](https://github.com/ChrystianSchutz/ThreadShelf/blob/3430dd04f50218fdea916b104709d24a651017fc/README.md#configuration-optional-env-vars) document their supported releases. Keep real secrets and private paths outside the suite repository. Preserve an existing server’s configuration when applying the patch.
 
 | Setting | Default in the supported sources | When to configure it |
 | --- | --- | --- |
@@ -60,6 +61,6 @@ A source checkout normally uses `.lancedb`, `.uploads` and `.collections.json` u
 
 For same-computer use, the normal `http://localhost:3000` connection needs no LAN changes. A localhost URL always reaches the computer running the GUI. For another computer, configure the server’s listening interface and firewall deliberately, permit the exact hostname/IP used in the desktop’s server URL, then enter that reachable URL in Reader or Alternative. Loopback names and the configured non-wildcard `HOST` are already allowed; `ALLOWED_HOSTS` adds further names. An Origin header identifies the web page initiating a browser request and can differ from the API server’s hostname; when present, the Origin host must also be allowed. Enter hostnames/IPs without a URL scheme or path. This is neither a client-account list nor a client-IP access list. Native requests without Origin are checked by Host. Binding broadly does not automatically permit every Host/Origin name.
 
-The upstream [1.4.1 `.env.example`](https://github.com/ChrystianSchutz/ThreadShelf/blob/d8e59473e465180fcdd7d690cfb61b35c00a6efe/.env.example) (or the file from your matching 1.3.0 checkout) shows optional OpenRouter, gated-model and GitHub-download token settings. None is required merely to install this search patch or read an already working archive. Do not replace an existing `.env` with that sample or put real tokens into the suite. Semantic search still needs the server’s own working embedding-model setup; a local model API key for `/v1` is not a new authentication option in Reader or Alternative.
+The upstream [1.5.0 `.env.example`](https://github.com/ChrystianSchutz/ThreadShelf/blob/33b824901c19cc18628f525e656f86ef7fad61a0/.env.example) or the file from your matching checkout shows optional OpenRouter, gated-model and GitHub-download token settings. None is required merely to install this search patch or read an already working archive. Do not replace an existing `.env` with that sample or put real tokens into the suite. Semantic search still needs the server’s own working embedding-model setup; a local model API key for `/v1` is not a new authentication option in Reader or Alternative.
 
 Continue with [applying the patch](02-Apply.md).

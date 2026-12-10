@@ -13,6 +13,17 @@ export function assertTransformersPrivacy(source) {
 }
 
 export function applyTransformersPrivacyPatch(source) {
+  // The reproducible local archive already removes the reporting header. Bring
+  // its source comments to the exact established public provenance wording.
+  if (digest(source) === '9fc2df12f36225ba474b81acd7266534831ef9bf22e7e267050633e4af190d53') {
+    const patched = source.replace(
+      '        // ThreadShelf: model downloads do not report library version or CI state.',
+      '        // Modified by davoda1 for ThreadShelf: omit library version and CI request metadata.',
+    ).replace(' * In Node.js environments, adds User-Agent and Authorization headers when applicable.',
+      ' * Modified by davoda1 for ThreadShelf: Node.js requests retain Authorization only when applicable.');
+    assertTransformersPrivacy(patched);
+    return patched;
+  }
   const hash = digest(source);
   if (hash === TRANSFORMERS_HUB_PRIVATE_SHA256) return source;
   if (hash !== TRANSFORMERS_HUB_UPSTREAM_SHA256) {

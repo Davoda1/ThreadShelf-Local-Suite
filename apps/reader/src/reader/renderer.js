@@ -15,7 +15,7 @@ export { normalizeCodeLanguage } from './highlight.js';
 import { tr } from './locale.js';
 import { Marked, Renderer } from 'marked';
 import { prepareRichMarkdown } from './rich-parser.js';
-import { renderRichHtml, mountLocalWidgetInteractions } from './rich-renderer.js';
+import { renderRichHtml, mountLocalWidgetInteractions, appendSavedMessageReferences, placeBoundRichImages } from './rich-renderer.js';
 import { wrapMarkdownImage, mountMarkdownImages, unlinkMarkdownImages, destroyMarkdownImages } from './markdown-images.js';
 import { normalizeSavedRasterAssets } from './saved-raster-assets.js';
 import { buildMermaidRepairCandidates } from './mermaid-repair.js';
@@ -80,7 +80,21 @@ function createMarkedRenderer() {
     const svgFence = ['', 'svg', 'xml'].includes(String(lang).trim().toLowerCase())
       ? ` data-svg-fence="${escapeHtml(lang)}"` : '';
     const htmlFence = HTML_PREVIEW_LANGUAGES.includes(String(lang).trim().toLowerCase()) ? ` data-html-fence="${escapeHtml(lang)}"` : '';
-    return `<pre class="language-${language}" data-language="${escapeHtml(getCodeLanguageLabel(language, lang))}"${svgFence}${htmlFence}><code class="language-${language}" data-language="${language}">${escapeHtml(text)}</code></pre>\n`;
+    // Synthetic standalone JSON and indented code use the same highlighter.
+    // Only a complete, explicitly JSON-labelled Markdown fence can be a request.
+    const raw = typeof token === 'object' ? token.raw : '';
+    const marker = typeof raw === 'string' && /^ {0,3}(`{3,}|~{3,})[ \t]*json[ \t]*\r?\n/i.exec(raw);
+    const closing = marker && /\n {0,3}(`{3,}|~{3,})[ \t]*(?:\r?\n)*$/.exec(raw);
+    const jsonFence = closing && closing[1][0] === marker[1][0] &&
+      closing[1].length >= marker[1].length && lang.trim().toLowerCase() === 'json'
+      ? ' data-fence-language="json"' : '';
+    return `<pre class="language-${language}"${jsonFence} data-language="${escapeHtml(getCodeLanguageLabel(language, lang))}"${svgFence}${htmlFence}><code class="language-${language}" data-language="${language}">${escapeHtml(text)}</code></pre>\n`;
+  };
+
+  // Keep archived Markdown task states visible without accepting form controls from HTML.
+  renderer.checkbox = function checkbox({ checked }) {
+    const label = tr(checked ? 'Completed task' : 'Incomplete task');
+    return `<span class="markdown-task-state" role="img" aria-label="${escapeHtml(label)}">${checked ? '☑' : '☐'}</span> `;
   };
 
   renderer.link = function link(token) {
@@ -99,6 +113,9 @@ function createMarkedRenderer() {
 }
 
 const markedRenderer = createMarkedRenderer();
+// A saved CodeBlock supplies its original bytes directly, without introducing
+// an invented Markdown fence or making it eligible for a carousel request.
+const renderArchivedCode = (text, lang) => sanitizeRenderedHtml(markedRenderer.code({ text, lang }));
 
 function markCodeBlockLanguage(block, language) {
   const pre = block.closest('pre');
@@ -164,7 +181,7 @@ function sanitizeRenderedHtml(html) {
   const perTagAttrs = {
     A: new Set(['href', 'target', 'rel']),
     IMG: new Set(['src', 'alt']),
-    PRE: new Set(['data-language', 'data-svg-fence', 'data-html-fence']),
+    PRE: new Set(['data-language', 'data-svg-fence', 'data-html-fence', 'data-fence-language']),
     CODE: new Set(['data-language', 'data-highlighted', 'data-original-code']),
     SPAN: new Set(['data-chatgpt-math-id', 'role', 'aria-label', 'aria-disabled', 'aria-hidden']),
     DIV: new Set(['data-chatgpt-math-id']),
@@ -573,7 +590,7 @@ export class ConversationRenderer {
     this.contentContainer = container;
     this.htmlPreviews = new HtmlPreviewClient(container);
     this.disposeChartInteractions = mountChartInteractions(container);
-    this.disposeWidgetInteractions = mountLocalWidgetInteractions(container, { renderMarkdown: text => this.processMessageContent(text) });
+    this.disposeWidgetInteractions = mountLocalWidgetInteractions(container, { renderCode: renderArchivedCode, renderMarkdown: text => this.processMessageContent(text), copyText: copyTextToClipboard, t: tr });
     this.currentQuery = '';
     this.codePresentation = { codeWrap: false, codeLineNumbers: false };
     this.conversationKey = '';
@@ -829,7 +846,8 @@ export class ConversationRenderer {
     changeState();
     viewport.style.transition = '';
     viewport.style.opacity = '';
-    viewport.style.maxHeight = `${targetHeight}px`;
+    // A settled, visible body follows content growth and reflow immediately.
+    viewport.style.maxHeight = expanded ? '' : `${targetHeight}px`;
     message.collapseSuppressionFrame = window.requestAnimationFrame(() => {
       message.collapseSuppressionFrame = window.requestAnimationFrame(() => {
         message.collapseSuppressionFrame = null;
@@ -1075,7 +1093,14 @@ export class ConversationRenderer {
     if (this.currentQuery) content = highlightTextInHtml(content, this.currentQuery);
     contentDiv.innerHTML = content;
     const savedAssets = normalizeSavedRasterAssets(message.assets);
-    if (savedAssets.images.length || savedAssets.unavailable || message.unavailableAssets) {
+    const savedImage = asset => {
+      const image = document.createElement('img'); image.setAttribute('src', asset.url); image.alt = asset.label || tr('Saved image');
+      const wrapper = wrapMarkdownImage(image, tr);
+      wrapper.dataset.savedRasterWidth = String(asset.width); wrapper.dataset.savedRasterHeight = String(asset.height);
+      return wrapper;
+    };
+    const placed = placeBoundRichImages(contentDiv, savedAssets.images, savedImage);
+    if (savedAssets.images.length > placed.size || savedAssets.unavailable || message.unavailableAssets) {
       const gallery = document.createElement('div');
       gallery.className = 'reader-saved-assets';
       gallery.setAttribute('role', 'group'); gallery.setAttribute('aria-label', tr('Saved images'));
@@ -1083,11 +1108,9 @@ export class ConversationRenderer {
       heading.textContent = tr(savedAssets.images.length ? 'Images retained with this message' : 'Saved image attachment');
       gallery.append(heading);
       for (const asset of savedAssets.images) {
+        if (placed.has(asset)) continue;
         const figure = document.createElement('figure'); figure.className = 'reader-saved-asset';
-        const image = document.createElement('img'); image.setAttribute('src', asset.url); image.alt = asset.label || tr('Saved image');
-        const wrapper = wrapMarkdownImage(image, tr);
-        wrapper.dataset.savedRasterWidth = String(asset.width); wrapper.dataset.savedRasterHeight = String(asset.height);
-        figure.append(wrapper);
+        figure.append(savedImage(asset));
         if (asset.label) { const caption = document.createElement('figcaption'); caption.textContent = asset.label; figure.append(caption); }
         gallery.append(figure);
       }
@@ -1097,6 +1120,11 @@ export class ConversationRenderer {
       }
       contentDiv.append(gallery);
     }
+    appendSavedMessageReferences(contentDiv, message.richContext, asset => {
+      const image = document.createElement('img');
+      image.alt = asset.title || tr('Saved image');
+      return wrapMarkdownImage(image, tr, asset.contentUrl || asset.thumbnailUrl, { retry: true });
+    }, tr, { assistant: message.role === 'assistant', sourceText: messageDiv.sourceText });
     mountMarkdownImages(contentDiv, { mode: this.remoteImagesMode, resolveImage: this.imageResolver,
       context: { ...this.imageContext, messageId: message.message_id || message.id || null } });
 
@@ -1142,10 +1170,10 @@ export class ConversationRenderer {
     try {
       // Rich attribute literals remain untouched by Markdown or TeX; only actual
       // prose children enter the established Markdown/math/sanitizer pipeline.
-      const rich = prepareRichMarkdown(content);
+      const rich = prepareRichMarkdown(content, { preserveRejected: true });
       if (rich.literalOnly) return `<pre class="rich-original-source">${escapeHtml(content)}</pre>`;
       return renderRichHtml(plainMarkdown(rich.content), rich.records, {
-        renderMarkdown: plainMarkdown, t: tr, context,
+        renderMarkdown: plainMarkdown, renderCode: renderArchivedCode, t: tr, context,
       });
     } catch (error) {
       console.warn('Rich rendering failed; showing safe original Markdown.', error);

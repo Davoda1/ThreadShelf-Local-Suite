@@ -10,6 +10,12 @@ const tests = (await readdir(path.join(root, 'tests')))
   .filter(name => name.endsWith('.test.mjs') && !/(?:browser|electron|ui)[.-]test\.mjs$/.test(name))
   .sort().map(name => path.join('tests', name));
 if (!tests.length) throw new Error('No unit or integration tests found in tests/*.test.mjs.');
-const result = spawnSync(process.execPath, ['--test', ...process.argv.slice(2), ...tests, 'tts/test.cjs'], { cwd: root, stdio: 'inherit' });
+// The parser deliberately enforces wall-clock budgets. Bound test workers so
+// independent CPU-heavy suites do not consume those budgets by descheduling.
+const options = process.argv.slice(2);
+if (!options.some(option => option === '--test-concurrency' || option.startsWith('--test-concurrency='))) {
+  options.unshift('--test-concurrency=2');
+}
+const result = spawnSync(process.execPath, ['--test', ...options, ...tests, 'tts/test.cjs'], { cwd: root, stdio: 'inherit' });
 if (result.error) throw result.error;
 process.exitCode = result.status ?? 1;

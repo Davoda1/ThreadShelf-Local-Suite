@@ -10,8 +10,10 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import hashlib
+from email.parser import BytesParser
 import json
 import os
+import re
 import re
 from pathlib import Path, PurePosixPath
 import shutil
@@ -40,6 +42,13 @@ def extract_archive(archive, dest, kind):
     dest.mkdir(parents=True, exist_ok=True)
     if kind == 'wheel':
         with zipfile.ZipFile(archive) as z:
+            metadata_names = [name for name in z.namelist() if name.endswith('.dist-info/METADATA') and name.count('/') == 1]
+            if len(metadata_names) != 1:
+                raise ValueError('Expected a unique Python wheel metadata record')
+            metadata = BytesParser().parsebytes(z.read(metadata_names[0]), headersonly=True)
+            version = metadata.get('Version', '')
+            if not re.fullmatch(r'\d+(?:\.\d+)+(?:\.post\d+)?', version):
+                raise ValueError('Expected a stable Python wheel version: ' + version)
             for member in z.infolist():
                 rel = safe_name(member.filename)
                 if member.is_dir():
@@ -125,6 +134,14 @@ def main():
     manifest = json.loads((ROOT / 'assets-manifest.json').read_text())
     platforms = ('linux-x64','win32-x64') if args.platform == 'all' else (args.platform,)
     selected = lambda name: name.startswith(('common/',) + tuple(p+'/' for p in platforms))
+    for entry in manifest['assets']:
+        if entry['kind'] == 'wheel':
+            filename = entry['url'].rsplit('/', 1)[-1]
+            pieces = filename.split('-')
+            if len(pieces) < 5 or not re.fullmatch(r'\d+(?:\.\d+)+(?:\.post\d+)?', pieces[1]):
+                raise ValueError('Expected a stable Python wheel filename: ' + filename)
+            if pieces[0] == 'onnxruntime' and pieces[1] != manifest['onnxruntime']:
+                raise ValueError('Speech runtime version differs from the declared ONNX pin')
     support = ROOT / 'support'
     expected_support = json.loads((ROOT / 'support-manifest.json').read_text())['files']
     for entry in expected_support:

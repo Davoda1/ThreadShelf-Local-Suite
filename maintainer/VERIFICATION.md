@@ -1,6 +1,12 @@
-# Release verification — 1.0.0
+# Release verification
 
-This document records the historical 1.0.0 baseline. For the current suite release, see [1.4.7 scope and validation](REVIEW-1.4.7.md).
+## Suite 1.5.0
+
+The source checks cover stable dependency locks, native and portable semantic inference with the pinned multilingual model, and existing Reader/Analytics storage. The release workflow verifies the actual native packages on Windows, Linux X11, native Wayland and Devuan/OpenRC. Its ledgers bind qualification receipts, previews and application payloads to their SHA-256 digests. Source-level results and the native release procedure are recorded separately. [1.5.0 verification files](verification/1.5.0/) · [Release procedure](RELEASE.md)
+
+## Historical 1.0.0 baseline
+
+The following record describes the 1.0.0 release. The later 1.4.7 record remains available in [REVIEW-1.4.7.md](REVIEW-1.4.7.md).
 
 This public release uses the latest supplied Reader 3.3.0 Revision 9, Analytics 2.0.0 Revision 4 and Alternative 1.0.0 Revision 4 codebases, with public GUI versions reset to 1.0.0. Internal archive/schema compatibility identifiers are retained where they affect data interoperability.
 

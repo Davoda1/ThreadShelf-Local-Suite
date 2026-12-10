@@ -313,6 +313,92 @@
     }
   }
 ];
+  const fieldChecklist = `### Field-kit checks
+
+<card gap={3}>
+  <row align="center"><title size="md">Filter carousel</title><spacer/><icon name="refresh-cw" color="secondary"/></row>
+  <svg viewBox="0 0 160 60" width="100%">
+    {#each Array.from({length:4}) as _,n}
+      <rect x={n*40} y="3" width="38" height="32" rx="2" fill={["#da766b","#d8aa49","#64a18b","#6c86bf"][n]}/>
+      <text x={n*40+12} y="52" fontSize="12" fill="currentColor">{["R","A","G","B"][n]}</text>
+    {/each}
+  </svg>
+  <caption>Rotate through red, amber, green and blue before recording the next exposure.</caption>
+</card>
+
+{@body const tasks = [
+  {name:"Tripod",desc:"Level the platform before aligning the mount."},
+  {name:"Optics",desc:"Use the blower to clear dust from the lens."},
+  {name:"Filter set",desc:"Read each filter label in wheel order."},
+  {name:"Focus",desc:"Focus on a bright calibration target."},
+  {name:"Clock",desc:"Set the capture clock to UTC."},
+  {name:"Chart",desc:"Confirm the target coordinates on the chart."},
+  {name:"Notes",desc:"Write the exposure and sky conditions in the log."}
+]}
+{@body const [inspected, setInspected] = DIL.useState([])}
+<card gap={3}>
+  <row>
+    <title size="md">Session preparation</title>
+    <spacer/>
+    <caption>{inspected.length} / {tasks.length}</caption>
+  </row>
+  <box height="6px" radius="full" background="surface-tertiary" clip={true}>
+    <box height="6px" radius="full" background="#269b65" width={\`\${inspected.length / tasks.length * 100}%\`}/>
+  </box>
+  {#each tasks as task, index}
+    <checkbox key={index} checked={inspected.includes(index)} onChange={selected => setInspected(previous => selected ? [...previous, index] : previous.filter(entry => entry !== index))}>
+      **{task.name}**
+      <caption>{task.desc}</caption>
+    </checkbox>
+  {/each}
+</card>`;
+  const observatory = additions.find(thread => thread.id === 'showcase-observatory');
+  const prices = observatory.messages.find(message => message.source_message_id === 'showcase-observatory-sources');
+  prices.content += `
+
+### Field notebook prices
+
+Two fictional notebooks from the station shop. The export retained one product record and the captions for both image slots.
+<grid columns=2 gap=3>
+  <grid-item><AsyncImage ref="plain-cover" fit="contain" /><caption>Plain cover</caption></grid-item>
+  <grid-item><AsyncImage ref="ruled-cover" fit="contain" /><caption>Ruled cover</caption></grid-item>
+</grid>
+<row align=baseline><Entity ref="turn4product2" value={turn4product2.title}/><text lineThrough={true}>12 EUR</text><text>{turn4product2.displayed_price}</text></row>`;
+  observatory.raw.mapping[prices.source_node_id].message.metadata.content_references.push({
+    type: 'products', products: [{cite: 'turn4product2', title: 'Pocket field notebook', price: '8 EUR'}],
+  });
+  observatory.messages.find(message => message.role === 'assistant').content += '\n\n' + fieldChecklist;
+  // One native message owns the source list, gallery layout and image labels.
+  const ledgerId = 'observatory-ledger';
+  const ledgerNode = 'observatory-ledger-node';
+  const ledgerChart = {
+    chartType:'bar', xKey:'station', meta:{title:'Observation sessions by station'},
+    series:[{dataKey:'clear',label:'Clear',stack:'sessions'},{dataKey:'hazy',label:'Hazy',stack:'sessions'}],
+    data:[{station:'North',clear:5,hazy:2},{station:'West',clear:3,hazy:4}],
+  };
+  const ledger = [
+    '## Observatory observation ledger',
+    'This fictional ledger compares two field stations. The saved chart includes exact counts for both conditions.',
+    '<card gap={2}><row gap={2}><icon name="database"/><title>Field observations</title></row>',
+    '<table><table-row><table-cell colSpan={2}>**Recorded sessions**</table-cell></table-row>',
+    '{#each [{station:"North",n:7},{station:"West",n:7}] as r}<table-row><table-cell>{r.station}</table-cell><table-cell>{r.n}</table-cell></table-row>{/each}</table></card>',
+    '<Chart content={' + JSON.stringify(ledgerChart) + '}/>',
+    'The export retained two field photographs as captioned cards.',
+    '```json\n{"async_image_group":{"query":["station field instruments"],"layout":"carousel","numPerQuery":1}}\n```',
+    'The north instrument was recorded first. The source link opens the field notebook guide.',
+  ].join('\n\n');
+  observatory.messages.push({role:'assistant',content:ledger,source_message_id:ledgerId,source_node_id:ledgerNode});
+  observatory.raw.mapping[ledgerNode] = {message:{id:ledgerId,author:{role:'assistant'},
+    content:{content_type:'text',parts:[ledger]},metadata:{
+      content_references:[
+        {type:'image_group',prefix:'genui',images:[
+          {image_result:{title:'North field instrument',content_size:{width:360,height:240}}},
+          {image_result:{title:'West field instrument',content_size:{width:360,height:240}}},
+        ]},
+        {type:'sources_footnote',sources:[{title:'Field notebook guide',attribution:'Observatory notebook',url:'https://guide.threadshelf.invalid/chat/guide-search-and-read'}]},
+      ],
+      view_state:{widgets:{[ledgerId+':0']:{layout:'carousel',aspect_ratio:'3:2',item_width:'240px'}}},
+    }}};
   const guideOrder = new Map(additions.filter(t => Number.isInteger(t.guideOrder)).map(t => [t.id,t.guideOrder]));
   const threads = [...additions,
     {id:'quiet-library',title:'Designing a quieter digital library',collection:'Ideas & research',provider:'ChatGPT',date:'2026-10-15T15:20:00Z',messages:[
@@ -363,6 +449,35 @@
     ]}
   ];
   threads.find(thread => thread.id === 'showcase-workshop').messages.push({"role": "assistant", "content": "## Grok and ChatGPT archive rendering\n\nThese are synthetic fixtures. Original message Copy retains every marker.\n\nSaved source: <grok:render card_id=\"demo-source\" card_type=\"citation_card\" type=\"render_inline_citation\"><argument name=\"citation_id\">0</argument></grok:render>\n\nMissing source: <grok:render card_id=\"93cdac\" card_type=\"citation_card\" type=\"render_inline_citation\"><argument name=\"citation_id\">0</argument></grok:render>\n\n<grok:render card_id=\"demo-weather\" card_type=\"weather_card\"/>\n\n<xaiArtifact artifact_id=\"demo-note\" title=\"Saved note\" contentType=\"text/plain\">A preserved artifact with Unicode: Árvíztűrő 日本語.</xaiArtifact>\n\n```chartjs\n{\"type\":\"bar\",\"data\":{\"labels\":[\"First\",\"Second\",\"Third\"],\"datasets\":[{\"label\":\"Saved values\",\"data\":[3,7,5]}]}}\n```\n\nChatGPT source markers retain their exact references: citeturn0search0 and fileciteturn0file0.\n\ngenui{\"future_widget\":{\"title\":\"Preserved future content\",\"value\":42}}\n\nLiteral code stays literal:\n\n```xml\n<grok:render card_id=\"example-only\" card_type=\"citation_card\"/>\n```\n", "createdAt": "2026-11-09T12:00:00Z", "model": "Demo assistant", "card_attachments_json": "[{\"id\": \"demo-source\", \"cardType\": \"citation_card\", \"url\": \"https://example.com/source\", \"title\": \"Synthetic saved source\"}, {\"id\": \"demo-weather\", \"cardType\": \"weather_card\", \"location\": \"Example town\", \"temperature\": \"18 \\u00b0C\", \"conditions\": \"Clear\"}]"});
+  threads.find(thread => thread.id === 'showcase-workshop').messages.push({
+    role: 'assistant', model: 'Demo assistant', createdAt: '2026-11-27T00:00:00Z',
+    content: [
+      '## Field notebook · A 29-day survey',
+      '<box border radius="xl" padding={3} gap={2}>',
+      '  <text weight="medium">Equipment maintenance intervals</text>',
+      '  {#each [{name:"Camera",days:4},{name:"Recorder",days:10}] as item}',
+      '    <box gap={1}><row justify="between"><text>{item.name}</text><text>{(29/item.days).toFixed(1)} intervals</text></row>',
+      '      <row gap="2px" height="14px">{#each Array.from({length:Math.ceil(29/item.days)},(_,i)=>i) as i}<box key={i} flex={Math.min(item.days,Math.max(0,29-i*item.days))} height="100%" background="#398775" radius="2xs"/>{/each}</row>',
+      '    </box>',
+      '  {/each}',
+      '  <caption>The last segment shows the remaining days in an incomplete interval.</caption>',
+      '</box>', '',
+      '<box border radius="xl" padding={3} gap={2}>',
+      '  <text weight="medium">Recording coverage</text>',
+      '  {#each [{label:"Harbor",v:87.5},{label:"Beacon",v:62.5}] as item}',
+      '    <row key={item.label} align="center" gap={2}><box width="58px"><text>{item.label}</text></box><box flex="1" height="14px" background="surface-tertiary" radius="sm" clip><box width={`${item.v}%`} height="100%" background="#398775" radius="sm"/></box><text>{item.v.toFixed(1)}%</text></row>',
+      '  {/each}',
+      '</box>', '',
+      '<box border radius="xl" padding={3} gap={2}>',
+      '  <text weight="medium">Field schedule</text>',
+      '  <list marker="number" connector="solid" gap={2}>',
+      '    <list-item>**Day 1** — Calibrate both instruments.</list-item>',
+      '    <list-item>**Day 15** — Compare the recordings at the harbor.</list-item>',
+      '    <list-item>**Day 29** — Collect the final measurements.</list-item>',
+      '  </list>',
+      '</box>'
+    ].join('\n')
+  });
   function collectionName(value){return typeof value==='string'?value:value&&value.name||'';}
   function row(t,match){return {id:t.id,title:t.title,collection:t.collection,sourceFile:'fictional-demo.json',conversationKey:t.id,turnIndex:match?match.index:undefined,role:match?match.role:undefined,excerpt:match?match.content.slice(Math.max(0,match.at-50),match.at+170):t.messages[0].content,provider:t.provider,date:t.date,turnCount:t.messages.length};}
   function makeAdapter(){

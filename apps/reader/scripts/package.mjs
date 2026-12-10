@@ -12,7 +12,7 @@ import { releaseFilename } from './release-filenames.mjs';
 import { selectedElectronVersion, assertSelectedNode } from './runtime-policy.mjs';
 import { writeVerifiedRuntimeExecutable, verifyRuntimeExecutable } from './runtime-executable.mjs';
 import { walkPackageFiles, verifyNativeEntrypoint, assertNoLauncherScripts } from './package-layout.mjs';
-import { TOOLCHAIN, ensureNpm, npmEnvironment } from './npm-toolchain.mjs';
+import { TOOLCHAIN, ensureNpm, npmEnvironment, verifyStablePackages } from './npm-toolchain.mjs';
 import { prepareTransformersPrivacy } from './transformers-privacy-patches.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -38,6 +38,7 @@ const run = (cmd, args, options = {}) => {
 await fsp.mkdir(out, { recursive: true });
 await fsp.mkdir(staging, { recursive: true });
 const lock = await fsp.readFile(path.join(root, 'package-lock.json'));
+verifyStablePackages(JSON.parse(lock));
 const lockHash = hash(lock);
 const dependencyFingerprint = `${lockHash}\n${TOOLCHAIN.id}\ntransformers-source-only-private-headers-v2`;
 
@@ -45,7 +46,7 @@ async function removeTransformersPrebuiltBundles(modules) {
   const transformers = path.join(modules, '@huggingface', 'transformers');
   const dist = path.join(transformers, 'dist');
   // Reader imports the version-checked upstream source entry. The unused
-  // prebuilt distributions embed a different ONNX Web runtime and must not ship.
+  // entry bundles are unnecessary for the source adapter used in the desktop app.
   const remove = async target => {
     if (!exists(target)) return;
     const stat = await fsp.lstat(target);
@@ -193,6 +194,7 @@ async function prepareDependencies(platform) {
     await fsp.rm(location, { recursive: true, force: true });
     await fsp.mkdir(location, { recursive: true });
     await copy('package.json', location); await copy('package-lock.json', location);
+    await copy('vendor/transformers/transformers-4.3.2-onnx-1.31.1.tgz', location);
     // CPU ONNX runtimes are already present in the npm package. CUDA is optional
     // and is deliberately not downloaded into this portable desktop release.
     const npm = await ensureNpm({ cacheRoot: process.env.TSL_NPM_CACHE || path.join(root, '.tooling', 'npm') });
@@ -242,8 +244,12 @@ async function patchWindowsIcon(exe) {
   await fsp.writeFile(exe, Buffer.from(executable.generate()));
 }
 async function binary(platform) {
-  const archive = await getRuntime(platform);
   const modules = await prepareDependencies(platform);
+  const inventory = JSON.stringify(await dependencyReport(modules), null, 2) + '\n';
+  const record = path.join(root, 'licenses', `PRODUCTION-DEPENDENCIES-${platform}-x64.json`);
+  if (flags.has('--record-dependency-inventories')) { await fsp.writeFile(record, inventory); return; }
+  if (await fsp.readFile(record, 'utf8') !== inventory) throw new Error(`Production dependency inventory differs: ${platform}`);
+  const archive = await getRuntime(platform);
   if (flags.has('--prepare')) { console.log(`Prepared ${platform} runtime and locked dependencies.`); return; }
   await verifyBundledCodec();
   if (!exists(path.join(root, 'dist/index.html'))) throw new Error('Run npm run build first.');
@@ -258,7 +264,7 @@ async function binary(platform) {
   const app = path.join(runtime, 'resources/app'); await fsp.mkdir(app, { recursive: true });
   // Core and desktop modules share Reader helpers and their relative imports.
   // Retain the directory so package staging includes that dependency closure.
-  for (const p of ['package.json', 'tts', 'src/core', 'src/desktop', 'src/reader', 'dist', 'build', 'vendor', 'README.md', 'ARCHITECTURE.md', 'docs/Toolchain.md', 'docs/Code-Highlighting.md', 'docs/Activity.md', 'docs/Search.md', 'docs/Themes.md', 'docs/Holidays.md', 'docs/Storage.md', 'docs/Images-and-Cache.md', 'docs/DATABASE-MANAGER.md', 'docs/Deduplication.md', 'docs/HTML-Previews.md', 'docs/Packaging-Policy.md', 'docs/Rich-Rendering.md', 'docs/rich-parser-support.md', 'docs/grok-rendering-support.md', 'docs/rich-chart-support.md', 'server-support', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'licenses']) await copy(p, app);
+  for (const p of ['package.json', 'tts', 'src/core', 'src/desktop', 'src/reader', 'dist', 'build', 'vendor/7zip', 'README.md', 'ARCHITECTURE.md', 'docs/Toolchain.md', 'docs/Code-Highlighting.md', 'docs/Activity.md', 'docs/Search.md', 'docs/Themes.md', 'docs/Holidays.md', 'docs/Storage.md', 'docs/Images-and-Cache.md', 'docs/DATABASE-MANAGER.md', 'docs/Deduplication.md', 'docs/HTML-Previews.md', 'docs/Packaging-Policy.md', 'docs/Rich-Rendering.md', 'docs/rich-parser-support.md', 'docs/grok-rendering-support.md', 'docs/rich-chart-support.md', 'server-support', 'LICENSE', 'THIRD-PARTY-NOTICES.md', 'licenses']) await copy(p, app);
   run(process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3'), [path.join(root, 'scripts/stage-tts-assets.py'), '--assets', ttsAssets, '--platform', platform, '--destination', path.join(runtime, 'resources/tts-assets')]);
   await fsp.cp(modules, path.join(app, 'node_modules'), { recursive: true, dereference: true });
   await removeTransformersPrebuiltBundles(path.join(app, 'node_modules'));
@@ -353,5 +359,5 @@ async function source() {
   console.log(`Packaged ${name}`);
 }
 for (const platform of targets) await binary(platform);
-if (!flags.has('--prepare') && (all || flags.has('--source'))) await source();
+if (!flags.has('--prepare') && !flags.has('--record-dependency-inventories') && (all || flags.has('--source'))) await source();
 // Preview, verification and checksums are finalized after release validation.

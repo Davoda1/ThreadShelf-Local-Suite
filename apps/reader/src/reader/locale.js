@@ -2,6 +2,12 @@
 let language = 'en';
 let external = null;
 const rows = {
+  'Unavailable': ['Nem érhető el', 'Nicht verfügbar', 'Indisponible'],
+  'Archived action': ['Archivált művelet', 'Archivierte Aktion', 'Action archivée'],
+  'Completed task': ['Elvégzett feladat', 'Abgeschlossene Aufgabe', 'Tâche terminée'],
+  'Incomplete task': ['Befejezetlen feladat', 'Offene Aufgabe', 'Tâche à terminer'],
+  'Increase score': ['Pontszám növelése', 'Punktzahl erhöhen', 'Augmenter le score'],
+  'Decrease score': ['Pontszám csökkentése', 'Punktzahl verringern', 'Diminuer le score'],
   "Line numbers unavailable for this large block":["Ehhez a nagy kódblokkhoz nem jeleníthetők meg sorszámok", "Für diesen großen Block sind keine Zeilennummern verfügbar", "Numéros de ligne indisponibles pour ce grand bloc"],
   'Render':['Megjelenítés','Rendern','Afficher'],
   'Show isolated HTML preview':['Elkülönített HTML-előnézet megjelenítése','Isolierte HTML-Vorschau anzeigen','Afficher l’aperçu HTML isolé'],
@@ -24,8 +30,10 @@ const rows = {
   'Image unavailable offline': ['A kép offline nem érhető el', 'Bild offline nicht verfügbar', 'Image indisponible hors ligne'],
   'Image unavailable': ['A kép nem érhető el', 'Bild nicht verfügbar', 'Image indisponible'],
   'The image could not be loaded.': ['A képet nem sikerült betölteni.', 'Das Bild konnte nicht geladen werden.', 'L’image n’a pas pu être chargée.'],
+  'Retry image': ['Kép újbóli betöltése', 'Bild erneut laden', 'Réessayer de charger l’image'],
   'Load image': ['Kép betöltése', 'Bild laden', 'Charger l’image'],
   'Loading image…': ['Kép betöltése…', 'Bild wird geladen…', 'Chargement de l’image…'],
+  'Memory reference': ['Emlékezeti hivatkozás', 'Erinnerungsverweis', 'Référence à la mémoire'],
   'Source unavailable': ['A forrás nem érhető el', 'Quelle nicht verfügbar', 'Source indisponible'],
   'Archived suggestion': ['Archivált javaslat', 'Archivierter Vorschlag', 'Suggestion archivée'],
   'Archived map locations': ['Archivált térképpontok', 'Archivierte Kartenorte', 'Lieux cartographiques archivés'],
@@ -74,6 +82,12 @@ const rows = {
   'Equation rendering failed': ['Az egyenlet nem jeleníthető meg', 'Gleichung konnte nicht dargestellt werden', 'Échec du rendu de l’équation'],
 };
 const japanese = Object.freeze({
+  'Unavailable': '利用できません',
+  'Archived action': 'アーカイブされた操作',
+  'Completed task': '完了したタスク',
+  'Incomplete task': '未完了のタスク',
+  'Increase score': '得点を増やす',
+  'Decrease score': '得点を減らす',
   "Line numbers unavailable for this large block":"この大きなコードブロックには行番号を表示できません",
   'Render':'表示',
   'Show isolated HTML preview':'分離されたHTMLプレビューを表示',
@@ -81,6 +95,7 @@ const japanese = Object.freeze({
   'Scroll the preview fully into view.':'プレビュー全体が見える位置までスクロールしてください。',
   'HTML previews are available in the desktop application.':'HTMLプレビューはデスクトップアプリで利用できます。',
 
+  "Retry image": "画像の読み込みを再試行",
   "Load image": "画像を読み込む",
   "Loading image…": "画像を読み込み中…",
   'Share of total (calculated)': '合計に占める割合（計算値）',
@@ -98,6 +113,7 @@ const japanese = Object.freeze({
   'Image unavailable offline': 'オフラインでは画像を利用できません',
   'Image unavailable': '画像を利用できません',
   'The image could not be loaded.': '画像を読み込めませんでした。',
+  'Memory reference': 'メモリの参照',
   'Source unavailable': '参照元を利用できません',
   'Archived suggestion': '保存された提案',
   'Archived map locations': '保存された地図上の場所',

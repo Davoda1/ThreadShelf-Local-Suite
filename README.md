@@ -4,28 +4,28 @@
 
 Desktop readers, local archive analytics, and a search integration patch for [ThreadShelf](https://github.com/ChrystianSchutz/ThreadShelf).
 
-**Reader 1.4.7 · Analytics 1.4.7 · Alternative 1.4.7 · Windows x64 · GNU/Linux amd64**
+**Reader 1.5.0 · Analytics 1.5.0 · Alternative 1.5.0 · Windows x64 · GNU/Linux amd64**
 
-Version **1.4.7** improves archived ChatGPT cards, charts, saved assets and supported local widgets in Reader and Alternative. Reading preferences can hide intermediate JSON-only responses visually, including search results that target a hidden response, while retaining the original queries, indexing, counts, sorting and analytics. Reader adds a themed conversation header that rolls into a thin strip and remembers its last position. Analytics keeps its 1.4.6 functionality. Node 26.13.1 LTS, Electron 45.3.0 stable and the existing build workflow remain in use. The embedded manual content remains 1.4.5; the application READMEs describe the new reading controls. See the [changes](CHANGELOG.md), [validation record](maintainer/REVIEW-1.4.7.md), and [GitHub checks](https://github.com/Davoda1/ThreadShelf-Local-Suite/actions/workflows/checks.yml).
+Reader 1.5.0 reconciles copies of the same server conversation while retaining local-only conversations, provenance, bookmarks and reading positions. Reader and Alternative display richer saved charts, responsive layouts and image galleries at their owning messages. Analytics reads committed Reader archives through its existing read-only capture format. See the [release notes](CHANGELOG.md) and [GitHub checks](https://github.com/Davoda1/ThreadShelf-Local-Suite/actions/workflows/checks.yml).
 
 | Application | Choose it when you want… |
 | --- | --- |
 | **ThreadShelf Local Reader** | A full reading workspace with a local archive, optional server connection, search, rich conversation rendering, and extensive appearance settings. |
 | **ThreadShelf Local Analytics** | Read-only analysis of a Reader archive through captures, filters, charts, relationships, and exportable reports. |
 | **ThreadShelf Local Alternative** | A separate, focused server-reading interface with saved searches, pins, a prompt outline, and a built-in demonstration. |
-| **Server patch** | Complete paginated search integration for the desktop clients on the exact supported upstream ThreadShelf 1.3.0 and 1.4.1 baselines. |
+| **Server patch** | Paginated search for Reader and Alternative on upstream ThreadShelf 1.3.0, 1.4.1 and 1.5.0. Enhanced 1.5.0 provides the Reader search API directly. |
 
 ## Download and start
 
-Choose one package for your application and operating system. These are direct file downloads; Node.js and npm are not needed to run the desktop apps.
+Use the [latest published release](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/latest) for a build you can install now. The table links to the **1.5.0** release assets. Choose one package per application. Each desktop package includes its runtime.
 
-| Application | Version | Windows x64 | Linux amd64 | Debian / Ubuntu amd64 |
+| Application | Public version | Windows x64 | GNU/Linux amd64 | Debian-family amd64 |
 | --- | --- | --- | --- | --- |
-| **Reader** | **1.4.7** | [Portable ZIP](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Reader-1.4.7-Windows-x64-Portable.zip) | [Portable TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Reader-1.4.7-Linux-amd64.tar.gz) | [DEB package](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/threadshelf-local-reader_1.4.7_amd64.deb) |
-| **Alternative** | **1.4.7** | [Portable ZIP](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Alternative-1.4.7-Windows-x64-Portable.zip) | [Portable TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Alternative-1.4.7-Linux-amd64.tar.gz) | [DEB package](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/threadshelf-local-alternative_1.4.7_amd64.deb) |
-| **Analytics** | **1.4.7** | [Portable ZIP](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Analytics-1.4.7-Windows-x64-Portable.zip) | [Portable TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Analytics-1.4.7-Linux-amd64.tar.gz) | [DEB package](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/threadshelf-local-analytics_1.4.7_amd64.deb) |
+| **Reader** | **1.5.0** | [Portable ZIP](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Reader-1.5.0-Windows-x64-Portable.zip) | [Portable TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Reader-1.5.0-Linux-amd64.tar.gz) | [DEB package](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/threadshelf-local-reader_1.5.0_amd64.deb) |
+| **Alternative** | **1.5.0** | [Portable ZIP](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Alternative-1.5.0-Windows-x64-Portable.zip) | [Portable TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Alternative-1.5.0-Linux-amd64.tar.gz) | [DEB package](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/threadshelf-local-alternative_1.5.0_amd64.deb) |
+| **Analytics** | **1.5.0** | [Portable ZIP](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Analytics-1.5.0-Windows-x64-Portable.zip) | [Portable TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Analytics-1.5.0-Linux-amd64.tar.gz) | [DEB package](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/threadshelf-local-analytics_1.5.0_amd64.deb) |
 
-Verify downloads with [1.4.7 SHA256SUM.txt](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/SHA256SUM.txt). The [verification report](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Suite-1.4.7-Verification.md) and [checksum instructions](maintainer/RELEASE.md#windows-checksum-verification) describe the tested files and their limits. Current application dependencies are recorded in their package lockfiles and the [build guide](maintainer/BUILD.md). The historical 1.3.0 inventory does not describe the updated runtime. MathJax remains 4.1.3; speech dependencies are pinned in the [CPU speech asset manifest](apps/reader/tts/cpu/assets-manifest.json).
+Verify downloads with [1.5.0 SHA256SUM.txt](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/SHA256SUM.txt). The [verification report](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Suite-1.5.0-Verification.md) and [checksum instructions](maintainer/RELEASE.md#windows-checksum-verification) describe the tested files and their limits. Current application dependencies are recorded in their package lockfiles and the [build guide](maintainer/BUILD.md). The historical 1.3.0 inventory does not describe the updated runtime. MathJax remains 4.1.3; speech dependencies are pinned in the [CPU speech asset manifest](apps/reader/tts/cpu/assets-manifest.json).
 
 - **Windows:** extract the entire portable ZIP and run the application EXE at the extraction root. Keep the runtime files beside it.
 - **Linux portable:** extract the TAR.GZ and run the extracted root `threadshelf-local-*` executable. Preserve the extracted directory structure and executable permissions.
@@ -35,27 +35,27 @@ The packages are unsigned. Linux needs the desktop libraries listed in the appli
 
 ### Try the interface
 
-Download and open the self-contained [Reader 1.4.7 HTML preview](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Reader-1.4.7-Preview.html) or [Alternative 1.4.7 HTML demo](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Alternative-1.4.7-Demo.html) in a browser. They use synthetic examples and demonstrate the interface; native archive, server, disk-cache and speech operations require the desktop application.
+Download and open the self-contained [Reader 1.5.0 HTML preview](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Reader-1.5.0-Preview.html) or [Alternative 1.5.0 HTML demo](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Alternative-1.5.0-Demo.html) in a browser. They use synthetic examples and demonstrate the interface; native archive, server, disk-cache and speech operations require the desktop application.
 
 ## Interface gallery
 
-Light and dark views of the public application renderers, captured with synthetic demonstration data. Click an image for its full resolution. [Capture details](docs/extras/SCREENSHOTS.md).
+The public 1.5.0 Reader and Analytics previews and the Alternative demo show synthetic conversations. Click an image for its full resolution. [Capture details](manual/SCREENSHOTS.md).
 
-| Reader · dark conversation view | Reader · light speech-cache controls |
+| Reader · conversation header | Alternative · field kit |
 | --- | --- |
-| ![Reader dark conversation with rich rendering](docs/extras/reader-dark.png) | ![Reader light speech-cache manager](docs/extras/reader-tts-cache.png) |
+| [![Reader displays a conversation with the compact header above the messages.](manual/content/Images/reader-150-compact-reading.png)](manual/content/Images/reader-150-compact-reading.png) | [![Alternative displays the notebook’s field-kit layout and session checklist.](manual/content/Images/alternative-150-field-kit.png)](manual/content/Images/alternative-150-field-kit.png) |
 
-| Alternative · dark reading workspace | Analytics · light dashboard |
+| Analytics · response evidence | Alternative · survey |
 | --- | --- |
-| ![Alternative dark reading workspace with synthetic conversation](docs/extras/alternative-dark.png) | ![Analytics light dashboard with synthetic data](docs/extras/analytics-light.png) |
+| [![Analytics shows the responses contributing to a selected overview result.](manual/content/Images/analytics-150-response-evidence.png)](manual/content/Images/analytics-150-response-evidence.png) | [![Alternative displays survey intervals, coverage and schedule from its diagram notebook.](manual/content/Images/alternative-150-survey.png)](manual/content/Images/alternative-150-survey.png) |
 
 ## Read the manual
 
 - [Read the manual on GitHub](manual/content/index.md).
 - [Built HTML manual files](docs/): download or clone the complete repository, then open `docs/index.html` locally.
 - [Online user manual](https://davoda1.github.io/ThreadShelf-Local-Suite-Manual/).
-- [Download the offline manual ZIP (1.4.7)](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Suite-1.4.7-Manual.zip).
-- Offline: open `docs/index.html` in the source distribution, or `manual/index.html` in the combined release distribution.
+- [Download the offline manual ZIP (1.5.0)](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Suite-1.5.0-Manual.zip).
+- After extracting the manual ZIP, open `ThreadShelf-Local-Suite-1.5.0-Manual/index.html`.
 
 The illustrated Gopher manual covers installation, first use, workflows, settings, speech playback and providers, charts, search, data management, troubleshooting, and the server patch. Screenshots use synthetic demonstration data. See the manual's screenshot provenance for the precise capture method.
 
@@ -79,9 +79,9 @@ Reader and Alternative include Pocket TTS and Kokoro for local CPU speech. Their
 
 ## Server integration
 
-Acquire ThreadShelf itself from [ChrystianSchutz/ThreadShelf](https://github.com/ChrystianSchutz/ThreadShelf). Read [server-patch/README.md](server-patch/README.md) before applying the supplied patcher. Separate [1.3.0](server-patch/1.3.0/README.md) and [1.4.1](server-patch/1.4.1/README.md) targets share the same root command. It checks the selected baseline, offers a dry run, backs up affected files, detects a previously applied patch, and supports rollback.
+Acquire ThreadShelf itself from [ChrystianSchutz/ThreadShelf](https://github.com/ChrystianSchutz/ThreadShelf). Read [server-patch/README.md](server-patch/README.md) before applying the supplied patcher. The [1.3.0](server-patch/1.3.0/README.md), [1.4.1](server-patch/1.4.1/README.md) and [1.5.0](server-patch/1.5.0/README.md) targets share the same root command. It checks the selected baseline, offers a dry run, backs up affected files, detects a previously applied patch, and supports rollback.
 
-The 1.4.1 server target is available in the current `master` source tree; existing desktop release archives remain unchanged.
+Public [ThreadShelf Enhanced 1.5.0](https://github.com/Davoda1/ThreadShelf-Enhanced/releases/tag/v1.5.0) already includes the paginated Reader search API.
 
 This repository contains the integration changes and patching tools. Configuration and archive data belong to each person's own server installation.
 
@@ -92,7 +92,7 @@ This repository contains the integration changes and patching tools. Configurati
 | `apps/reader/` | Reader source, tests, assets and native packaging tools |
 | `apps/analytics/` | Analytics source, tests, assets and native packaging tools |
 | `apps/alternative/` | Alternative source, offline renderer dependencies and native packaging tools |
-| `server-patch/` | Versioned 1.3.0 and 1.4.1 integration patches, shared dispatcher and tests |
+| `server-patch/` | Versioned 1.3.0, 1.4.1 and 1.5.0 integration patches, shared dispatcher and tests |
 | `manual/` | Editable manual content, fresh screenshots and Gopher 3.0.0 publisher |
 | `docs/` | Generated static user manual; README banner and screenshots in `docs/extras/` |
 | `maintainer/` | GitHub setup, builds, release procedure and verification |
@@ -100,7 +100,7 @@ This repository contains the integration changes and patching tools. Configurati
 
 ## Build or publish
 
-Start with [maintainer/BUILD.md](maintainer/BUILD.md). The suite pins Node.js **26.13.0** and a [managed npm **12.2.2** toolchain with verified bundled-dependency fixes](maintainer/NPM-TOOLCHAIN.md) for development builds. Electron is pinned separately for each application; the embedded Node.js is part of that runtime.
+Start with [maintainer/BUILD.md](maintainer/BUILD.md). The suite pins Node.js **26.15.0** and a [managed npm **12.2.3** toolchain with verified bundled-dependency fixes](maintainer/NPM-TOOLCHAIN.md) for development builds. Electron is pinned separately for each application; the embedded Node.js is part of that runtime.
 
 ### Watch the build
 
@@ -126,13 +126,13 @@ Original suite code is available under the [MIT license](LICENSE), `Copyright (c
 
 | Download | Version | Contents |
 | --- | --- | --- |
-| [Suite Source ZIP](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Suite-1.4.7-Source.zip) · [Source TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Suite-1.4.7-Source.tar.gz) | 1.4.7 | Exact tagged application source, build tools, tests, notices, manual and server patch |
+| [Suite Source ZIP](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Suite-1.5.0-Source.zip) · [Source TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Suite-1.5.0-Source.tar.gz) | 1.5.0 | Exact tagged application source, build tools, tests, notices, manual and server patch |
 | Runtime sources: [part 01](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-Runtime-Sources-01.zip) · [part 02](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-Runtime-Sources-02.zip) · [part 03](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-Runtime-Sources-03.zip) · [part 04](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-Runtime-Sources-04.zip) · [part 05](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-Runtime-Sources-05.zip) · [part 06](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-Runtime-Sources-06.zip) · [metadata/assembler](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-Runtime-Sources-Metadata.zip) | Electron 45.1.0 baseline | Historical selected Linux x64/Windows x64 source collection; current runtime additionally requires the versioned source supplement described in the source-access notice |
-| [Runtime Source Update TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/ThreadShelf-Local-Suite-1.4.7-Runtime-Source-Update.tar.gz) | Electron 45.2.3 | Verified changed source trees, deltas and offline update tools; requires the historical runtime parts and metadata above |
+| [Runtime Source Update TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/ThreadShelf-Local-Suite-1.5.0-Runtime-Source-Update.tar.gz) | Electron 45.7.0 | Verified changed source trees, deltas and offline update tools; requires the historical runtime parts and metadata above |
 | ONNX sources: [part 01](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-ONNX-Sources-01.zip) · [part 02](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-ONNX-Sources-02.zip) · [metadata/assembler](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/ThreadShelf-Local-Suite-1.3.0-ONNX-Sources-Metadata.zip) | ONNX 1.31.1 | Native/Web/common source, active dependency closure, original recipes and verification |
 | [Native-Sources TAR.GZ](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.0.0/ThreadShelf-Local-Suite-1.0.0-Native-Sources.tar.gz) | 1.0.0, unchanged scope | Reused sharp 0.35.5/libvips 8.18.7 source material only; original provenance limits retained |
 
-Normal installation needs only an application package. For source access, keep every numbered part and the corresponding metadata ZIP. Extract the metadata ZIPs; the offline assemblers read the numbered source ZIPs directly. Use the [1.4.7 checksum manifest](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.4.7/SHA256SUM.txt) for new application assets and the runtime source update, the [1.3.0 checksum manifest](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/SHA256SUM.txt) for the historical Runtime baseline and unchanged ONNX source companions, and the [original 1.0.0 checksum manifest](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.0.0/SHA256SUM.txt) for the unchanged Native-Sources download. Preserve matching sources, original notices and rebuild instructions alongside redistributed binaries. Rebuilding also needs the documented compilers, SDKs and build utilities; a complete binary rebuild or byte-identical reproduction is not claimed. See [source verification](maintainer/RUNTIME-SOURCE-PREPARATION.md), [runtime source access](apps/reader/licenses/ELECTRON-SOURCE-ACCESS.md), and [ONNX source access](apps/reader/licenses/ONNX-SOURCE-ACCESS.md).
+Normal installation needs only an application package. For source access, keep every numbered part and the corresponding metadata ZIP. Extract the metadata ZIPs; the offline assemblers read the numbered source ZIPs directly. Use the [1.5.0 checksum manifest](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.5.0/SHA256SUM.txt) for new application assets and the runtime source update, the [1.3.0 checksum manifest](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.3.0/SHA256SUM.txt) for the historical Runtime baseline and unchanged ONNX source companions, and the [original 1.0.0 checksum manifest](https://github.com/Davoda1/ThreadShelf-Local-Suite/releases/download/v1.0.0/SHA256SUM.txt) for the unchanged Native-Sources download. Preserve matching sources, original notices and rebuild instructions alongside redistributed binaries. Rebuilding also needs the documented compilers, SDKs and build utilities; a complete binary rebuild or byte-identical reproduction is not claimed. See [source verification](maintainer/RUNTIME-SOURCE-PREPARATION.md), [runtime source access](apps/reader/licenses/ELECTRON-SOURCE-ACCESS.md), and [ONNX source access](apps/reader/licenses/ONNX-SOURCE-ACCESS.md).
 
 ## Help and contributions
 

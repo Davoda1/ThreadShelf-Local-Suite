@@ -1,14 +1,14 @@
 # ThreadShelf server search patches
 
-**Patch bundle 1.1.0 · Reader search API version 1 · MIT**
+**Patch bundle 1.2.0 · Reader search API version 1 · MIT**
 
 This optional server extension gives ThreadShelf Local Reader and Local
 Alternative complete, cursor-paged search with exact hit totals. It is built
-for the actual upstream ThreadShelf **1.4.1** source release and preserves the
-original 1.3.0 runtime patch as a separate target.
+for the upstream ThreadShelf **1.5.0** source release. The 1.3.0 and 1.4.1
+targets retain their original fingerprints, payloads and rollback formats.
 
 The upstream project is [ChrystianSchutz/ThreadShelf](https://github.com/ChrystianSchutz/ThreadShelf).
-This directory contains both patches, the dispatcher, reproducible tests,
+This directory contains all three patches, the dispatcher, reproducible tests,
 validation reports and licenses. It does not contain a full server installation, database,
 conversation export, environment configuration, model weights or dependencies.
 
@@ -16,7 +16,8 @@ conversation export, environment configuration, model weights or dependencies.
 
 | Target | Exact upstream commit | Target patch version |
 | --- | --- | --- |
-| **ThreadShelf 1.4.1** | `d8e59473e465180fcdd7d690cfb61b35c00a6efe` (`v1.4.1`) | `1.1.0` |
+| **ThreadShelf 1.5.0** | `33b824901c19cc18628f525e656f86ef7fad61a0` (`v1.5.0`) | `1.2.0` |
+| ThreadShelf 1.4.1 | `d8e59473e465180fcdd7d690cfb61b35c00a6efe` (`v1.4.1`) | `1.1.0` |
 | ThreadShelf 1.3.0, preserved legacy target | `3430dd04f50218fdea916b104709d24a651017fc` (`v1.3.0`) | `1.0.0` |
 
 Use a source checkout containing `src/`, `package.json` and `package-lock.json`.
@@ -29,9 +30,9 @@ server, ordinary search route and Host/Origin guard.
 the extension. Unsupported versions, altered required files, CRLF-converted
 source and npm/npx or compiled-only installations are refused.
 
-The patcher uses Node.js built-ins only. The supported upstream server requires
-Node.js 20.19 or later; local validation used Node.js 24.22.1 and the
-unchanged upstream dependency lockfile. No runtime dependency is added.
+The patcher uses Node.js built-ins. The stable backend staging command below was
+validated with Node.js 26.15.0. Use the complete Suite checkout so the command
+can read its managed npm CLI and the verified Transformers source distribution.
 
 ## Directory layout
 
@@ -39,15 +40,15 @@ unchanged upstream dependency lockfile. No runtime dependency is added.
 | --- | --- |
 | [`1.3.0/`](1.3.0/README.md) | Original 1.3.0 installer, payload, fingerprints and tests |
 | [`1.4.1/`](1.4.1/README.md) | Validated 1.4.1 installer, payload, fingerprints and tests |
+| [`1.5.0/`](1.5.0/README.md) | Exact 1.5.0 installer, payload, fingerprints and tests |
+| `stage-runtime.mjs` and `stable-deps/` | Verified backend dependency installer and lock |
 | `manage.mjs` | Select the matching target without changing the existing command |
 | `tests/` | Shared integrity, dispatcher and real-server checks |
 | `SHA256SUMS.txt` | One manifest covering this entire directory |
 
-Use `server-patch/` from the current `master` source tree. Previously published
-desktop packages and tagged source archives remain unchanged; this addition does
-not require a new desktop release.
+Use the Suite's tag `v1.5.0` for the published version of this patch bundle.
 
-## What the 1.4.1 target changes
+## What the 1.5.0 target changes
 
 Installation changes only these server files:
 
@@ -57,9 +58,10 @@ Installation changes only these server files:
 | `src/routes/index.ts` | Import and mount the additional router. |
 | `src/routes/reader-search.ts` | Add capabilities, paginated search and snapshot release endpoints. |
 
-The 1.4.1 target reuses upstream's updated filter builder, portable model labels,
+The 1.5.0 target reuses upstream's filter builder, portable model labels,
 searchable-document checks, readiness masks, metadata compatibility and ranking
-functions. It does not replace upstream's existing search implementation.
+functions, including 1.5.0's distinction between literal diagnostics and ordinary prose.
+Strict collection enumeration propagates a damaged registry as an error before publishing a total.
 `/api/search`, the web interface, package version, lockfile, and Host/Origin
 middleware remain unchanged.
 
@@ -69,16 +71,16 @@ through the server's separate normal handle. After construction, pages are
 served from a fixed in-memory result snapshot. An all-collections search reads
 collections sequentially; it is not a global transactional database snapshot.
 
-## Obtain a clean 1.4.1 source checkout
+## Obtain a clean 1.5.0 source checkout
 
 For a new installation, these commands work in Linux shells and PowerShell:
 
 ```sh
-git clone --config core.autocrlf=false --branch v1.4.1 --depth 1 https://github.com/ChrystianSchutz/ThreadShelf.git ThreadShelf
+git clone --config core.autocrlf=false --branch v1.5.0 --depth 1 https://github.com/ChrystianSchutz/ThreadShelf.git ThreadShelf
 git -C ThreadShelf rev-parse HEAD
 ```
 
-The commit must be `d8e59473e465180fcdd7d690cfb61b35c00a6efe`. The clone setting
+The commit must be `33b824901c19cc18628f525e656f86ef7fad61a0`. The clone setting
 preserves LF bytes on Windows; exact-byte fingerprints deliberately reject a
 checkout silently converted to CRLF. Do not alter the expected hashes to make a
 different checkout pass.
@@ -91,7 +93,7 @@ or copy a new checkout over its private configuration and data.
 
 Run the examples below from the **ThreadShelf-Local-Suite repository root**.
 They assume that the `ThreadShelf` source checkout is a sibling of the suite.
-The root command automatically selects 1.3.0 or 1.4.1 and verifies its hashes.
+The root command automatically selects 1.3.0, 1.4.1 or 1.5.0 and verifies its hashes.
 
 Linux:
 
@@ -121,21 +123,23 @@ Keep that backup until uninstalling. The installer never reads or modifies
 `.env`, server settings, uploaded files, collections or databases, and it does
 not start or stop processes.
 
-For a **new** source installation, install the upstream dependencies and build
-the web interface after the patch succeeds:
+For a clean backend checkout, run from the Suite root:
 
 ```sh
+node server-patch/stage-runtime.mjs ../ThreadShelf
 cd ../ThreadShelf
-npm ci
-npm run build:client
 npm start
 ```
 
-`npm start` runs the patched TypeScript through `tsx`. An already configured
-source deployment needs its normal restart; an existing built web interface
-does not need rebuilding for this server-only patch. Preserve the deployment's
-existing data-path and environment configuration. Do not launch a second server
-on the same port.
+All three upstream locks reference development ONNX packages. The staging
+command fingerprints the server, validates the Suite's separate backend lock and
+curated Transformers tarball, and installs into a temporary directory with
+lifecycle scripts disabled. It publishes the verified dependencies into a new
+`node_modules` directory. Existing modules and stock package manifests are
+preserved. The lock covers the TypeScript server, MCP code and test tools for
+this patch; build any upstream browser interface separately. The desktop
+applications use the HTTP server directly. For an existing deployment,
+preserve its service configuration and data paths.
 
 If the deployment executes compiled `dist/` files, rebuild the server with
 `npm run build:server` and deploy the generated output through the existing
@@ -270,14 +274,14 @@ See `VALIDATION.md` for the exact executed results and platform limits.
 Run installer and dispatch tests without server dependencies:
 
 ```sh
-node --test server-patch/tests/integrity.test.mjs server-patch/tests/dispatcher.test.mjs server-patch/1.4.1/tests/installer.test.mjs server-patch/1.3.0/tests/installer.test.mjs
+node --test server-patch/tests/integrity.test.mjs server-patch/tests/dispatcher.test.mjs server-patch/1.4.1/tests/installer.test.mjs server-patch/1.3.0/tests/installer.test.mjs server-patch/1.5.0/tests/installer.test.mjs
 ```
 
-After applying the patch and installing upstream dependencies, run the
+After applying the patch and staging the stable backend dependencies, run the
 deterministic native LanceDB/HTTP tests:
 
 ```sh
-node server-patch/1.4.1/tests/run-native.mjs ../ThreadShelf
+node server-patch/1.5.0/tests/run-native.mjs ../ThreadShelf
 ```
 
 The full-server runner exercises the actual server entry point, ingestion and
@@ -286,7 +290,7 @@ checks are documented in `VALIDATION.md`. Both runners use copied source and
 isolated synthetic test data rather than a running production database.
 
 The human-reviewable diff is
-`1.4.1/threadshelf-1.4.1-reader-search.patch`. Use `manage.mjs` for actual
+`1.5.0/threadshelf-1.5.0-reader-search.patch`. Use `manage.mjs` for actual
 installation so compatibility, backup and rollback checks run.
 
 `SHA256SUMS.txt` covers all files under `server-patch/` except itself. Run
@@ -303,5 +307,4 @@ permissions and file-symlink privileges. Its original validation report is
 historical; the root `VALIDATION.md` records the current checks.
 
 The new dispatcher can check and uninstall an existing 1.3.0 installation using
-its original backup. The 1.4.1 target does not relax the old target's checks.
-There is no force option for applying either target to another upstream version.
+its original backup. Each target keeps its own source fingerprints and rollback checks.

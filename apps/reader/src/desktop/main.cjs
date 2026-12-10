@@ -8,6 +8,7 @@ const os=require('node:os');
 const {Worker}=require('node:worker_threads');
 const {pathToFileURL}=require('node:url');
 const {isTrustedMainFrame}=require('./trusted-entry.cjs');
+const {importLocalIconCatalogue,readLocalIconCatalogue}=require('./local-icon-catalogue.cjs');
 const {createTtsService}=require('../../tts/index.cjs');
 const {createHtmlPreviewHost}=require('./html-preview-host.cjs');
 
@@ -49,7 +50,25 @@ function external(value){let u;try{u=new URL(value);}catch{throw new Error('Inva
 function markdown(thread){
   const title=String(thread.title||'Conversation');return '# '+title+'\n\n'+thread.turns.map(t=>{const role=Object.hasOwn(t,'user')?'User':Object.hasOwn(t,'thinking')?'Thinking':t.source_role==='tool'?'Tool':t.source_role==='system'?'System':'Assistant';return '## '+role+(t.model?' · '+t.model:'')+'\n\n'+String(t.user??t.thinking??t.ai??'');}).join('\n\n---\n\n')+'\n';
 }
+function iconCatalogueOptions(){
+  const pythonRoot=path.join(app.isPackaged?process.resourcesPath:root,'tts-assets','runtime','python');
+  return {
+    directory:path.join(app.getPath('appData'),'ThreadShelf Local Suite'),
+    python:app.isPackaged?(process.platform==='win32'?path.join(pythonRoot,'python.exe'):path.join(pythonRoot,'bin','python3')):(process.platform==='win32'?'python':'python3'),
+    helper:path.join(__dirname,'extract-viewer-icons.py'),
+    graph:path.join(root,'src','reader','official-icon-data.js'),
+    map:path.join(__dirname,'viewer-icon-extraction-map.json'),
+  };
+}
 async function invoke(action,args){
+  if(action==='icons.read'||action==='icons.import'){
+    if(!args||typeof args!=='object'||Array.isArray(args)||Object.keys(args).length)throw new Error('Invalid icon request.');
+    const options=iconCatalogueOptions();
+    if(action==='icons.read')return readLocalIconCatalogue(options);
+    const selection=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'OpenAI export viewer (index.html)',extensions:['html']}]});
+    if(selection.canceled||!selection.filePaths[0])return {cancelled:true};
+    return {cancelled:false,rows:await importLocalIconCatalogue(selection.filePaths[0],options)};
+  }
   if(typeof action==='string'&&action.startsWith('html.preview.'))return htmlPreviews.invoke(action,args);
   if(action==='settings.save'&&Object.hasOwn(args?.values||{},'htmlPreviewExternalResources')){const result=await request(action,args);htmlPreviews.closeAll();return result;}
   if(typeof action==='string'&&action.startsWith('tts.'))return tts.invoke(action,args);
@@ -144,10 +163,37 @@ app.whenReady().then(async()=>{
   win.webContents.on('did-start-navigation',(_event,_url,_inPlace,isMainFrame)=>{if(isMainFrame){htmlPreviews.closeAll();void tts.invoke('tts.cancel',{}).catch(()=>{});}});
   ipcMain.handle('reader:invoke',(event,action,args={})=>{if(!isTrustedMainFrame(event,win.webContents,pageUrl,{allowFragment:true}))throw new Error('Untrusted application request.');return invoke(action,args);});
   htmlPreviews.registerGeometryIpc('reader:html-preview-geometry',event=>isTrustedMainFrame(event,win.webContents,pageUrl,{allowFragment:true}));
-  win.on('ready-to-show',()=>{if(b.maximized)win.maximize();if(b.fullscreen)win.setFullScreen(true);win.show();});
-  win.on('close',()=>{saveWindow();htmlPreviews.closeAll();});
+  let closingWindow=false;
+  let startupShown=false;
+  function showStartupWindow(){
+    if(startupShown || closingWindow || win.isDestroyed())return;
+    startupShown=true;
+    if(b.maximized)win.maximize();
+    if(b.fullscreen)win.setFullScreen(true);
+    win.show();
+  }
+  win.once('ready-to-show',showStartupWindow);
+  win.on('close',()=>{closingWindow=true;saveWindow();htmlPreviews.closeAll();});
   // Use the same canonical encoding as the trust guard, including literal percent signs.
-  await win.loadURL(pageUrl);
+  try {
+    await win.loadURL(pageUrl);
+  } catch (error) {
+    // Chromium rejects a pending navigation when the user closes the window.
+    // Let window-all-closed drain the archive worker through before-quit.
+    if(closingWindow && (error.code==='ERR_ABORTED'||error.code==='ERR_FAILED'))return;
+    throw error;
+  }
+  // A hidden native Wayland window can finish loading without receiving a
+  // paint until it is mapped. The local page and its theme are ready here.
+  if(process.platform==='linux'){
+    const ozone=app.commandLine.getSwitchValue('ozone-platform');
+    const useSession=!ozone || ozone==='auto';
+    if(ozone==='wayland' || (useSession && (process.env.XDG_SESSION_TYPE==='wayland' ||
+        (!process.env.DISPLAY && (process.env.WAYLAND_DISPLAY || process.env.WAYLAND_SOCKET)))))showStartupWindow();
+  }
+  if(process.env.THREADSHELF_READER_SMOKE==='1'){
+    const result=await request('bootstrap');console.log('READER_SMOKE '+JSON.stringify({version:result.version,dataDir,node:process.versions.node,electron:process.versions.electron}));
+  }
   if(process.env.THREADSHELF_READER_SMOKE==='1'){
     const result=await request('bootstrap');console.log('READER_SMOKE '+JSON.stringify({version:result.version,dataDir,node:process.versions.node,electron:process.versions.electron}));
   }

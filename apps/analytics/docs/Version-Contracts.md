@@ -1,10 +1,10 @@
 # Version contracts
 
-The public application version is **1.4.6**. It is independent of persisted data formats. Resetting the product release number must not relabel stored data or disable compatibility readers.
+The public application version is **1.5.0**. It is independent of persisted data formats. Resetting the product release number must not relabel stored data or disable compatibility readers.
 
 | Contract | Current identity |
 | --- | --- |
-| Application/product | `1.4.6` |
+| Application/product | `1.5.0` |
 | Root ownership marker | `threadshelf-local-analytics:1` |
 | Owned storage | Format `2`, namespace `analytics-v2` |
 | Normalized capture schema | `2` |

@@ -45,11 +45,42 @@ export function normalizeSavedRasterAssets(value){
  const seen=new Set();let bytes=0,pixels=0,unavailable=value.length>SAVED_RASTER_LIMITS.candidates;
  for(const asset of value.slice(0,SAVED_RASTER_LIMITS.candidates)){
   if(!asset||typeof asset!=='object'||Array.isArray(asset)){unavailable=true;continue;}
-  if(typeof asset.url==='string'&&seen.has(asset.url))continue;
+  const url = Object.getOwnPropertyDescriptor(asset, 'url')?.value;
+  if(typeof url==='string'&&seen.has(url))continue;
   if(images.length>=SAVED_RASTER_LIMITS.images){unavailable=true;continue;}
-  const meta=raster(asset.url);if(!meta||bytes+meta.bytes>SAVED_RASTER_LIMITS.totalBytes||pixels+meta.width*meta.height>SAVED_RASTER_LIMITS.totalPixels){unavailable=true;continue;}
-  seen.add(asset.url);bytes+=meta.bytes;pixels+=meta.width*meta.height;
-  images.push({url:asset.url,label:typeof asset.label==='string'?asset.label.slice(0,500):'',source:typeof asset.source==='string'?asset.source.slice(0,2048):'',width:meta.width,height:meta.height});
+  const meta=raster(url);if(!meta||bytes+meta.bytes>SAVED_RASTER_LIMITS.totalBytes||pixels+meta.width*meta.height>SAVED_RASTER_LIMITS.totalPixels){unavailable=true;continue;}
+  seen.add(url);bytes+=meta.bytes;pixels+=meta.width*meta.height;
+  const label = Object.getOwnPropertyDescriptor(asset, 'label')?.value;
+  const source = Object.getOwnPropertyDescriptor(asset, 'source')?.value;
+  images.push({url,label:typeof label==='string'?label.slice(0,500):'',source:typeof source==='string'?source.slice(0,2048):'', ...meta});
+ }
+ if (images.length && value.length <= SAVED_RASTER_LIMITS.candidates) {
+  // Use only an explicit, unambiguous binding on this turn. A filename,
+  // descriptive label or remote thumbnail does not identify a query.
+  const urlForQuery = new Map(), queryForUrl = new Map(), urlForRef = new Map();
+  for (const asset of value) {
+   if (!asset || typeof asset !== 'object') continue;
+   const query = Object.getOwnPropertyDescriptor(asset, 'query')?.value;
+   const url = Object.getOwnPropertyDescriptor(asset, 'url')?.value;
+   // An explicit image ref can recur in different slots. Conflicting bindings stay unresolved.
+   for (const key of ['ref', 'ref_id']) {
+    const ref = Object.getOwnPropertyDescriptor(asset, key)?.value;
+    if (typeof ref === 'string' && ref.length && ref.length <= 256 && !/[\s\u0000-\u001f\u007f]/.test(ref)) {
+     urlForRef.set(ref, urlForRef.has(ref) && urlForRef.get(ref) !== url ? null : url);
+    }
+   }
+   if (typeof query !== 'string' || !query || query.length > 4096) continue;
+   if (urlForQuery.has(query) && urlForQuery.get(query) !== url) urlForQuery.set(query, null);
+   else urlForQuery.set(query, url);
+   if (queryForUrl.has(url) && queryForUrl.get(url) !== query) queryForUrl.set(url, null);
+   else queryForUrl.set(url, query);
+  }
+  for (const image of images) {
+   const query = queryForUrl.get(image.url);
+   if (query && urlForQuery.get(query) === image.url) image.query = query;
+   const refs = [...urlForRef].filter(([,url]) => url === image.url).map(([ref]) => ref);
+   if (refs.length) image.refs = refs;
+  }
  }
  return {images,unavailable};
 }

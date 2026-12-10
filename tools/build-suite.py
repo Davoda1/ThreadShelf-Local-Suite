@@ -15,8 +15,8 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-NODE = '26.13.1'
-NPM = '12.2.2'
+NODE = '26.15.0'
+NPM = '12.2.3'
 NPM_WRAPPER = ROOT / 'tools/npm.mjs'
 APPS = ('reader', 'analytics', 'alternative')
 VERSIONS = json.loads((ROOT / 'tools/release-versions.json').read_text(encoding='utf-8'))
@@ -87,7 +87,7 @@ def main():
         package = json.loads((project / 'package.json').read_text(encoding='utf-8'))
         if package['version'] != VERSIONS[app]:
             raise SystemExit(f'{app}: update this release helper together with the application version.')
-        version = package.get('devDependencies', {}).get('electron', '45.3.0')
+        version = package['devDependencies']['electron']
         runtime = cache / version
         runtime.mkdir(parents=True, exist_ok=True)
         if app == 'alternative':

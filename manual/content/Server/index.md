@@ -2,20 +2,20 @@
 
 The three desktop applications and the upstream ThreadShelf server are separate projects. The suite distributes a **patcher and related integration files**, not a configured server installation. Obtain ThreadShelf from the [original ThreadShelf repository](https://github.com/ChrystianSchutz/ThreadShelf).
 
-The patch supports two exact upstream source versions:
+The patch supports three exact upstream source versions:
 
 | Upstream | Supported commit | Version directory |
 | --- | --- | --- |
+| **1.5.0** | `33b824901c19cc18628f525e656f86ef7fad61a0` | `server-patch/1.5.0/` |
 | **1.4.1** | `d8e59473e465180fcdd7d690cfb61b35c00a6efe` | `server-patch/1.4.1/` |
 | **1.3.0** | `3430dd04f50218fdea916b104709d24a651017fc` | `server-patch/1.3.0/` |
 
-Both supply the search-pagination capability used by Reader and Alternative.
+Each patched version supplies the search-pagination capability used by Reader and Alternative.
 The shared `server-patch/manage.mjs` command selects the version and checks its
 source fingerprints. Version text alone never establishes compatibility.
-Obtain the current `server-patch/` directory from the suite's `master` branch;
-previously published desktop release archives remain unchanged.
+The Suite 1.5.0 source archive includes the dispatcher and all three supported patch targets in `server-patch/`.
 
-ThreadShelf Enhanced already includes the extension and is not a patch target.
+Public ThreadShelf Enhanced 1.5.0 already includes the extension. Connect Reader and Alternative directly to that server.
 
 ## Follow these steps
 

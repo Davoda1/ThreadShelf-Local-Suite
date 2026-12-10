@@ -19,13 +19,13 @@ async function startup(platform,folder){
  const navigations=[],errors=[],ttsPaths=[],geometryRegistrations=[];let ready;
  const display={workArea:{x:0,y:0,width:1600,height:1000}};
  const electron={
-  app:{setName(){},setPath(){},requestSingleInstanceLock:()=>true,on(){},whenReady:()=>({then(callback){ready=Promise.resolve().then(callback);return ready;}}),exit:code=>errors.push(code)},
-  BrowserWindow:class{constructor(){this.webContents={setWindowOpenHandler(){},on(){}};}on(){}async loadURL(value){navigations.push({method:'loadURL',value});}async loadFile(value){navigations.push({method:'loadFile',value});}},
+  app:{commandLine:{getSwitchValue:()=>''},setName(){},setPath(){},requestSingleInstanceLock:()=>true,on(){},whenReady:()=>({then(callback){ready=Promise.resolve().then(callback);return ready;}}),exit:code=>errors.push(code)},
+  BrowserWindow:class{constructor(){this.webContents={setWindowOpenHandler(){},on(){}};}on(){}once(){}async loadURL(value){navigations.push({method:'loadURL',value});}async loadFile(value){navigations.push({method:'loadFile',value});}},
   ipcMain:{handle(){}},dialog:{},shell:{},screen:{getAllDisplays:()=>[display],getPrimaryDisplay:()=>display},Menu:{setApplicationMenu(){}},session:{defaultSession:{setPermissionRequestHandler(){}}},clipboard:{},nativeTheme:{shouldUseDarkColors:false}
  };
  const processObject={platform,env:{},versions:{}};
  const privacy=require('../src/desktop/privacy-policy.cjs');
- const modules={'../core/onnx-privacy.cjs':{},'./html-preview-host.cjs':{createHtmlPreviewHost:()=>({closeAll(){},dispose(){},invoke:async()=>({}),registerGeometryIpc(channel,guard){geometryRegistrations.push({channel,guard});}})},'../../tts/index.cjs':{createTtsService:options=>{ttsPaths.push(options);return {invoke:async()=>({cancelled:true}),dispose:async()=>{}};}},'./privacy-policy.cjs':{enforcePrivacy:reporter=>privacy.enforcePrivacy(reporter,processObject)},electron,'node:fs':{mkdirSync(){},readFileSync:()=>'{"width":1320,"height":880}'},'node:fs/promises':{},'node:path':paths,'node:os':{homedir:()=>windows?'C:\\Users\\Reader':'/home/reader'},'node:worker_threads':{Worker:class{on(){}}},'node:url':{pathToFileURL:value=>pathToFileURL(value,{windows})},'./trusted-entry.cjs':{isTrustedMainFrame}};
+ const modules={'./local-icon-catalogue.cjs':{},'../core/onnx-privacy.cjs':{},'./html-preview-host.cjs':{createHtmlPreviewHost:()=>({closeAll(){},dispose(){},invoke:async()=>({}),registerGeometryIpc(channel,guard){geometryRegistrations.push({channel,guard});}})},'../../tts/index.cjs':{createTtsService:options=>{ttsPaths.push(options);return {invoke:async()=>({cancelled:true}),dispose:async()=>{}};}},'./privacy-policy.cjs':{enforcePrivacy:reporter=>privacy.enforcePrivacy(reporter,processObject)},electron,'node:fs':{mkdirSync(){},readFileSync:()=>'{"width":1320,"height":880}'},'node:fs/promises':{},'node:path':paths,'node:os':{homedir:()=>windows?'C:\\Users\\Reader':'/home/reader'},'node:worker_threads':{Worker:class{on(){}}},'node:url':{pathToFileURL:value=>pathToFileURL(value,{windows})},'./trusted-entry.cjs':{isTrustedMainFrame}};
  const testImport=async specifier=>{
   if(specifier.includes('startup-holiday'))return {loadStartupHolidayStatus:async()=>({isHoliday:false})};
   if(specifier==='./startup-appearance.mjs')return {readStartupAppearance:async()=>({})};

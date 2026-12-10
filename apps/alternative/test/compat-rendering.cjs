@@ -46,6 +46,22 @@ const thread={provider:'chatgpt',raw:{mapping:{n:{message:{id:'m',metadata:{cont
    if(process.env.READER_SCREENSHOT_DIR){await page.evaluate(()=>document.getElementById('content').scrollTop=0);fs.mkdirSync(process.env.READER_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.READER_SCREENSHOT_DIR,`alternative-compat-${theme}-${viewport.width}x${viewport.height}.png`),animations:'disabled'});}
    results.push({viewport,theme,sourceAndCopyExact:true,inert:true,noOverflow:true});
   }
+  const wrapped=await page.evaluate(async()=>{
+   window.cleanup?.();
+   const host=document.getElementById('content');
+   const texts=['','x','x\n','x\n\n','{"query":"archive"}'];
+   const wraps=texts.map((text,i)=>`<CodeBlock language="${i===4?'json':'c++'}">${text}</CodeBlock>`);
+   const jsonFence='```json\n{"query":"archive"}\n```';
+   host.innerHTML=TSAContent.renderThread({turns:[...wraps,jsonFence].map(ai=>({ai}))}).html;
+   const copied=[];window.cleanup=TSAContent.bind(host,{copy:text=>copied.push(text),imageMode:'click'});await cleanup.ready;
+   const blocks=[...host.querySelectorAll('.tsa-code-block')];
+   for(const block of blocks){block.querySelector('[data-copy-code]').click();await Promise.resolve();}
+   return {texts,display:blocks.map(block=>block.querySelector('code').textContent),copied,
+      fence:blocks.map(block=>block.hasAttribute('data-saved-request-fence'))};
+  });
+  assert.deepEqual(wrapped.display,[...wrapped.texts,wrapped.texts.at(-1)]);
+  assert.deepEqual(wrapped.copied,wrapped.display);
+  assert.deepEqual(wrapped.fence,[false,false,false,false,false,true]);
   assert.deepEqual(await page.evaluate(()=>cspViolations),[]);assert.deepEqual(requests,[]);assert.deepEqual(errors,[]);
   console.log(JSON.stringify({passed:true,checks:results.length,productionCsp:true,networkRequests:0,pageErrors:0,results},null,2));
  }finally{await browser.close();}

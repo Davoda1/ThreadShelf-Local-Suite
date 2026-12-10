@@ -20,7 +20,7 @@ async function fixture(version, fn) {
   await fs.mkdir(root);
   try {
     await fs.copyFile(path.join(origin, 'manage.mjs'), path.join(bundle, 'manage.mjs'));
-    for (const targetVersion of ['1.3.0', '1.4.1']) {
+    for (const targetVersion of ['1.3.0', '1.4.1', '1.5.0']) {
       const relative = targetVersion;
       await fs.mkdir(path.join(bundle, relative), { recursive: true });
       for (const file of ['manage.mjs', 'supported-source.json'])
@@ -71,7 +71,7 @@ async function fixture(version, fn) {
   }
 }
 
-for (const version of ['1.3.0', '1.4.1']) {
+for (const version of ['1.3.0', '1.4.1', '1.5.0']) {
   test(`dispatches ${version} to its real target manager for preflight, install, repeat and rollback`, () => fixture(version, async f => {
     const before = await fs.readdir(f.root);
     const check = f.pass('check');
@@ -84,7 +84,7 @@ for (const version of ['1.3.0', '1.4.1']) {
     const installed = await fs.readFile(path.join(f.root, 'src/store.ts'));
     assert.match(installed.toString(), /readerSearchCollectionSnapshot/);
     const manifest = JSON.parse(await fs.readFile(path.join(f.root, backup, 'manifest.json')));
-    assert.equal(manifest.patchVersion, version === '1.3.0' ? '1.0.0' : '1.1.0');
+    assert.equal(manifest.patchVersion, f.metadata.patchVersion);
     assert.equal(manifest.upstreamCommit, f.metadata.upstream.commit);
     f.pass('install');
     f.pass('check');
@@ -143,7 +143,7 @@ test('the selected target preserves its integrity failures and exit code', () =>
 
 test('help and version require no server, and invalid arguments do not run a target', () => fixture('1.4.1', async f => {
   assert.equal(f.run('--help').status, 0);
-  assert.equal(f.run('--version').stdout.trim(), '1.1.0');
+  assert.equal(f.run('--version').stdout.trim(), '1.2.0');
   assert.notEqual(f.run('install', f.root, '--force').status, 0);
   assert.notEqual(f.run('uninstall', f.root, '--dry-run').status, 0);
   assert.notEqual(f.run('check', f.root, 'extra').status, 0);

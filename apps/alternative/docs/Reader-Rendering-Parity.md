@@ -2,7 +2,7 @@
 
 Alternative shares licensed rich-rendering components with Local Reader, while retaining a separate reading interface. The following describes Alternative's implemented behavior.
 
-| Area | Alternative 1.4.4 behavior |
+| Area | Alternative 1.5.0 behavior |
 | --- | --- |
 | Mermaid repair | Uses Reader's unchanged deterministic repair module. It can infer missing flowchart/sequence headers, quote punctuation-sensitive labels, correct sequence message semicolons, and convert supported legacy bar syntax. Original rendering is tried first; a maximum of four candidates is attempted. |
 | Diagram inspection | Repaired previews are labelled. Original/repaired views and source disclosures remain available. Copy original and Copy repaired are separate; message copy and Markdown export preserve the original. |

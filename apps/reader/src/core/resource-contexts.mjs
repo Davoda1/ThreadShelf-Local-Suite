@@ -3,6 +3,7 @@ import { marked } from 'marked';
 import { normalizeServerUrl } from './state.mjs';
 import { resourceUrl } from './resource-requests.mjs';
 import { prepareRichMarkdown, RICH_LIMITS } from '../reader/rich-parser.js';
+import { createSavedMessageLookup, savedImageGroups } from '../reader/rich-context.js';
 import { createGrokContextResolver, grokImageUrls } from '../reader/grok-renderer.js';
 
 const grokContainers = new Set(['cardAttachment', 'cardAttachmentsJson', 'card_attachments_json', 'cardAttachments']);
@@ -52,6 +53,23 @@ function grokImageSources(thread, add, markdownImages) {
   }
 }
 
+function typedImageSources(thread, add) {
+  const turns = ownValue(thread, 'turns');
+  if (!Array.isArray(turns)) return;
+  const lookup = createSavedMessageLookup(thread), seen = new WeakSet();
+  let budget = 50000;
+  const charge = () => --budget >= 0;
+  for (let i = 0; i < turns.length && i < 20000 && budget > 0; i++) {
+    const message = lookup(ownValue(turns, i));
+    if (!message || seen.has(message)) continue;
+    seen.add(message);
+    for (const group of savedImageGroups(message, charge)) for (const image of group.images) {
+      const url = image.contentUrl || image.thumbnailUrl;
+      if (url) add(url);
+    }
+  }
+}
+
 function identity(ref, defaultServer = '') {
   return ref.mode === 'server'
     ? JSON.stringify({ mode: 'server', serverUrl: normalizeServerUrl(ref.serverUrl || defaultServer), collection: ref.collection, sourceFile: ref.sourceFile, conversationKey: ref.conversationKey || '' })
@@ -72,6 +90,7 @@ function imageSources(thread) {
     textBytes += value.length;
     try { marked.walkTokens(marked.lexer(value), token => { if (token.type === 'image') add(token.href); }); } catch { /* Malformed source text remains ordinary text. */ }
   };
+  typedImageSources(thread, add);
   grokImageSources(thread, add, markdownImages);
   for (const name of ['contentReferences', 'content_references', 'metadata']) if (thread[name]) { stack.push({ value: thread[name], depth: 0, urlField: false }); enqueued++; }
   while (stack.length && nodes++ < 50000) {
@@ -81,6 +100,8 @@ function imageSources(thread) {
       markdownImages(value);
     } else if (value && typeof value === 'object' && !seen.has(value) && depth < 32) {
       seen.add(value);
+      // Typed groups grant only the displayed, message-bound image sources above.
+      if (ownValue(value, 'type') === 'image_group') continue;
       for (const key in value) {
         if (enqueued >= 50000) break;
         if (!Object.hasOwn(value, key) || grokContainers.has(key)) continue;

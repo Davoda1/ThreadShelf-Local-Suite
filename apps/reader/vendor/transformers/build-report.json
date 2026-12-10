@@ -1,0 +1,75 @@
+{
+  "upstreamVersion": "4.3.2",
+  "localVersion": "4.3.2+threadshelf.onnx.1.31.1",
+  "onnxRuntimeVersion": "1.31.1",
+  "esbuild": "0.28.2",
+  "bundles": [
+    {
+      "file": "transformers.node.mjs",
+      "bytes": 954569,
+      "sha256": "7fb1cd7c28ca809788d4b20409df0a2fa500a22a8d8195c3b34a42964e256328",
+      "onnxEmbedded": false,
+      "externalImports": [
+        "node:fs",
+        "node:path",
+        "node:url",
+        "@huggingface/tokenizers",
+        "@huggingface/jinja",
+        "node:fs",
+        "node:fs",
+        "node:path",
+        "node:module",
+        "onnxruntime-common",
+        "@huggingface/tokenizers",
+        "node:fs",
+        "node:stream",
+        "node:stream/promises",
+        "sharp"
+      ],
+      "upstreamSourceFiles": 452
+    },
+    {
+      "file": "transformers.node.cjs",
+      "bytes": 1008194,
+      "sha256": "77d16537326049b92651cc1f81febe5dad2c3d8c91e83133b9601ff7e73c04c9",
+      "onnxEmbedded": false,
+      "externalImports": [
+        "node:fs",
+        "node:path",
+        "node:url",
+        "@huggingface/tokenizers",
+        "@huggingface/jinja",
+        "node:fs",
+        "node:fs",
+        "node:path",
+        "node:module",
+        "onnxruntime-common",
+        "@huggingface/tokenizers",
+        "node:fs",
+        "node:stream",
+        "node:stream/promises",
+        "sharp"
+      ],
+      "upstreamSourceFiles": 452
+    },
+    {
+      "file": "transformers.web.js",
+      "bytes": 954469,
+      "sha256": "413ea3aa999c23db767751d578e7f1a90115d28b430d4cb3af253dbe89d6fdf4",
+      "onnxEmbedded": false,
+      "externalImports": [
+        "@huggingface/tokenizers",
+        "@huggingface/jinja",
+        "onnxruntime-web/webgpu",
+        "onnxruntime-common",
+        "@huggingface/tokenizers"
+      ],
+      "upstreamSourceFiles": 451
+    }
+  ],
+  "privacyPatches": [
+    "Remove Transformers version/CI User-Agent metadata from requested model downloads"
+  ],
+  "archive": "transformers-4.3.2-onnx-1.31.1.tgz",
+  "archiveSha256": "d34cf2a3c39ffa5e30941fa7d33eb58845a6b8e614caf2624e65fbe914120e52"
+}

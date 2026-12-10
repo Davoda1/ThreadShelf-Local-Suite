@@ -246,6 +246,8 @@
   opacity: 0.7;
 }
 .reader-view .message-content{
+  /* Include the first and last block margins when measuring animated bodies. */
+  display: flow-root;
   color: var(--text-primary);
   line-height: 1.6;
   word-wrap: break-word;
@@ -828,7 +830,6 @@
   color: var(--highlight-current-text);
 }
 .reader-view .message-content-viewport{
-  max-height: var(--message-expanded-height, none);
   overflow: hidden;
   transition:
     max-height 0.52s cubic-bezier(0.4, 0, 0.2, 1),
@@ -941,7 +942,6 @@
   transform: rotate(180deg);
 }
 .reader-view .compact-messages-disabled .message-content-viewport{
-  max-height: var(--message-expanded-height, none);
   opacity: 1;
   -webkit-mask-image: none;
   mask-image: none;

@@ -1,4 +1,10 @@
-# Alternative 1.4.0 verification
+# Alternative 1.5.0 verification
+
+The candidate passed all 254 Node tests with Node.js 26.15.0. Headless Chromium exercised the 13-conversation offline demo, ten Reader parity checks, rich cards, reserved widget names, exact CodeBlock copying, image loading and sizing, source citations, highlighting, startup and saved JSON rendering. The guide and compatibility runs recorded zero external requests and zero page errors. Image network behavior was verified separately with controlled successful and unavailable fixtures.
+
+The public icon verifier compared every shipped SVG tree and its attributes with pinned upstream sources. It matched 745 Apps SDK UI shapes and 1,535 Lucide shapes. The on-device importer returned the 177 remaining original shape records byte-for-byte from a recognized local viewer. Reader loaded the resulting catalogue and a rejected viewer preserved it. The standalone demo includes the public shape catalogue and notices. Release CI separately records the operating-system and archive-specific results.
+
+## Historical Alternative 1.4.0 verification
 
 The 1.4.0 candidate adds optional speech and separate scrolling TTS settings panes while preserving public image-request privacy, corrupted-preference recovery, server APIs and existing renderers.
 

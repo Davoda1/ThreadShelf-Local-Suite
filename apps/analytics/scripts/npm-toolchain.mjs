@@ -10,17 +10,18 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const TOOLCHAIN = Object.freeze({
-  id: 'npm-12.2.2-security-20261109', npm: '12.2.2', undici: '6.29.1',
-  treeSha256: '504d1c0eaa0621f2e644739ed26e2d7ce73b6bcd32b9a38788d0b58bbd2c740b',
-  files: 2101,
+  id: 'npm-12.2.3-verified-20261210', npm: '12.2.3', undici: '6.29.2',
+  treeSha256: '9eda614a02eeed1aad512c72ad1ce454766c0c8b01ed43a91145611ea5a202a6',
+  files: 2284,
 });
 export const ARCHIVES = Object.freeze({
-  npm: Object.freeze({"name":"npm-12.2.2.tgz","package":"npm","version":"12.2.2","url":"https://registry.npmjs.org/npm/-/npm-12.2.2.tgz","integrity":"sha512-KglgbZyacf7jH+FHuNRqVuCzQi8VhI2a7J87Ix43FsPTuZoGWmIXXGdZtBUOA79vwL+IJREqURVzupA7PsQTcA=="}),
-  undici: Object.freeze({"name":"undici-6.29.1.tgz","package":"undici","version":"6.29.1","url":"https://registry.npmjs.org/undici/-/undici-6.29.1.tgz","integrity":"sha512-EvRlUt/QqAEvXdQeRMYUfwOQsfzpDztykrG2owGEE/rBOBoYv9uF39ZzsNDh4lTFHhTr2XOZjKkYgueD12ZmGA=="}),
-  glob: Object.freeze({"name":"glob-14.0.3.tgz","package":"glob","version":"14.0.3","url":"https://registry.npmjs.org/glob/-/glob-14.0.3.tgz","integrity":"sha512-A1vjIwC3qpdCso45Iw127gnp7sPhqgY8lUQhDrArIs+GbmfaaVPFuoyy7WyLT9EPZCRZ7j7aLdwUhQmHWesEow=="}),
-  minimatch: Object.freeze({"name":"minimatch-11.0.2.tgz","package":"minimatch","version":"11.0.2","url":"https://registry.npmjs.org/minimatch/-/minimatch-11.0.2.tgz","integrity":"sha512-pWTgz5CN3tjqyZNSK2tePlSmu9IwM41q8yn8Usdqqwe9TIHh+9dEpLLjF4uApsfPEAZY71qtSiA2B2APEr+1Yw=="}),
-  pathScurry: Object.freeze({"name":"path-scurry-3.0.0.tgz","package":"path-scurry","version":"3.0.0","url":"https://registry.npmjs.org/path-scurry/-/path-scurry-3.0.0.tgz","integrity":"sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg=="}),
+  npm: Object.freeze({"name":"npm-12.2.3.tgz","package":"npm","version":"12.2.3","url":"https://registry.npmjs.org/npm/-/npm-12.2.3.tgz","integrity":"sha512-ovmNRRe76Jvcp1E6iOePQ6H9Zr4XMOrqgfaeGNhtRvP3XSl2Lo/a9C1N5/jRlLLrsqCem/omgGdZHpZ5a6yn1Q=="}),
+  undici: Object.freeze({"name":"undici-6.29.2.tgz","package":"undici","version":"6.29.2","url":"https://registry.npmjs.org/undici/-/undici-6.29.2.tgz","integrity":"sha512-C+UmjyhIX6k9Mtr3VtxoPU6FmxV44MSEX/y/TSJG67OkAAYdrCUyBf9V9WGGejinKm/x3vj9CYCTmF5NV0cq2w=="}),
+  glob: Object.freeze({"name":"glob-14.0.9.tgz","package":"glob","version":"14.0.9","url":"https://registry.npmjs.org/glob/-/glob-14.0.9.tgz","integrity":"sha512-b/6Wnp44YaDWEjgsUduPeOq2X/1/ZvhRpSOwKI5+QpCtLKGpCydMXuQDcmiqFOVosTOoI+g7vXwZrmpz9bU9Lw=="}),
+  minimatch: Object.freeze({"name":"minimatch-11.0.12.tgz","package":"minimatch","version":"11.0.12","url":"https://registry.npmjs.org/minimatch/-/minimatch-11.0.12.tgz","integrity":"sha512-dGyog28vhmnAFXZovYZ1g2HRZoWBXiVSkNSttBGkPU/1u33JN7ZX/iY+xsXbrDcTkkFfeG9kLrJ89IuHZvoxRg=="}),
+  pathScurry: Object.freeze({"name":"path-scurry-3.0.3.tgz","package":"path-scurry","version":"3.0.3","url":"https://registry.npmjs.org/path-scurry/-/path-scurry-3.0.3.tgz","integrity":"sha512-Ie3c3F+7WJOUCr0r8V8uEunY5Sj4PGFDoBZvFw7JmHJs/+H5GZK+GsIM8tHMcZy7c27Zj+U1NOcVzqlC7tBJpg=="}),
   matcher: Object.freeze({"name":"nonrecursive-glob-match-1.1.0.tgz","package":"@isaacs/nonrecursive-glob-match","version":"1.1.0","url":"https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-1.1.0.tgz","integrity":"sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="}),
+  tar: Object.freeze({"name":"tar-7.5.24.tgz","package":"tar","version":"7.5.24","url":"https://registry.npmjs.org/tar/-/tar-7.5.24.tgz","integrity":"sha512-to/OxuCk5DeVONcjjODT7aeoRq5NIPPlfPc0tNML+wLlnf6u5BcJz97Uukv3pT3jzorkFhUevylkAiBr+ZmV2w=="}),
 });
 const self = fileURLToPath(import.meta.url);
 const defaultCache = path.resolve(path.dirname(self), '..', '.tooling', 'npm');
@@ -79,7 +80,7 @@ export async function verifyNpm(cli) {
   return {id:TOOLCHAIN.id, npm:pkg.version, undici:undici.version, root, cli,
     bin:path.join(path.dirname(root),'bin'), treeSha256:fingerprint.sha256, files:fingerprint.files,
     consumer:'node-gyp@13.0.0', consumerRange:'^6.25.0', resolvedUndici:'node_modules/undici/package.json',
-    modification:'Official npm 12.2.2 with hash-verified upstream Undici, glob, minimatch, path-scurry and matcher security updates.',
+    modification:'Official npm 12.2.3 with hash-verified upstream Undici, glob, minimatch, path-scurry, matcher and tar security updates.',
     sources:ARCHIVES};
 }
 
@@ -197,7 +198,28 @@ export async function npmEnvironment(toolchain) {
     TSL_NPM_CACHE:path.dirname(path.dirname(toolchain.root))};
 }
 
+// Reject prerelease components before npm can materialize a release build.
+export function verifyStablePackages(lock) {
+  const entries = Object.entries(lock.packages ?? {});
+  if (!entries.length) throw new Error('Expected npm lockfile with package records.');
+  for (const [location, spec] of entries) {
+    if (spec.link || (location === '' && !spec.version && lock.name === 'threadshelf-offline-holidays')) continue;
+    if (!/^\d+\.\d+\.\d+(?:\+[0-9A-Za-z.-]+)?$/.test(spec.version)) {
+      throw new Error(`Expected stable package at ${location || 'root'}, received ${spec.version}`);
+    }
+    if (location === 'node_modules/@huggingface/transformers' && lock.name === 'threadshelf-local-reader') {
+      if (spec.version !== '4.3.2+threadshelf.onnx.1.31.1' || spec.resolved !== 'file:vendor/transformers/transformers-4.3.2-onnx-1.31.1.tgz') {
+        throw new Error('Reader requires the verified externalized Transformers archive.');
+      }
+    }
+  }
+}
+
 export async function runNpm(args,options={}) {
+  if (args[0] === 'ci' && !options.npx) {
+    const lock = await json(path.resolve('package-lock.json'));
+    if (lock.name?.startsWith('threadshelf-local-') || ['threadshelf-mermaid-bundle', 'threadshelf-offline-holidays'].includes(lock.name)) verifyStablePackages(lock);
+  }
   const settings={...options,cacheRoot:options.cacheRoot??process.env.TSL_NPM_CACHE??defaultCache};
   const toolchain=await ensureNpm(settings),env=await npmEnvironment(toolchain);
   const cli=options.npx?path.join(toolchain.root,'bin/npx-cli.js'):toolchain.cli;

@@ -1,22 +1,27 @@
 {
-  "result": "PASS",
-  "scope": "End-to-end invocation of the actual built supplement updater on a clearly labeled sparse fixture of every original changed file, with full current Electron/Node source archive inspection/extraction and all three exact optimization profiles, including the GN V8 fixed-name alias. This is not a full 17GB baseline assembly or native runtime rebuild. Ordered patch application tested separately against exact current upstream preimages.",
-  "changes": 945,
+  "passed": true,
+  "suite_version": "1.5.0",
+  "electron_version": "45.7.0",
+  "chromium_version": "156.0.8078.129",
+  "embedded_node_version": "24.23.0",
+  "update_manifest_sha256": "e46ae9f3269bc876c14c214627f034ff87dc0228f0518878e9004b72370caed3",
+  "changed_file_rows_verified": 2417,
+  "ordered_patch_count": 639,
   "replacement_archives": 2,
-  "profiles": 3,
+  "optimization_profiles_checked": 3,
   "v8_fixed_profile_verified": true,
-  "artifact_sha256": "c29e59031d5d86a18cce02d88c529a48f6af078101700109e5adb4dcaced861c",
-  "artifact_bytes": 824382913,
-  "updater_report": {
-    "schema_version": 1,
-    "electron_version": "45.3.0",
-    "chromium_version": "156.0.8078.96",
-    "embedded_node_version": "24.22.2",
-    "update_manifest_sha256": "f28fc65fb1a7c937bbfd7701783325450efe26ec53e9b0804ed30ee29499b8c5",
-    "changed_files": 945,
-    "replacement_archives": 2,
-    "patches": [],
-    "source_update_complete": true,
-    "runtime_rebuilt": false
-  }
+  "historical_delta_originals_staged": 2224,
+  "additional_unchanged_patch_originals_staged": 1731,
+  "post_patch_nonoverlapping_delta_rows_verified": 2191,
+  "unified_patch": {
+    "path": "src/extensions/common/file_util_unittest.cc",
+    "sha256": "a6df450b6a707f93e81f2f54541e14de4c5684b2f8fc99d3b0dced2eea0aa791",
+    "original_sha256": "bea1d40357774233e207ded3fc00212c481fed4ae69c783fd351a0d7f1cc653f",
+    "result_sha256": "c1fe82b3f9d4c6e04a2e7144a3dcfae8ca59b9aa8afb205bcab2448812eea17f"
+  },
+  "runtime_rebuilt": false,
+  "scope": "Ran the packaged offline updater CLI with --apply-patches on a sparse tree seeded from verified historical delta originals and unchanged patch inputs. Used a synthetic assembly marker, full replacement archives, and production optimization profiles. The six historical source ZIPs were not assembled in this run.",
+  "delivery_archive_sha256": "2f7b5388c5ee7374e28b1a5e8f1be886930346ea5e04d12fcc9ce643e823ed06",
+  "delivery_archive_bytes": 856692578,
+  "verified_member_count": 33
 }

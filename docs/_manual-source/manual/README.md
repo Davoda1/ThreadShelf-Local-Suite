@@ -1,9 +1,9 @@
 # ThreadShelf Local Suite manual
 
-The user manual covers Local Reader 1.4.5, Local Analytics 1.4.5,
-Local Alternative 1.4.5 and the optional search patch for upstream ThreadShelf
-1.3.0 and 1.4.1. Open `../docs/index.html` directly in a browser; no web server is required.
-The release bundle includes the same generated site under `manual/index.html`.
+The user manual covers Local Reader 1.5.0, Local Analytics 1.5.0,
+Local Alternative 1.5.0 and the optional search patch for upstream ThreadShelf
+1.3.0, 1.4.1 and 1.5.0. Open `../docs/index.html` directly in a browser; no web server is required.
+Extract the offline manual ZIP and open `ThreadShelf-Local-Suite-1.5.0-Manual/index.html`.
 
 ## Edit and build
 
@@ -29,7 +29,7 @@ checks every generated local HTML link, image and fragment. Existing output is
 replaced only if it carries Gopher's own build marker; an unrelated directory
 is refused. `--check-only` does not write output.
 
-This checkout includes the current website's 44 public 1.4.5 screenshots under
+This checkout includes new public 1.5.0 screenshots and the 44 historical public 1.4.5 screenshots under
 `content/Images/`, restored and checked against its original SHA-256 image map.
 `website-source/` retains the website's README, offline rebuild wrapper and image
 provenance map. A normal build refreshes `docs/_manual-source/` from the editable
@@ -63,10 +63,9 @@ underscore-prefixed assets when using branch-based GitHub Pages. See
 
 ## Screenshot provenance
 
-All 44 screenshots show the public 1.4.5 interfaces with synthetic demonstration
+The historical group of 44 screenshots shows the public 1.4.5 interfaces with synthetic demonstration
 records: 18 Reader, 13 Analytics and 13 Alternative images. The galleries identify
-the current capture methods, dimensions and relevant limits. Images are unaltered
-captures of the current application interface.
+the current capture methods, dimensions and relevant limits. Current 1.5.0 captures and historical 1.4.5 captures are identified separately.
 
 Capture details are recorded in `SCREENSHOTS.md` and the galleries in
 `content/Screenshots/`. The images illustrate actual controls and rendering, not
@@ -84,14 +83,7 @@ component third-party notices.
 
 ## Dependency and runtime source companions
 
-The current application runtime is Electron 45.2.3. Its matching source offer
-requires the six numbered v1.3.0 Runtime-Sources ZIPs and metadata ZIP plus the
-v1.4.5 Runtime-Source-Update supplement,
-with checksums and assembler instructions in each application's
-`licenses/ELECTRON-SOURCE-ACCESS.md`. Reader's ONNX Runtime 1.31.1 source companion
-is also associated with v1.3.0. The old v1.0.0 Native-Sources companion is reused
-only for its unchanged sharp/libvips scope; its old Electron source material is
-not the current runtime's source offer.
+The 1.5.0 applications use Electron 45.7.0. Their source instructions pair the six numbered v1.3.0 Runtime-Sources ZIPs and metadata ZIP with the matching v1.5.0 Runtime-Source-Update supplement. Each application's `licenses/ELECTRON-SOURCE-ACCESS.md` identifies the inputs, checksums and assembly instructions. Reader's ONNX Runtime 1.31.1 source companion comes from v1.3.0. The v1.0.0 Native-Sources companion supplies the unchanged sharp/libvips sources.
 
 Reader and Alternative retain preparation instructions, pinned asset inventories
 and original notices for their bundled CPU speech engines/models. Source builds

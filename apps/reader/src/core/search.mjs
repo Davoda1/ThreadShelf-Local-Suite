@@ -11,7 +11,8 @@ import { SearchSpill } from './search-spill.mjs';
 import { SearchTextIndex, searchPeriodRange, matchesSearchPeriod } from './search-text-index.mjs';
 import { boundedResponseText } from './bounded-response.mjs';
 
-export const SEMANTIC_MODEL = 'Xenova/paraphrase-multilingual-MiniLM-L12-v2';
+import { SEMANTIC_MODEL } from './semantic-model.mjs';
+export { SEMANTIC_MODEL };
 const MODEL_KEY = `${SEMANTIC_MODEL}:q8:chunks-v1`;
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
 const tick = () => new Promise(resolve => setImmediate(resolve));

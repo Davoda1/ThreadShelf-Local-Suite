@@ -1,6 +1,6 @@
 # Architecture and scope
 
-Version 1.4.4. Alternative is an independent desktop client within ThreadShelf Local Suite.
+Version 1.5.0. Alternative is an independent desktop client within ThreadShelf Local Suite.
 
 ## Components
 
@@ -74,3 +74,7 @@ Native startup loads the canonical file URL used by the IPC trust checks. Path c
 The sandboxed renderer invokes a narrow TTS allowlist through preload. Provider requests, credentials, cache files and CPU workers remain in the main process. Speech is disabled by default; a message or audio-test action explicitly starts generation. Remote providers receive only the requested text and required speech options. No browser fetch permission is added for speech: audio arrives through the desktop bridge and plays from in-memory blobs/PCM.
 
 Shutdown, renderer loss and main-frame navigation cancel active generation. Conversation changes stop renderer playback. TTS preferences and optional cache/key files remain within Alternative's independent profile. The section navigation in Settings is separate from the selected scrolling pane, so content cannot paint behind the tabs.
+
+## Export viewer icon catalogue
+
+Reader and Alternative ship the same 2,280 public icon shapes. Settings → Reading & appearance → Export viewer icons accepts a recognized local `index.html`. The main process uses the bundled Python interpreter to read the pinned static module and reconstruct 177 more shapes. Both apps verify the resulting bytes and use the same per-user `ThreadShelf Local Suite/viewer-icons-v1.json`. The offline demo includes the public catalogue. Icon names in a conversation address only known local routes.

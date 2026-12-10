@@ -3,7 +3,7 @@
 /apps/analytics/node_modules/
 /node_modules/
 /tools/mermaid-bundle/node_modules/
-**/.packaging/
+**/.packaging
 **/.verification/
 **/.tooling/
 **/.build-runtime/

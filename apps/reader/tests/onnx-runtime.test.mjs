@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import '../src/core/onnx-privacy.cjs';
 import { resolveTransformersSource } from '../src/core/transformers-runtime.mjs';
 import { wasmDirectoryUrl } from '../src/core/search-wasm.mjs';
+import { SEMANTIC_MODEL, verifyModelCache } from '../src/core/semantic-model.mjs';
 import { createSyntheticModelBytes, expectedSyntheticHiddenState, SYNTHETIC_DIMENSION } from './fixtures/synthetic-embedding-model.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -31,6 +32,19 @@ async function installedPackage(entry, name) {
   }
   throw new Error(`Could not locate installed package ${name}`);
 }
+
+test('a pinned model cache may be incomplete during setup but cannot contain altered model files', async t => {
+  const cache = await fs.mkdtemp(path.join(os.tmpdir(), 'threadshelf-pinned-model-'));
+  t.after(() => fs.rm(cache, { force: true, recursive: true }));
+  await verifyModelCache(cache, { allowMissing: true });
+  await assert.rejects(verifyModelCache(cache), { code: 'ENOENT' });
+  const model = path.join(cache, SEMANTIC_MODEL);
+  await fs.mkdir(model, { recursive: true });
+  await fs.writeFile(path.join(model, 'config.json'), '{}');
+  for (const allowMissing of [true, false]) {
+    await assert.rejects(verifyModelCache(cache, { allowMissing }), /config\.json differs from the verified release/);
+  }
+});
 
 test('ONNX local asset URLs preserve Windows drive/UNC and POSIX path identities', () => {
   for (const { entry, windows, expected } of [
@@ -112,7 +126,7 @@ test('source adapter works without prebuilt dist and rejects unreviewed or missi
   const adapter = await fs.readFile(path.join(root, 'src/core/transformers-runtime.mjs'));
   const privacy = await fs.readFile(path.join(root, 'src/core/transformers-privacy.mjs'));
   const hub = await fs.readFile(new URL('utils/hub.js', await resolveTransformersSource()));
-  for (const [index, version] of ['4.3.2', '4.3.1', '5.0.0', undefined].entries()) {
+  for (const [index, version] of ['4.3.2+threadshelf.onnx.1.31.1', '4.3.2', '4.3.1', '5.0.0', undefined].entries()) {
     const fixture = path.join(temporary, String(index));
     const upstream = path.join(fixture, 'node_modules/@huggingface/transformers');
     await fs.mkdir(path.join(upstream, 'src/utils'), { recursive: true });
@@ -123,7 +137,7 @@ test('source adapter works without prebuilt dist and rejects unreviewed or missi
       type: 'module', exports: './dist/transformers.node.mjs' }));
     await fs.writeFile(path.join(upstream, 'src/transformers.js'), 'export const fixtureSourceLoaded = true;');
     const { loadTransformers } = await import(pathToFileURL(path.join(fixture, 'adapter.mjs')));
-    if (version === '4.3.2') {
+    if (version === '4.3.2+threadshelf.onnx.1.31.1') {
       assert.equal((await loadTransformers()).fixtureSourceLoaded, true);
       await fs.appendFile(path.join(upstream, 'src/utils/hub.js'), '\n');
       await assert.rejects(loadTransformers(), /privacy source is missing or changed/);

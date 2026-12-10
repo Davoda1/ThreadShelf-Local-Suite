@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { canonicalProvider, reliableConversationIdentity } from './conversation-identity.mjs';
+import { canonicalProvider, reliableConversationIdentity, serverChatGPTIdentity } from './conversation-identity.mjs';
 
 // Comparison deliberately operates on source content, never rendered HTML.
 // Reliable provider IDs establish identity; source content resolves versions.
@@ -276,14 +276,18 @@ export function describeDeduplication(document, row = {}) {
       richByEvent.get(index).add(value);
     } else unmappedRich.add(value);
   }
-  const provider = dedupProvider(document.provider), title = scalar(document.title);
+  const serverIdentity = serverChatGPTIdentity(document);
+  const provider = serverIdentity?.[0] ?? dedupProvider(document.provider), title = scalar(document.title);
   const loneUser = events.length === 1 && events[0].role === 'user' && !!events[0].text.trim();
   const promptOnly = loneUser && raw.rich.size === 0 && !raw.hasResponse && !raw.hasNonText
     && (provider === 'grok' ? grokPromptExtras(events[0].extra, events[0].text)
       && !grokSourceHasSubstance([document.raw, document.turns], events[0].text) : !Object.keys(events[0].extra).length);
   const collectionKey = row.collectionId ?? document.collectionId ?? document.collection ?? '';
   return { ...row, provider, title, model, events, rich: raw.rich, richByEvent, unmappedRich, promptOnly, collectionKey,
-    identity: reliableConversationIdentity(document),
+    identity: serverIdentity ? JSON.stringify(serverIdentity) : reliableConversationIdentity(document),
+    // An unknown provider is eligible for this comparison only against an
+    // OpenAI row with the same complete server provenance.
+    serverUUIDWithOpenAI: provider === 'unknown' ? serverChatGPTIdentity(document, 'openai')?.[1] : undefined,
     updatedAt: row.updatedAt || row.importedAt || document.updatedAt || document.importedAt || '',
     key: model && title && !uncertainModel ? stableDedupJSON([collectionKey, provider, title, model]) : null };
 }
@@ -366,7 +370,7 @@ function sourceChildren(value) {
   return sourceWrapperKeys.filter(key => conversationSource(value[key]));
 }
 
-/** Only application conversation/source wrappers carry internal archive history.
+/** Only application conversation/source wrappers carry internal R13 history.
  * Message text, structured message bodies, attachments and arbitrary dictionaries
  * may legitimately contain the same property name and are never traversed. */
 export function hasDeduplicationHistory(document) {
@@ -382,7 +386,7 @@ export function hasDeduplicationHistory(document) {
   return false;
 }
 
-/** Keep the surviving source without hidden copies, including a previous
+/** R14 keeps the surviving source without hidden copies, including a previous
  * normalized export nested by reimport or a server's raw.thread envelope. */
 export function stripDeduplicationHistory(document) {
   if (!sourceObject(document)) return document;

@@ -48,12 +48,12 @@ Under **Settings → Actions → General**, permit the actions used by the check
 
 ## 4. Checks and package builds
 
-The workflows pin external actions to full commit IDs and Node.js to 26.13.0. The verified managed npm 12.2.2/Undici 6.29.1 profile is documented in [NPM-TOOLCHAIN.md](NPM-TOOLCHAIN.md).
+The workflows pin external actions to full commit IDs and Node.js to 26.15.0. The verified managed npm 12.2.3/Undici 6.29.2 profile is documented in [NPM-TOOLCHAIN.md](NPM-TOOLCHAIN.md).
 
 - **Checks** runs source, public-tree, integration and packaging regressions on pushes to `master`, pull requests, or manual dispatch.
 - **Build desktop packages** builds Reader, Analytics and Alternative on Windows and Linux when a version tag is pushed. Manual dispatch can build all components or a selected subset.
 - A **manual package build uploads workflow artifacts only**. Its publication job is skipped by design.
-- A **tag push builds and validates all six application/platform combinations, then automatically publishes** after the release assembly and upload checks pass.
+- A tag push builds all six application/platform combinations. Publication also requires the Windows, Linux and Devuan/OpenRC package-set qualification jobs, release assembly and upload verification.
 
 For a new release, update application versions, `tools/release-versions.json`, release documentation and screenshots as needed. Review the completed source checks and any preparatory native builds before pushing an annotated stable `vX.Y.Z` tag at the reviewed commit. The publisher requires that the tag match every application's version. Pushing that tag authorizes automatic publication; do not use a release tag merely to request a trial build.
 

@@ -92,3 +92,7 @@ Private code-language declarations and domain dimensions can also disclose conte
 Use export for a reproducible analytical handoff. Use Copy for a deliberate short working extract. Include scope and units alongside copied numbers so they retain their meaning.
 
 Continue with [settings, storage and backup](07-Settings-and-Storage.md).
+
+## Working with large captures
+
+Use the result pages to inspect exact selections and open the contributing messages. Large captures are processed from disk in bounded workers. Text exports stream the complete selected output. The visible page and a short excerpt can represent a smaller portion of the result than the export contains. A historical report continues to use the evidence from the capture that produced it.

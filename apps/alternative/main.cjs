@@ -10,6 +10,7 @@ const {allowRendererRequest,imageRequestHeaders,imageResponseHeaders}=require('.
 const {isTrustedMainFrame}=require('./core/trusted-entry.cjs');
 const {createTtsService}=require('./tts/index.cjs');
 const {createHtmlPreviewHost}=require('./core/html-preview-host.cjs');
+const {readLocalIconCatalogue,importLocalIconCatalogue}=require('./core/local-icon-catalogue.cjs');
 const PRODUCT='ThreadShelf Local Alternative';
 const PACKAGE=require('./package.json');
 app.setName(PRODUCT);
@@ -94,6 +95,19 @@ async function start(){
     const result=await dialog.showSaveDialog(win,{title:'Export conversation',defaultPath:name,filters:[{name:'Markdown',extensions:['md']},{name:'Text',extensions:['txt']}]});
     if(result.canceled||!result.filePath)return {canceled:true};
     await fs.writeFile(result.filePath,value.text,'utf8');return {canceled:false};
+  });
+  const iconDirectory=path.join(app.getPath('appData'),'ThreadShelf Local Suite');
+  handle('icons-read',()=>readLocalIconCatalogue({directory:iconDirectory,map:path.join(__dirname,'core','viewer-icon-extraction-map.json')}));
+  handle('icons-import',async()=>{
+    const result=await dialog.showOpenDialog(win,{title:'Import export viewer icons',properties:['openFile'],
+      filters:[{name:'Export viewer HTML',extensions:['html','htm']}]});
+    if(result.canceled||result.filePaths.length!==1)return {cancelled:true};
+    const assets=app.isPackaged?path.join(process.resourcesPath,'tts-assets'):path.join(__dirname,'tts-assets');
+    const python=path.join(assets,'runtime','python',process.platform==='win32'?'python.exe':'bin/python3');
+    const rows=await importLocalIconCatalogue(result.filePaths[0],{directory:iconDirectory,python,
+      helper:path.join(__dirname,'core','extract-viewer-icons.py'),graph:path.join(__dirname,'vendor','official-icon-data.js'),
+      map:path.join(__dirname,'core','viewer-icon-extraction-map.json')});
+    return {cancelled:false,rows};
   });
   handle('info',()=>({name:PRODUCT,version:PACKAGE.version,electron:process.versions.electron,platform:process.platform,settingsWarning:store.error,profile:app.getPath('userData')}));
   // Use the same canonical URL for loading and trust checks. Electron's legacy

@@ -69,3 +69,13 @@ The desktop application can read an individual message through the optional [Tex
 A Markdown reader may render features differently from Alternative. Preserve original source exports when full provider fidelity is important. The exported file and clipboard contain conversation text: review them before sharing. Browser demo downloads use the browser’s normal save behavior.
 
 See [appearance and data](05-Settings-and-Data.md) for reading size, width, reasoning and state storage.
+
+## Reading saved interactive content
+
+Charts preserve the recorded axis values, stack groups and source data. Weighted segments, checklists, scorecards and progress intervals can appear inside nested layouts. Supported controls operate within the reading view. Saved product and image cards stay in request order at the message that owns them. If a photograph is unavailable, the caption, source or available metadata can still identify it.
+
+An exported code or writing block retains its original content for copying. JSON displayed inside a code block remains an example. Use the reading preferences to hide intermediate JSON-only responses when desired. The preference affects the view while preserving the original messages and search totals.
+
+## Icons in saved layouts
+
+To add the complete 2,457-icon catalogue from your matching exported `chat.html`, open **Settings → Reading & appearance → Export viewer icons** and choose **Import viewer icons…**. The desktop apps include 2,280 icons and share the imported catalogue on the same computer under your user profile.

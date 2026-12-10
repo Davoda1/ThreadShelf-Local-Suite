@@ -2,6 +2,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 import { loadTransformers } from './transformers-runtime.mjs';
 import './search-privacy.mjs';
+import { SEMANTIC_MODEL, MODEL_REVISION, verifyModelCache } from './semantic-model.mjs';
 
 let extractor;
 let lastProgress = 0;
@@ -29,7 +30,13 @@ async function load(allowRemote) {
   env.allowLocalModels = true;
   env.localModelPath = workerData.cacheDir + '/';
   env.allowRemoteModels = allowRemote;
-  extractor = await pipeline('feature-extraction', workerData.model, {
+  const pinned = workerData.model === SEMANTIC_MODEL;
+  if (pinned) {
+    // Preserve the established cache layout and index identity across upgrades.
+    env.remotePathTemplate = `{model}/resolve/${MODEL_REVISION}/`;
+    await verifyModelCache(workerData.cacheDir, { allowMissing: allowRemote });
+  }
+  const loaded = await pipeline('feature-extraction', workerData.model, {
     dtype: 'q8', device: 'cpu', cache_dir: workerData.cacheDir,
     local_files_only: !allowRemote,
     progress_callback(info) {
@@ -48,6 +55,8 @@ async function load(allowRemote) {
   });
   // Once setup has completed, inference never fetches a model or tokenizer.
   env.allowRemoteModels = false;
+  if (pinned && allowRemote) await verifyModelCache(workerData.cacheDir);
+  extractor = loaded;
 }
 
 parentPort.on('message', async ({ id, operation, texts }) => {

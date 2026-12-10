@@ -49,7 +49,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 26.13.1
+          node-version: 26.15.0
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: '3.12'
@@ -75,6 +75,9 @@ jobs:
           if sysctl kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
+      - name: Verify the native Electron executable starts before model preparation
+        timeout-minutes: 5
+        run: python tools/prepare-test-electron.py --platform ${{ matrix.platform }} --startup-preflight
       - name: Read component version
         id: component
         shell: bash
@@ -101,6 +104,11 @@ jobs:
           MATHJAX_BASELINE_REV: afb268b01533e1f61602db3d01d3e4160bb0835b
         run: |
           node apps/reader/scripts/ensure-electron.mjs
+          node tools/mermaid-bundle/node_modules/playwright-core/cli.js install chromium
+          node apps/reader/tests/saved-carousel.browser.mjs
+          node apps/reader/tests/message-body-layout.browser.mjs
+          node apps/reader/tests/rich-form-controls.browser.mjs
+          node apps/reader/tests/rich-progress-checklist.browser.mjs
           git fetch --no-tags --depth=1 origin "$MATHJAX_BASELINE_REV"
           xvfb-run -a node tools/tests/mathjax-migration.mjs > release/verification/reader-linux-mathjax.json
           xvfb-run -a node apps/reader/tests/file-citations.browser.mjs
@@ -183,6 +191,8 @@ jobs:
         env:
           NATIVE_CHECK_ELECTRON: ${{ steps.native_runtime.outputs.executable }}
         run: python tools/run-native-check.py --app alternative --check privacy --platform ${{ matrix.platform }} --electron "$NATIVE_CHECK_ELECTRON"
+      - name: Scan privacy of the exact native packages and standalone previews
+        run: python tools/package_privacy.py --directory release --app ${{ matrix.app }} --platform ${{ matrix.platform }} --version ${{ steps.component.outputs.version }}
       - name: Record exact publication inputs
         run: python tools/assemble-release.py --record-inputs release --app ${{ matrix.app }} --platform ${{ matrix.platform }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -198,9 +208,85 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  compatibility:
+    name: Package compatibility (${{ matrix.lane }})
+    needs: packages
+    if: github.event_name == 'push' || inputs.components == 'all'
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {lane: windows-zip, os: windows-2022}
+          - {lane: linux-tar, os: ubuntu-24.04}
+          - {lane: devuan-deb, os: ubuntu-24.04}
+    runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Enable Windows long paths
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 26.15.0
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.12'
+      - name: Install pinned GUI test driver
+        working-directory: tools/mermaid-bundle
+        run: node ../npm.mjs -- ci --ignore-scripts
+      - name: Select and verify packages from this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ matrix.lane }}
+        run: |
+          version=$(node -p "require('./tools/release-versions.json').reader")
+          echo "PAIR_VERSION=$version" >> "$GITHUB_ENV"
+          python tools/qualify-package-set.py select "$LANE" --input paired-inputs --version "$version" --commit "$GITHUB_SHA"
+      - name: Prepare Linux test system
+        if: runner.os == 'Linux'
+        env:
+          LANE: ${{ matrix.lane }}
+        run: |
+          sudo apt-get update
+          if [[ "$LANE" == "devuan-deb" ]]; then
+            sudo apt-get install -y --no-install-recommends mmdebstrap
+          else
+            sudo apt-get install -y --no-install-recommends xvfb xauth sway swaybg dbus-x11 libgl1-mesa-dri
+            node tools/mermaid-bundle/node_modules/playwright-core/cli.js install-deps chromium
+          fi
+          if sysctl kernel.apparmor_restrict_unprivileged_userns >/dev/null 2>&1; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: Verify native package pair, captures and display
+        if: matrix.lane != 'devuan-deb'
+        env:
+          LANE: ${{ matrix.lane }}
+        run: python tools/qualify-package-set.py exercise "$LANE" --input paired-inputs --version "$PAIR_VERSION" --commit "$GITHUB_SHA" --output qualification
+      - name: Install and exercise all DEBs in signed Devuan Excalibur userspace with OpenRC
+        if: matrix.lane == 'devuan-deb'
+        run: |
+          mkdir -p qualification
+          sudo unshare --mount --propagation private bash tools/qualify-devuan.sh "$PWD" "$PWD/paired-inputs" "$PWD/qualification" "$(command -v node)" "$PAIR_VERSION" "$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: compatibility-${{ matrix.lane }}-${{ env.PAIR_VERSION }}
+          path: qualification/*.json
+          if-no-files-found: error
+          retention-days: 14
+
   publish:
     name: Publish validated tagged release
-    needs: packages
+    needs: [packages, compatibility]
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -228,6 +314,9 @@ jobs:
               name="$app-$target-$version"
               gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "artifacts/$name"
             done
+          done
+          for lane in windows-zip linux-tar devuan-deb; do
+            gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "compatibility-$lane-$version" --dir qualification
           done
       - name: Assemble, verify uploads and publish this tag
         run: >-

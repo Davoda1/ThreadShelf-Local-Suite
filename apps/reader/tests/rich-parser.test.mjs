@@ -18,7 +18,7 @@ test('observed components, attributes and bare align enum validate without HTML 
   const node = parseRichSpan(source);
   assert.equal(node.attrs.border, true); assert.equal(all(node).filter(n => n.tag === 'Entity').length, 1);
   assert.equal(all(node).find(n => n.tag === 'text').children[0].text, '**Saved**');
-  for (const s of ['<Box/>', '<Company/>', '<box style="color:red"/>', '<box onclick="bad()"/>', '<box background="url(https://x)"/>', '<box width="calc(2px)"/>', '<box width="-2px"/>', '<box width="101%"/>', '<box align=center/>', '<row align=end/>', '<box {...data}/>', '<box gap={99}/>', '<box><row></box></row>', '<box flex="1 0 auto"/>', '<Cite refs={[]}/>', '<Cite refs={[""]}/>', '<Cite ref="a" refs={["b"]}/>', '<box bad={1}/>']) assert.throws(() => parseRichSpan(s), SyntaxError, s);
+  for (const s of ['<Box/>', '<Company/>', '<box style="color:red"/>', '<box onclick="bad()"/>', '<box background="url(https://x)"/>', '<box width="calc(2px)"/>', '<box width="-2px"/>', '<box width="101%"/>', '<box align=sideways/>', '<row align=ending/>', '<box {...data}/>', '<box gap={99}/>', '<box><row></box></row>', '<box flex="1 0 auto"/>', '<Cite refs={[]}/>', '<Cite refs={[""]}/>', '<Cite ref="a" refs={["b"]}/>', '<box bad={1}/>']) assert.throws(() => parseRichSpan(s), SyntaxError, s);
 });
 
 test('finite loops/conditions use own local properties, preserve order, and bind inert primitive text', () => {
@@ -33,7 +33,7 @@ test('finite loops/conditions use own local properties, preserve order, and bind
 });
 
 test('unsupported children on terminal components remain exact source', () => {
-  for(const source of ['<Entity value="Label">Saved content</Entity>', '<Link url="https://example.org">Saved content</Link>', '<icon name="server">Saved content</icon>']) {assert.throws(()=>parseRichSpan(source)); assert.equal(prepareRichMarkdown(source).content,source);}
+  for(const source of ['<Entity value="Label">Saved content</Entity>', '<Link url="https://example.org"><Entity value="nested"/></Link>', '<icon name="server">Saved content</icon>']) {assert.throws(()=>parseRichSpan(source)); assert.equal(prepareRichMarkdown(source).content,source);}
 });
 
 test('aggregate budgets reject recursive amplification, deep input and excessive literals', () => {

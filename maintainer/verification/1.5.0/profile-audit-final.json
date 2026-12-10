@@ -1,0 +1,114 @@
+{
+  "tar": [
+    [
+      "high",
+      ">=7.5.22 <8.0.0",
+      "node-tar UnpackSync never completes sync-stream extraction after any failing entry (PEND/UNPEND imbalance)"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: Incomplete NUL-byte truncation in ustar, GNU, and PAX names causes name differentials and async crashes"
+    ],
+    [
+      "high",
+      ">=7.5.0 <8.0.0",
+      "node-tar parses PAX extended headers by newline-splitting instead of length-delimiting, causing record dropping and forged-field injection"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: Archive framing differential from PAX size still being applied to GNU/PAX meta entries via ReadEntry and related size/precedence inconsistencies"
+    ],
+    [
+      "moderate",
+      ">=7.0.0 <8.0.0",
+      "node-tar: ReadEntry pending PAX size reapplication permits metadata-body file smuggling "
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: Newline injection in PAX extended-header records enables entry-attribute forgery (path overwrite \u2192 npm postinstall RCE on Windows)"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: Symlink containment bypass via nested symlink + '..' (lexical linkpath check)"
+    ],
+    [
+      "high",
+      ">=7.5.5 <8.0.0",
+      "node-tar: Symlink linkpath containment bypass via entry paths ending in '/.'"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: SymbolicLink extraction escapes the extraction directory on non-Windows hosts via a backslash separator differential"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: Symlink linkpath escape check is lexical: '..' after an in-archive symlink creates symlinks outside the extraction directory"
+    ],
+    [
+      "high",
+      ">=7.5.22 <8.0.0",
+      "node-tar: Nested symlink target can escape node-tar extraction root"
+    ],
+    [
+      "high",
+      ">=7.5.5 <8.0.0",
+      "node-tar: Symlink target escapes the extraction directory through an in-archive symlink chain"
+    ],
+    [
+      "high",
+      ">=7.5.5 <8.0.0",
+      "node-tar: Symlink containment bypass via chained symlinks lets tar.x() create links that resolve outside the extraction directory (regression since 7.5.5)"
+    ],
+    [
+      "high",
+      ">=7.5.22 <8.0.0",
+      "node-tar async extraction deadlocks permanently when an entry's linkpath is a hierarchical relative of its own path"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: Global PAX extended header injects attacker-controlled linkpath into tar.Parser entries, bypassing strict-mode validation"
+    ],
+    [
+      "high",
+      "<8.0.2",
+      "node-tar: A small archive exhausts memory or CPU through path-reservation bookkeeping"
+    ],
+    [
+      "high",
+      ">=7.5.22 <8.0.0",
+      "node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar PathReservations.getDirs() quadratic memory amplification via unbounded symlink linkpath depth \u2014 uncatchable OOM process kill"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: Decompression within the ratio limit is buffered in memory without backpressure, and zero-size entries queue without bound"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: Denial of service via unbounded memory allocation bypassing maxDecompressionRatio"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar async extract: deep symlink linkpath reaches quadratic getDirs, causing uncatchable heap-exhaustion DoS"
+    ],
+    [
+      "high",
+      "<8.0.0",
+      "node-tar: Uncapped linkpath drives quadratic getDirs in async path reservation causing uncatchable OOM DoS"
+    ]
+  ]
+}

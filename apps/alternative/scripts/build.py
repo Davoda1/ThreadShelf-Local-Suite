@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package the independent application. Python 3.10+; pinned Node.js 26.13.1 for Windows.
+"""Package the independent application. Python 3.10+; pinned Node.js 26.15.0 for Windows.
 
 The app uses Electron directly, without npm installation or launcher wrappers.
 All filesystem writes stay inside the explicitly selected work/output/cache paths.
@@ -28,10 +28,10 @@ PRODUCT = 'ThreadShelf Local Alternative'
 SLUG = 'threadshelf-local-alternative'
 VERSION = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))['version']
 PREFIX = f'ThreadShelf-Local-Alternative-{VERSION}'
-ELECTRON = '45.3.0'
+ELECTRON = '45.7.0'
 HASHES = {
-    'linux': '4930ece46f988e5874df77e943d98a10655d3da9e268e66ed86c1250bdca089c',
-    'win32': 'b43b532e712a4323f4224627b73808a039c9769fdf7ba1dbc3cb49c1dbfa350b',
+    'linux': '12d485d751fd7b301898d7186704f8826e639d9d246be12edc7f3bb0090e768d',
+    'win32': '911cf1d9f6f0af55971f53a3e316b5c22706eaba6c54095f976446932c3cfd82',
 }
 EXCLUDE_DIRS = {'.git', '.cache', '.build', 'dist', 'node_modules', '__pycache__', 'screenshots', '.verification', 'tts-assets'}
 APP_FILES = ['package.json', 'main.cjs', 'preload.cjs', 'core', 'tts', 'renderer', 'assets', 'vendor', 'licenses', 'LICENSE', 'THIRD-PARTY-NOTICES.md']

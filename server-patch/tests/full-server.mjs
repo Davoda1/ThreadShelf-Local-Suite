@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 
-const usage = 'Usage: node tests/full-server.mjs <patched-ThreadShelf-1.4.1-source> [--model-cache <directory>] [--suite <ThreadShelf-Local-Suite-source>]';
+const usage = 'Usage: node tests/full-server.mjs <server-source> [--stock] --model-cache <directory> [--suite <suite-source> | --reader-app <app> --alternative-app <app>]';
 const args = process.argv.slice(2);
 if (args.length === 1 && ['--help', '-h'].includes(args[0])) {
   console.log(usage);
@@ -22,23 +22,42 @@ const targetArgument = args.shift();
 if (!targetArgument || targetArgument.startsWith('--')) throw new Error(usage);
 const options = {};
 while (args.length) {
-  const option = args.shift(), value = args.shift();
-  if (!['--suite', '--model-cache'].includes(option) || !value || options[option]) throw new Error(usage);
+  const option = args.shift();
+  if (option === '--stock' && !options[option]) { options[option] = true; continue; }
+  const value = args.shift();
+  if (!['--suite', '--model-cache', '--reader-app', '--alternative-app'].includes(option) || !value || options[option]) throw new Error(usage);
   options[option] = value;
 }
 
 const target = await fs.realpath(path.resolve(targetArgument));
 const pkg = JSON.parse(await fs.readFile(path.join(target, 'package.json'), 'utf8'));
-assert.equal(pkg.name, 'threadshelf', 'Use the upstream ThreadShelf source checkout');
-assert.equal(pkg.version, '1.4.1', 'This runner validates upstream 1.4.1');
 const bundle = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const preflight = spawnSync(process.execPath, [path.join(bundle, 'manage.mjs'), 'check', target], { encoding: 'utf8' });
-assert.equal(preflight.status, 0, preflight.stderr || preflight.stdout || 'Patch preflight failed');
-await fs.access(path.join(target, 'src/routes/reader-search.ts'));
+const enhanced = pkg.name === 'threadshelf-enhanced';
+const stock = Boolean(options['--stock']);
+if (Boolean(options['--reader-app']) !== Boolean(options['--alternative-app']) ||
+    (options['--suite'] && options['--reader-app'])) throw new Error(usage);
+if (enhanced) {
+  assert.equal(stock, false);
+  assert.equal(pkg.version, '1.5.0');
+  const git = (...args) => {
+    const result = spawnSync('git', ['-C', target, ...args], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+  };
+  assert.equal(git('rev-parse', 'HEAD'), 'fdd3f9b1a6ee902e7d218981a2ef405ea5f21875');
+  assert.equal(git('status', '--porcelain', '--untracked-files=no'), '');
+} else {
+  const preflight = spawnSync(process.execPath, [path.join(bundle, 'manage.mjs'), 'check', target], { encoding: 'utf8' });
+  assert.equal(preflight.status, 0, preflight.stderr || preflight.stdout || 'Patch preflight failed');
+}
+if (stock) await assert.rejects(fs.access(path.join(target, 'src/routes/reader-search.ts')), { code: 'ENOENT' });
+else await fs.access(path.join(target, 'src/routes/reader-search.ts'));
+const stableRuntime = spawnSync(process.execPath, [path.join(bundle, 'stage-runtime.mjs'), '--check-installed', target], { encoding: 'utf8' });
+assert.equal(stableRuntime.status, 0, stableRuntime.stderr || stableRuntime.stdout);
 const requireTarget = createRequire(path.join(target, 'package.json'));
 const tsx = pathToFileURL(requireTarget.resolve('tsx')).href;
 const dependencies = await fs.realpath(path.join(target, 'node_modules'));
-const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'threadshelf-141-full-server-'));
+const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'threadshelf-server-qualification-'));
 const serverRoot = path.join(temp, 'server');
 const dataRoot = path.join(temp, 'data');
 const modelCache = path.resolve(options['--model-cache'] || process.env.THREADSHELF_MODEL_CACHE || path.join(temp, 'model-cache'));
@@ -72,7 +91,7 @@ async function sourceTree(directory, relative = '', hashes = {}) {
     assert.ok(!entry.isSymbolicLink(), `Source symlinks are not supported: ${name}`);
     if (entry.isDirectory()) await sourceTree(directory, name, hashes);
     else {
-      assert.ok(entry.isFile() && entry.name.endsWith('.ts'), `Unexpected non-TypeScript source: ${name}`);
+      assert.ok(entry.isFile(), `Unexpected entry in server source: ${name}`);
       hashes[name] = sha(await fs.readFile(path.join(directory, name)));
     }
   }
@@ -111,7 +130,13 @@ const countPerCollection = 105;
 const totalPassages = countPerCollection * 2;
 const createdAt = index => index % 3 === 0 ? '2026-01-03T12:00:00.000Z' : '2026-01-05T12:00:00.000Z';
 const modelFor = index => index % 10 === 9 ? 'validation-rare-model' : 'validation-standard-model';
-const passage = (provider, index) => `${needle} ${provider} synthetic passage ${index}. Reliable pagination keeps archived conversation results complete and preserves their original order.`;
+const passage = (provider, index) => {
+  if (provider === 'openai' && index === 0)
+    return `${needle} A vasútállomáson felszálltam a vonatra és megmutattam a jegyemet a kalauznak.`;
+  if (provider === 'openrouter' && index === 1)
+    return `${needle} The kitten played with a ball of yarn and purred happily.`;
+  return `${needle} ${provider} synthetic passage ${index}. Reliable pagination keeps archived conversation results complete and preserves their original order.`;
+};
 
 async function makeFixtures() {
   const openai = path.join(temp, 'fixtures', 'openai');
@@ -192,21 +217,58 @@ async function pages(options = {}, expected = totalPassages) {
 }
 
 async function verifyAdapters(suitePath) {
-  const suite = await fs.realpath(path.resolve(suitePath));
-  const readerPath = 'apps/reader/src/core/server.mjs';
-  const alternativePath = 'apps/alternative/core/server.cjs';
-  const git = spawnSync('git', ['-C', suite, 'rev-parse', 'HEAD'], { encoding: 'utf8' });
-  const readerPackage = JSON.parse(await fs.readFile(path.join(suite, 'apps/reader/package.json'), 'utf8'));
-  const alternativePackage = JSON.parse(await fs.readFile(path.join(suite, 'apps/alternative/package.json'), 'utf8'));
+  const suite = suitePath && await fs.realpath(path.resolve(suitePath));
+  const reader = suite ? path.join(suite, 'apps/reader') : await fs.realpath(options['--reader-app']);
+  const alternative = suite ? path.join(suite, 'apps/alternative') : await fs.realpath(options['--alternative-app']);
+  const readerPath = path.join(reader, 'src/core/server.mjs');
+  const alternativePath = path.join(alternative, 'core/server.cjs');
+  const readerPackage = JSON.parse(await fs.readFile(path.join(reader, 'package.json'), 'utf8'));
+  const alternativePackage = JSON.parse(await fs.readFile(path.join(alternative, 'package.json'), 'utf8'));
   suiteProvenance = {
-    repository: 'https://github.com/Davoda1/ThreadShelf-Local-Suite',
-    commit: git.status === 0 ? git.stdout.trim() : null,
-    reader: { version: readerPackage.version, path: readerPath, sha256: sha(await fs.readFile(path.join(suite, readerPath))) },
-    alternative: { version: alternativePackage.version, path: alternativePath, sha256: sha(await fs.readFile(path.join(suite, alternativePath))) },
+    artifact: suite ? 'source adapters' : 'extracted package adapters',
+    reader: { version: readerPackage.version, sha256: sha(await fs.readFile(readerPath)) },
+    alternative: { version: alternativePackage.version, sha256: sha(await fs.readFile(alternativePath)) },
   };
   console.log(`# Adapter provenance: ${JSON.stringify(suiteProvenance)}`);
-  const { ThreadShelfClient, ServerSearchPager } = await import(pathToFileURL(path.join(suite, readerPath)).href);
-  const { ServerClient } = createRequire(path.join(suite, 'apps/alternative/package.json'))('./core/server.cjs');
+  const { ThreadShelfClient, ServerSearchPager } = await import(pathToFileURL(readerPath).href);
+  const { ServerClient } = createRequire(path.join(alternative, 'package.json'))('./core/server.cjs');
+  if (stock) {
+    await step('Reader stock keyword mode scans live messages and reports its result unit', async () => {
+      const pager = new ServerSearchPager();
+      try {
+        const result = await pager.search(new ThreadShelfClient(baseUrl), { q: needle, searchMode: 'keyword', pageSize: 10 });
+        assert.equal(result.searchInfo.engine, 'live-text');
+        assert.equal(result.searchInfo.resultUnit, 'messages');
+        assert.equal(result.totalKnown, true);
+        assert.equal(result.total, 0);
+      } finally { pager.clear(); }
+    });
+    await step('Alternative stock results remain bounded with an unknown exhaustive total', async () => {
+      const { connect } = requireTarget('@lancedb/lancedb');
+      database = await connect(path.join(dataRoot, 'lancedb'), { readConsistencyInterval: 0 });
+      const collection = 'stock_fallback';
+      const sourceFile = 'synthetic-stock.json';
+      const table = await database.createTable(collection, Array.from({ length: 64 }, (_, index) => ({
+        id: `stock-${index}`, document: `${needle} synthetic stock passage ${index}`, vector: [1, 0, 0],
+        sourceFile, provider: 'openai', conversationKey: 'synthetic-stock', title: 'Synthetic stock thread',
+        role: 'user', turnIndex: String(index), model: 'synthetic', createdAt: '', createdInThreadShelf: false,
+        generationProvider: '',
+      })));
+      table.close();
+      const direct = await request('/api/search', { q: needle, mode: 'keyword', collection, n: 50 });
+      assert.equal(direct.status, 200);
+      assert.equal(direct.body.results.length, 50);
+      const client = new ServerClient(baseUrl);
+      try {
+        const result = await client.search({ q: needle, collection, mode: 'keyword', limit: 50, offset: 0 });
+        assert.equal(result.items.length, 50);
+        assert.equal(result.engine, 'stock-ranked');
+        assert.equal(result.totalKnown, false);
+        assert.equal(result.exhaustive, false);
+      } finally { client.dispose(); }
+    });
+    return;
+  }
   const trace = [];
   const tracingFetch = async (url, init) => { trace.push(new URL(url)); return fetch(url, init); };
   const assertExtensionTraffic = () => {
@@ -292,20 +354,31 @@ async function verifyAdapters(suitePath) {
 
 console.log('TAP version 13');
 try {
-  await step('Copies only actual patched source and package manifests into isolated storage', async () => {
+  await step('Copies exact server source and package manifests into isolated storage', async () => {
     const originalHashes = await sourceTree(path.join(target, 'src'));
     await fs.mkdir(serverRoot);
     await fs.mkdir(dataRoot);
     await fs.mkdir(modelCache, { recursive: true });
     await fs.cp(path.join(target, 'src'), path.join(serverRoot, 'src'), { recursive: true });
+    if (enhanced) {
+      // The released server imports its bundled TTS modules at startup. Copy
+      // only the files recorded in the verified public source commit.
+      const tracked = spawnSync('git', ['-C', target, 'ls-tree', '-r', '-z', '--name-only', 'HEAD', '--', 'tts'], { encoding: 'utf8' });
+      assert.equal(tracked.status, 0, tracked.stderr);
+      for (const name of tracked.stdout.split('\0').filter(Boolean)) {
+        const out = path.join(serverRoot, name);
+        await fs.mkdir(path.dirname(out), { recursive: true });
+        await fs.copyFile(path.join(target, name), out);
+      }
+    }
     for (const name of ['package.json', 'package-lock.json']) await fs.copyFile(path.join(target, name), path.join(serverRoot, name));
     await fs.symlink(dependencies, path.join(serverRoot, 'node_modules'), 'junction');
     assert.deepEqual(await sourceTree(path.join(serverRoot, 'src')), originalHashes);
-    assert.deepEqual((await fs.readdir(serverRoot)).sort(), ['node_modules', 'package-lock.json', 'package.json', 'src']);
-    console.log(`# Patched source SHA-256: ${sha(JSON.stringify(originalHashes))}; Node ${process.version}; ${process.platform}/${process.arch}`);
-    console.log('# Embedding model: Xenova/paraphrase-multilingual-MiniLM-L12-v2, q8, 384 dimensions (no inference stub).');
+    assert.deepEqual((await fs.readdir(serverRoot)).sort(), ['node_modules', 'package-lock.json', 'package.json', 'src', ...(enhanced ? ['tts'] : [])]);
+    console.log(`# Server source SHA-256: ${sha(JSON.stringify(originalHashes))}; Node ${process.version}; ${process.platform}/${process.arch}`);
+    if (!stock) console.log('# Embedding model: Xenova/paraphrase-multilingual-MiniLM-L12-v2, q8, 384 dimensions (no inference stub).');
   });
-  await step('Boots the actual upstream src/server.ts with isolated configuration and storage', async () => {
+  await step('Boots the actual src/server.ts with isolated configuration and storage', async () => {
     const inherited = {};
     for (const key of ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'LD_LIBRARY_PATH', 'DYLD_LIBRARY_PATH', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'http_proxy', 'https_proxy', 'no_proxy', 'SSL_CERT_FILE', 'SSL_CERT_DIR', 'NODE_EXTRA_CA_CERTS']) {
       if (process.env[key] !== undefined) inherited[key] = process.env[key];
@@ -347,103 +420,131 @@ try {
     }
     throw new Error(`Server health timeout: ${serverOutput.join('')}`);
   });
-  await step('Actual router advertises Reader extension v1 and exact paged totals', async () => {
-    const { status, body } = await request('/api/reader/capabilities');
-    assert.equal(status, 200);
-    assert.equal(body.readerSearch.version, 1);
-    assert.equal(body.readerSearch.path, '/api/reader/search');
-    assert.equal(body.readerSearch.maxPageSize, 50);
-    assert.equal(body.readerSearch.cursor, true);
-    assert.equal(body.readerSearch.exactTotal, true);
-    assert.equal(body.readerSearch.providerFilter, true);
-    assert.deepEqual(body.readerSearch.modes, ['keyword', 'semantic']);
-  });
-  await step('Actual server retains Host and Origin protection on both new endpoints', async () => {
-    for (const endpoint of ['/api/reader/capabilities', `/api/reader/search?q=${needle}`]) {
-      assert.equal(await rawRequest(endpoint, { Host: 'untrusted.example' }), 403);
-      assert.equal(await rawRequest(endpoint, { Origin: 'https://untrusted.example' }), 403);
-      assert.equal(await rawRequest(endpoint, { Origin: 'null' }), 403);
-    }
-  });
-  await step('Real HTTP ingestion embeds 210 synthetic passages across two providers and collections', async () => {
-    const fixtures = await makeFixtures();
-    for (const [collection, folder] of Object.entries(fixtures)) await ingest(folder, collection);
-  });
-  await step('Native LanceDB contains genuine nonzero 384-dimensional vectors for all 210 passages', async () => {
-    const { connect } = requireTarget('@lancedb/lancedb');
-    database = await connect(path.join(dataRoot, 'lancedb'), { readConsistencyInterval: 0 });
-    for (const collection of ['alpha', 'beta']) {
-      const table = await database.openTable(collection);
-      assert.equal(await table.countRows(), countPerCollection);
-      const [row] = await table.query().select(['vector']).limit(1).toArray();
-      const vector = Array.from(row.vector);
-      assert.equal(vector.length, 384);
-      assert.ok(vector.every(Number.isFinite));
-      assert.ok(vector.some(value => value !== 0));
-    }
-  });
-  await step('Keyword HTTP pagination reaches all 210 hits beyond 50 and 200 without overlap', async () => {
-    const rows = await pages();
-    assert.ok(rows.every(row => row.document.includes(needle)));
-    assert.equal(rows.filter(row => row.metadata.provider === 'openai').length, countPerCollection);
-    assert.equal(rows.filter(row => row.metadata.provider === 'openrouter').length, countPerCollection);
-  });
-  await step('Real-model semantic HTTP pagination returns all 210 hits in cosine-distance order', async () => {
-    const rows = await pages({ mode: 'semantic', q: 'Reliable pagination of archived conversations' });
-    assert.ok(rows.every(row => Number.isFinite(row.distance)));
-    for (let index = 1; index < rows.length; index++) assert.ok(rows[index - 1].distance <= rows[index].distance);
-  });
-  await step('Semantic keyword boost retains complete pagination with genuine model inference', async () => {
-    const rows = await pages({ mode: 'semantic', keywordBoost: true });
-    assert.ok(rows.every(row => Number.isFinite(row.distance)));
-  });
-  await step('Combined provider, role, model, date and origin filters give exact totals in both modes', async () => {
-    for (const mode of ['keyword', 'semantic']) {
-      const rows = await pages({ mode, provider: 'openai', roles: 'ai', model: 'validation-rare', from: '2026-01-03', to: '2026-01-03', origin: 'archive', n: 3 }, 4);
-      assert.ok(rows.every(row => row.metadata.provider === 'openai' && row.metadata.role === 'ai' && row.metadata.model === 'validation-rare-model' && row.metadata.createdAt.startsWith('2026-01-03') && !row.metadata.createdInThreadShelf));
-    }
-  });
-  await step('Single-collection paging, empty matches and empty origin selections are complete', async () => {
-    const rows = await pages({ collection: 'alpha', n: 37 }, countPerCollection);
-    assert.ok(rows.every(row => row.metadata.collection === 'alpha'));
-    await pages({ q: 'no-synthetic-passage-contains-this-token' }, 0);
-    await pages({ origin: 'threadshelf' }, 0);
-  });
-  await step('Existing search, file listing and complete thread APIs retain their original behavior', async () => {
-    for (const mode of ['keyword', 'semantic']) {
-      const { status, body } = await request('/api/search', { q: needle, collection: 'all', mode, n: 50 });
+  if (stock) {
+    await step('Stock /api/reader/capabilities is absent and /api/search enforces its page limit', async () => {
+      assert.equal((await request('/api/reader/capabilities')).status, 404);
+      assert.equal((await request('/api/search', { q: needle, mode: 'keyword', n: 51 })).status, 400);
+      const response = await request('/api/search', { q: needle, mode: 'keyword', n: 50 });
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body, { results: [] });
+    });
+  } else {
+    await step('Actual router advertises Reader extension v1 and exact paged totals', async () => {
+      const { status, body } = await request('/api/reader/capabilities');
       assert.equal(status, 200);
-      assert.deepEqual(Object.keys(body), ['results']);
-      assert.equal(body.results.length, 50);
-    }
-    assert.equal((await request('/api/search', { q: needle, n: 51 })).status, 400);
-    const files = await request('/api/files', { collection: 'all' });
-    assert.equal(files.status, 200);
-    assert.equal(files.body.files.length, 2);
-    for (const item of files.body.files) {
-      const thread = await request('/api/thread', { collection: item.collection, sourceFile: item.sourceFile, conversationKey: item.conversationKey });
-      assert.equal(thread.status, 200);
-      assert.equal(thread.body.turns.length, countPerCollection);
-    }
-  });
-  await step('Actual HTTP route rejects changed-query cursors and supports explicit snapshot release', async () => {
-    const params = { q: needle, collection: 'all', mode: 'keyword', n: 50 };
-    const first = await request('/api/reader/search', params);
-    assert.equal(first.status, 200);
-    assert.ok(first.body.nextCursor);
-    const cursor = first.body.nextCursor;
-    assert.equal((await request('/api/reader/search', { ...params, cursor, q: 'other query' })).status, 400);
-    assert.equal((await request('/api/reader/search', { ...params, cursor, provider: 'openai' })).status, 400);
-    assert.equal((await request('/api/reader/search', { ...params, n: 51 })).status, 400);
-    assert.equal((await request('/api/reader/search', { ...params, cursor: 'malformed' })).status, 400);
-    const released = await fetch(`${baseUrl}/api/reader/search?cursor=${encodeURIComponent(cursor)}`, { method: 'DELETE', signal: AbortSignal.timeout(10_000) });
-    assert.equal(released.status, 204);
-    assert.equal((await request('/api/reader/search', { ...params, cursor })).status, 410);
-  });
-  if (options['--suite']) await verifyAdapters(options['--suite']);
-  else console.log('# Optional desktop adapter integration omitted: pass --suite <public-suite-source>.');
+      assert.equal(body.readerSearch.version, 1);
+      assert.equal(body.readerSearch.path, '/api/reader/search');
+      assert.equal(body.readerSearch.maxPageSize, 50);
+      assert.equal(body.readerSearch.cursor, true);
+      assert.equal(body.readerSearch.exactTotal, true);
+      assert.equal(body.readerSearch.providerFilter, true);
+      assert.deepEqual(body.readerSearch.modes, ['keyword', 'semantic']);
+    });
+    await step('Actual server retains Host and Origin protection on both new endpoints', async () => {
+      for (const endpoint of ['/api/reader/capabilities', `/api/reader/search?q=${needle}`]) {
+        assert.equal(await rawRequest(endpoint, { Host: 'untrusted.example' }), 403);
+        assert.equal(await rawRequest(endpoint, { Origin: 'https://untrusted.example' }), 403);
+        assert.equal(await rawRequest(endpoint, { Origin: 'null' }), 403);
+      }
+    });
+    await step('Real HTTP ingestion embeds 210 synthetic passages across two providers and collections', async () => {
+      const fixtures = await makeFixtures();
+      for (const [collection, folder] of Object.entries(fixtures)) await ingest(folder, collection);
+    });
+    await step('Native LanceDB contains genuine nonzero 384-dimensional vectors for all 210 passages', async () => {
+      const { connect } = requireTarget('@lancedb/lancedb');
+      database = await connect(path.join(dataRoot, 'lancedb'), { readConsistencyInterval: 0 });
+      const { DatabaseSync } = await import('node:sqlite');
+      const publications = enhanced ? new DatabaseSync(path.join(dataRoot, 'lancedb', '.threadshelf-publication.sqlite'), { readOnly: true }) : null;
+      try {
+        for (const collection of ['alpha', 'beta']) {
+          const physical = enhanced ? publications.prepare('SELECT indexTable FROM publications WHERE collection = ?').get(collection)?.indexTable : collection;
+          assert.equal(typeof physical, 'string', 'Expected a published vector table');
+          const table = await database.openTable(physical);
+          try {
+            assert.equal(await table.countRows(), countPerCollection);
+            const rows = await table.query().select(['vector']).limit(countPerCollection).toArray();
+            assert.equal(rows.length, countPerCollection);
+            for (const row of rows) {
+              const vector = Array.from(row.vector);
+              assert.equal(vector.length, 384);
+              assert.ok(vector.every(Number.isFinite) && vector.some(value => value !== 0));
+            }
+          } finally { table.close(); }
+        }
+      } finally { publications?.close(); }
+    });
+    await step('Keyword HTTP pagination reaches all 210 hits beyond 50 and 200 without overlap', async () => {
+      const rows = await pages();
+      assert.ok(rows.every(row => row.document.includes(needle)));
+      assert.equal(rows.filter(row => row.metadata.provider === 'openai').length, countPerCollection);
+      assert.equal(rows.filter(row => row.metadata.provider === 'openrouter').length, countPerCollection);
+    });
+    await step('Real-model semantic HTTP pagination returns all 210 hits in cosine-distance order', async () => {
+      const rows = await pages({ mode: 'semantic', q: 'Reliable pagination of archived conversations' });
+      assert.ok(rows.every(row => Number.isFinite(row.distance)));
+      for (let index = 1; index < rows.length; index++) assert.ok(rows[index - 1].distance <= rows[index].distance);
+    });
+    await step('English and Hungarian semantic queries find their translated passages', async () => {
+      for (const [q, text] of [
+        ['I showed the conductor my train ticket at the railway station.', 'vasútállomáson'],
+        ['A kiscica boldogan dorombolt és egy fonalgombolyaggal játszott.', 'kitten'],
+      ]) {
+        const rows = await pages({ mode: 'semantic', q });
+        assert.ok(rows.slice(0, 3).some(row => row.document.includes(text)), q);
+      }
+    });
+    await step('Semantic keyword boost retains complete pagination with genuine model inference', async () => {
+      const rows = await pages({ mode: 'semantic', keywordBoost: true });
+      assert.ok(rows.every(row => Number.isFinite(row.distance)));
+    });
+    await step('Combined provider, role, model, date and origin filters give exact totals in both modes', async () => {
+      for (const mode of ['keyword', 'semantic']) {
+        const rows = await pages({ mode, provider: 'openai', roles: 'ai', model: 'validation-rare', from: '2026-01-03', to: '2026-01-03', origin: 'archive', n: 3 }, 4);
+        assert.ok(rows.every(row => row.metadata.provider === 'openai' && row.metadata.role === 'ai' && row.metadata.model === 'validation-rare-model' && row.metadata.createdAt.startsWith('2026-01-03') && !row.metadata.createdInThreadShelf));
+      }
+    });
+    await step('Single-collection paging, empty matches and empty origin selections are complete', async () => {
+      const rows = await pages({ collection: 'alpha', n: 37 }, countPerCollection);
+      assert.ok(rows.every(row => row.metadata.collection === 'alpha'));
+      await pages({ q: 'no-synthetic-passage-contains-this-token' }, 0);
+      await pages({ origin: 'threadshelf' }, 0);
+    });
+    await step('Existing search, file listing and complete thread APIs retain their original behavior', async () => {
+      for (const mode of ['keyword', 'semantic']) {
+        const { status, body } = await request('/api/search', { q: needle, collection: 'all', mode, n: 50 });
+        assert.equal(status, 200);
+        assert.deepEqual(Object.keys(body), ['results']);
+        assert.equal(body.results.length, 50);
+      }
+      assert.equal((await request('/api/search', { q: needle, n: 51 })).status, 400);
+      const files = await request('/api/files', { collection: 'all' });
+      assert.equal(files.status, 200);
+      assert.equal(files.body.files.length, 2);
+      for (const item of files.body.files) {
+        const thread = await request('/api/thread', { collection: item.collection, sourceFile: item.sourceFile, conversationKey: item.conversationKey });
+        assert.equal(thread.status, 200);
+        assert.equal(thread.body.turns.length, countPerCollection);
+      }
+    });
+    await step('Actual HTTP route rejects changed-query cursors and supports explicit snapshot release', async () => {
+      const params = { q: needle, collection: 'all', mode: 'keyword', n: 50 };
+      const first = await request('/api/reader/search', params);
+      assert.equal(first.status, 200);
+      assert.ok(first.body.nextCursor);
+      const cursor = first.body.nextCursor;
+      assert.equal((await request('/api/reader/search', { ...params, cursor, q: 'other query' })).status, 400);
+      assert.equal((await request('/api/reader/search', { ...params, cursor, provider: 'openai' })).status, 400);
+      assert.equal((await request('/api/reader/search', { ...params, n: 51 })).status, 400);
+      assert.equal((await request('/api/reader/search', { ...params, cursor: 'malformed' })).status, 400);
+      const released = await fetch(`${baseUrl}/api/reader/search?cursor=${encodeURIComponent(cursor)}`, { method: 'DELETE', signal: AbortSignal.timeout(10_000) });
+      assert.equal(released.status, 204);
+      assert.equal((await request('/api/reader/search', { ...params, cursor })).status, 410);
+    });
+  }
+  if (options['--suite'] || options['--reader-app']) await verifyAdapters(options['--suite']);
   console.log(`1..${steps.length}`);
-  console.log(`# VALIDATION_SUMMARY ${JSON.stringify({ passed: true, checks: steps.length, elapsedMs: Date.now() - startedAt, node: process.version, platform: process.platform, arch: process.arch, upstreamVersion: pkg.version, model: 'Xenova/paraphrase-multilingual-MiniLM-L12-v2', dimensions: 384, passages: totalPassages, suite: suiteProvenance ?? null })}`);
+  console.log(`# VALIDATION_SUMMARY ${JSON.stringify({ passed: true, checks: steps.length, elapsedMs: Date.now() - startedAt, node: process.version, platform: process.platform, arch: process.arch, serverPackage: pkg.name, upstreamVersion: pkg.version, stock, model: stock ? null : 'Xenova/paraphrase-multilingual-MiniLM-L12-v2', dimensions: stock ? null : 384, passages: stock ? 64 : totalPassages, suite: suiteProvenance ?? null })}`);
 } catch (error) {
   process.exitCode = 1;
   console.error(error.stack || String(error));

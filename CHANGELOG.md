@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.0 — 2026-12-10
+
+- Reader reconciles copies of a server conversation across provider aliases and differing archive-member names. It retains local-only conversations and keeps provenance, bookmarks and reading positions associated with the surviving records. Reader also handles a delayed first-window signal on native Wayland.
+- Reader and Alternative add saved charts with exact values, nested layouts, checklists and image or product carousels bound to their original messages. The Alternative Demo includes a field kit and a survey notebook. Both desktop apps include 2,280 icons and can restore the full 2,457 from a matching locally selected export viewer.
+- Align Reader, Analytics and Alternative at 1.5.0. Analytics reads committed Reader archives and keeps its public read-only capture, full-text evidence and offline reindex workflows. Release qualification pairs the applications across Windows ZIP, Linux TAR.GZ and installed Devuan DEB packages.
+- Add the fingerprinted search patch for upstream ThreadShelf 1.5.0. Retain the 1.4.1 and 1.3.0 targets and direct compatibility with the search endpoint in ThreadShelf Enhanced 1.5.0.
+- Update to Electron 45.7.0, Node.js 26.15.0 and managed npm 12.2.3. Rebuild the shared Mermaid renderer with updated DOMPurify and KaTeX dependencies and include the corresponding license and source inventories.
+- Update the illustrated offline manual and README download table. The manual pairs six new 1.5.0 captures with 44 labelled historical images. The [implementation review](maintainer/REVIEW-1.5.0.md) records local evidence and the remaining native qualification gates.
+
 ## 1.4.7 — 2026-11-14
 
 - Improve archived ChatGPT link previews, badges, inline layouts, local widgets and slider expressions, chart rings and values, saved raster attachments and timestamps. Keep original source copying, code literals, offline renderer assets and the existing image and preview policies.
