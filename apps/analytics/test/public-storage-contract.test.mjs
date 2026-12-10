@@ -20,6 +20,33 @@ test('fresh public native service storage usage preserves the established rollba
  assert.equal(usage.rollbackBaselinePreserved,true);publicResponse(usage);assert.equal(usage.legacyBytes>0,true);assert.equal(usage.captureBytes,0);assert.equal(f.app.payload().dataset.recordCount,0);publicResponse(f.app.payload().storageUsage);
 });
 
+test('usage omits a report directory released between inspection and enumeration',async t=>{
+ const f=await fixture(t),storage=f.storage=await new OwnedStorage(f.root).init();
+ const baseline=await storage.usage();
+ const report=storage.file('analytics-v2/analyses/'+'a'.repeat(32));
+ await fs.mkdir(report);
+ let released=false;
+ const readdir=fs.readdir;
+ t.mock.method(fs,'readdir',async(directory,...args)=>{
+  if(directory===report && !released){released=true;await fs.rm(report,{recursive:true});}
+  return readdir(directory,...args);
+ });
+ assert.deepEqual(await storage.usage(),baseline);
+ assert.equal(released,true);
+});
+
+test('usage rejects a persistent multiply linked file in an owned report',async t=>{
+ const f=await fixture(t),storage=f.storage=await new OwnedStorage(f.root).init();
+ const report=storage.file('analytics-v2/analyses/'+'b'.repeat(32));
+ await fs.mkdir(report);
+ const file=path.join(report,'test-record'),second=path.join(report,'test-record-copy');
+ await fs.writeFile(file,'synthetic');
+ await fs.link(file,second);
+ assert.equal((await fs.lstat(file)).nlink,2);
+ await assert.rejects(storage.usage(),/Unsafe Analytics-owned path/);
+ assert.equal(await fs.readFile(second,'utf8'),'synthetic');
+});
+
 test('public storage metadata matches preserved legacy bytes and complete bodies through migration, history cleanup and collection',async t=>{
  const f=await fixture(t),originalBody='Original body '.repeat(800)+' ORIGINAL_BODY_TAIL',currentBody='Current body '.repeat(800)+' CURRENT_BODY_TAIL',original=capture(originalBody),baseline={
   'analytics-owner.json':Buffer.from(JSON.stringify({owner:'threadshelf-local-analytics:1',version:1})),
