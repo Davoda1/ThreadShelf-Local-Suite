@@ -58,7 +58,7 @@ for filename, namespace in modules:
         raise ValueError('Unsupported module syntax: ' + filename)
     parts.append('/* '+filename+'.js */\n(function(){\n\'use strict\';\n'+text+'\nwindow.TSARich.'+namespace+'=Object.freeze({'+','.join(exports)+'});\n})();')
     module_api['./' + filename + '.js'] = (namespace, set(exports))
-(root / 'reader-rich.js').write_text('\n\n'.join(parts)+'\n', encoding='utf-8')
+(root / 'reader-rich.js').write_bytes(('\n\n'.join(parts)+'\n').encode('utf-8'))
 # Inline the Reader's local layout import as the standalone HTML demo has no
 # stylesheet directory from which to resolve relative paths.
 layout = (source / 'rich-layout.css').read_text(encoding='utf-8')
@@ -67,5 +67,5 @@ if layout.count(control_import) != 1:
     raise ValueError('Unexpected shared form stylesheet imports')
 layout = layout.replace(control_import, (source / 'rich-form-controls.css').read_text(encoding='utf-8'), 1)
 css = '\n\n'.join([layout] + [(source / name).read_text(encoding='utf-8') for name in ('rich-charts.css','grok-renderer.css')])
-(root.parent / 'renderer' / 'rich-compat.css').write_text(css, encoding='utf-8')
+(root.parent / 'renderer' / 'rich-compat.css').write_bytes(css.encode('utf-8'))
 print('Rebuilt vendor/reader-rich.js and renderer/rich-compat.css')

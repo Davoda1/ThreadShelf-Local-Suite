@@ -48,7 +48,7 @@ def build(output):
     if re.search(r'<script[^>]+src=|<link[^>]+rel="stylesheet"',html):
         raise ValueError('The demo still has external code or stylesheet dependencies')
     output.parent.mkdir(parents=True,exist_ok=True)
-    output.write_text(html,encoding='utf-8')
+    output.write_bytes(html.encode('utf-8'))
     print(output)
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
