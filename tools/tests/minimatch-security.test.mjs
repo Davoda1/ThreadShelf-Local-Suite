@@ -23,15 +23,16 @@ for (const app of ['reader', 'analytics']) {
       const consumerRequire = require('node:module').createRequire(require.resolve('@electron/asar'));
       const { Minimatch } = consumerRequire('minimatch');
       const pattern = Array.from({ length: 24 }, () => '**/../segment/child').join('/');
-      const matcher = new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 32 });
-      assert.ok(matcher.set.length > 0 && matcher.set.length <= 32);
+      const expansionLimit = {
+        name: 'RangeError', message: "optimizationLevel 2: too many patterns from '**/..'",
+      };
+      assert.throws(() => new Minimatch(pattern, { optimizationLevel: 2, braceExpandMax: 32 }), expansionLimit);
       const normal = new Minimatch('**/../a/b/**/../c/d', { optimizationLevel: 2 });
       assert.equal(normal.match('../a/b/../c/d'), true);
       assert.equal(normal.match('x/a/b/y/c/d'), true);
       // Glob's default export embeds its own matcher; an override alone cannot patch it.
       const { Glob } = consumerRequire('glob');
-      const walk = new Glob(pattern, {});
-      assert.ok(walk.patterns.length > 0 && walk.patterns.length <= 10_000);
+      assert.throws(() => new Glob(pattern, {}), expansionLimit);
     `;
     const result = spawnSync(process.execPath, ['--max-old-space-size=512', '-e', script], {
       cwd: appRoot, encoding: 'utf8', timeout: 10_000, maxBuffer: 128 * 1024,
