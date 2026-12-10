@@ -35,7 +35,9 @@ async function makeHarness(root,{osMode,failOnce,expected}){
  main=main.replace('app.requestSingleInstanceLock()','true /* Test-only Unix socket bypass */');
  main=main.replace("app.setName('ThreadShelf Local Analytics');",`nativeTheme.themeSource=${JSON.stringify(osMode)};\napp.setName('ThreadShelf Local Analytics');`);
  main=main.replace('await candidate.init();',`await new Promise(resolve=>setTimeout(resolve,1500));globalThis.__qaInitAttempts=(globalThis.__qaInitAttempts||0)+1;globalThis.__qaInitStartedAt=Date.now();if(${failOnce?'true':'false'}&&globalThis.__qaInitAttempts===1)throw Object.assign(new Error('Synthetic startup QA failure.'),{code:'QA_INITIALIZER_FAILURE'});await candidate.init();const qaPayload=candidate.payload(),qaBytes=Buffer.byteLength(JSON.stringify(qaPayload));if(qaPayload.backendAnalysis!==true||Object.hasOwn(qaPayload,'conversations')||qaBytes>2*1024**2)throw new Error('Native boot must publish only a bounded dataset descriptor.');globalThis.__qaReady={at:Date.now(),backendAnalysis:true,bootstrapBytes:qaBytes,conversations:qaPayload.dataset.conversationCount,records:qaPayload.dataset.recordCount,sources:qaPayload.sources.length};`);
- main=main.replace("window.on('ready-to-show',()=>{window.show();", "window.on('ready-to-show',()=>{globalThis.__qaShellShownAt=Date.now();window.show();");
+ const shownAnchor='boot.markShellVisible();';
+ assert.equal(main.split(shownAnchor).length,2,'Expected one native shell visibility notification.');
+ main=main.replace(shownAnchor,'{globalThis.__qaShellShownAt=Date.now();boot.markShellVisible();}');
  if(expected.reportFailOnce)main=main.replace('candidate.startReaderDiscovery();','/* Test-only: keep bootstrap update revision stable for report retry. */');
  const bootstrapAnchor='const ready=await boot.ready({retry:true}),payload=';assert.equal(main.split(bootstrapAnchor).length,2,'Expected one native serialized/bootstrap anchor.');
  main=main.replace(bootstrapAnchor,'const ready=await boot.ready({retry:true});(globalThis.__qaBootstrapRevisions||=[]).push(updateRevision);const payload=');

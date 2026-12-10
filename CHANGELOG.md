@@ -2,7 +2,7 @@
 
 ## 1.5.0 — 2026-12-10
 
-- Reader reconciles copies of a server conversation across provider aliases and differing archive-member names. It retains local-only conversations and keeps provenance, bookmarks and reading positions associated with the surviving records. Reader also handles a delayed first-window signal on native Wayland.
+- Reader reconciles copies of a server conversation across provider aliases and differing archive-member names. It retains local-only conversations and keeps provenance, bookmarks and reading positions associated with the surviving records. Reader and Analytics can open their first window on native Wayland when the compositor delays its first paint.
 - Reader and Alternative add saved charts with exact values, nested layouts, checklists and image or product carousels bound to their original messages. The Alternative Demo includes a field kit and a survey notebook. Both desktop apps include 2,280 icons and can restore the full 2,457 from a matching locally selected export viewer.
 - Align Reader, Analytics and Alternative at 1.5.0. Analytics reads committed Reader archives and keeps its public read-only capture, full-text evidence and offline reindex workflows. Release qualification pairs the applications across Windows ZIP, Linux TAR.GZ and installed Devuan DEB packages.
 - Add the fingerprinted search patch for upstream ThreadShelf 1.5.0. Retain the 1.4.1 and 1.3.0 targets and direct compatibility with the search endpoint in ThreadShelf Enhanced 1.5.0.

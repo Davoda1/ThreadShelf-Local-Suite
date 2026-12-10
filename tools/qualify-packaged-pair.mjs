@@ -20,6 +20,34 @@ async function close() {
   if (session) await session.close();
   session = null;
 }
+// Renderer animation frames can be suspended while a compositor waits for its
+// first surface. The probe must observe the real ready state independently.
+function workspaceReady(product) {
+  if (product === 'reader') return typeof window.desktop?.invoke === 'function' && !!document.querySelector('.shell');
+  if (product === 'analytics') return typeof window.analytics?.bootstrap === 'function' && !!document.querySelector('.shell');
+  return typeof window.alternative?.getInfo === 'function' && document.querySelector('#app')?.dataset.ready === 'true';
+}
+function compositorSurfaces() {
+  const tree = JSON.parse(execFileSync('swaymsg',['--raw','--type','get_tree'],{encoding:'utf8',timeout:5000}));
+  const surfaces = [];
+  function collect(node) {
+    if (node.pid) surfaces.push({pid:node.pid,shell:node.shell,visible:node.visible,width:node.rect?.width,height:node.rect?.height});
+    for (const child of [...(node.nodes || []), ...(node.floating_nodes || [])]) collect(child);
+  }
+  collect(tree);
+  return surfaces;
+}
+async function startupState(page) {
+  const native = await session.evaluate(({app,BrowserWindow}) => ({pid:process.pid,ozone:app.commandLine.getSwitchValue('ozone-platform'),
+    windows:BrowserWindow.getAllWindows().map(w=>({id:w.id,visible:w.isVisible(),loading:w.webContents.isLoadingMainFrame(),
+      crashed:w.webContents.isCrashed(),width:w.getBounds().width,height:w.getBounds().height}))}));
+  const renderer = await page.evaluate(() => ({protocol:location.protocol,document:location.pathname.split('/').slice(-2).join('/'),
+    readyState:document.readyState,visibility:document.visibilityState,hasShell:!!document.querySelector('.shell'),
+    appReady:document.getElementById('app')?.dataset.ready,boot:document.documentElement.dataset.boot,
+    readerBridge:typeof window.desktop?.invoke,analyticsBridge:typeof window.analytics?.bootstrap,
+    alternativeBridge:typeof window.alternative?.getInfo}));
+  return {native,renderer,...(mode==='wayland'?{surfaces:compositorSurfaces()}:{}),pageErrors:errors.length};
+}
 async function start(key, state) {
   const product = key === 'baseline' ? 'analytics' : key;
   const env = {...process.env, APPDATA:state, XDG_CONFIG_HOME:state, XDG_CACHE_HOME:path.join(state,'cache'),
@@ -30,18 +58,29 @@ async function start(key, state) {
     assert.ok(env.WAYLAND_DISPLAY && env.SWAYSOCK);
     delete env.DISPLAY;
   }
+  console.log(`[${mode}/${product}] launching ${key}`);
   session = await _electron.launch({executablePath:layout.executables[key], args:['--disable-gpu'], chromiumSandbox:true, env, cwd:state, timeout:45000});
   const page = await session.firstWindow({timeout:45000});
+  const handle = await session.browserWindow(page);
+  const windowId = await handle.evaluate(win => win.id);
+  await handle.dispose();
   page.on('pageerror', e => errors.push(e.message));
   page.setDefaultTimeout(45000);
-  await page.waitForFunction(app => app === 'reader' ? window.desktop?.invoke && document.querySelector('.shell') :
-    app === 'analytics' ? window.analytics?.bootstrap && document.querySelector('.shell') :
-    window.alternative?.getInfo && document.querySelector('#app')?.dataset.ready === 'true', product);
-  const identity = await session.evaluate(({app,BrowserWindow}) => {
-    const prefs = BrowserWindow.getAllWindows()[0].webContents.getLastWebPreferences();
+  try {
+    if(mode==='wayland') {
+      const firstState = await startupState(page).catch(failure => ({diagnosticError:failure.message}));
+      console.log(`[${mode}/${product}] first window ${windowId} ` + JSON.stringify(firstState));
+    }
+    await page.waitForFunction(workspaceReady,product,{polling:100,timeout:45000});
+  } catch (error) {
+    const state = await startupState(page).catch(failure => ({diagnosticError:failure.message}));
+    throw new Error(`[${mode}/${product}] first workspace did not become ready: ` + JSON.stringify(state), {cause:error});
+  }
+  const identity = await session.evaluate(({app,BrowserWindow},id) => {
+    const prefs = BrowserWindow.fromId(id).webContents.getLastWebPreferences();
     return {packaged:app.isPackaged, version:app.getVersion(), sandbox:prefs.sandbox, isolate:prefs.contextIsolation,
       node:prefs.nodeIntegration, security:prefs.webSecurity, exe:process.execPath, root:app.getAppPath(), argv:process.argv,pid:process.pid};
-  });
+  },windowId);
   assert.equal(identity.packaged, true);
   assert.equal(identity.version, key === 'baseline' ? '1.4.7' : layout.version);
   assert.deepEqual([identity.sandbox,identity.isolate,identity.node,identity.security],[true,true,false,true]);
@@ -50,15 +89,14 @@ async function start(key, state) {
   assert.equal(await fs.realpath(identity.root), await fs.realpath(path.join(path.dirname(layout.runtimeExecutables[key]),'resources','app')));
   assert.equal(await page.evaluate(() => typeof require),'undefined');
   if (mode === 'wayland') {
-    function mapped(node) {
-      return (node.pid === identity.pid && node.shell === 'xdg_shell' && node.visible === true && node.rect.width > 0 && node.rect.height > 0) ||
-        [...(node.nodes || []), ...(node.floating_nodes || [])].some(mapped);
-    }
     const deadline = Date.now()+20000;
-    while (!mapped(JSON.parse(execFileSync('swaymsg',['--raw','--type','get_tree'],{encoding:'utf8',timeout:5000})))) {
-      assert.ok(Date.now()<deadline, product+' failed to map its first xdg-shell window');
+    for (;;) {
+      const surfaces = compositorSurfaces();
+      if(surfaces.some(s=>s.pid===identity.pid && s.shell==='xdg_shell' && s.visible===true && s.width>0 && s.height>0)) break;
+      if(Date.now()>=deadline) throw new Error(`[${mode}/${product}] first native xdg-shell surface did not map: ` + JSON.stringify(await startupState(page)));
       await new Promise(resolve => setTimeout(resolve,100));
     }
+    console.log(`[${mode}/${product}] verified first native xdg-shell surface`);
   }
   return page;
 }

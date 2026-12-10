@@ -107,7 +107,16 @@ app.whenReady().then(async()=>{
       }
     }catch(error){const limit=safeErrorLimit(error.limit);return{ok:false,error:{code:error.code||'ANALYTICS_ERROR',message:String(error.message).slice(0,1200),context:error.captureContext||null,...(limit?{limit}:{})}};}
   });
-  window.on('ready-to-show',()=>{window.show();boot.markShellVisible();});
+  let showRequested=false;
+  function showShell(){
+    if(showRequested || closing || window.isDestroyed())return;
+    showRequested=true;
+    window.show();
+  }
+  window.once('show',()=>{
+    if(!closing && !window.isDestroyed())boot.markShellVisible();
+  });
+  window.once('ready-to-show',showShell);
   window.on('close',event=>{
     if(closing)return;event.preventDefault();closing=true;clearInterval(observeTimer);clearInterval(autoTimer);clearInterval(transferCleanup);serializedTransfers.clear();const initialized=boot.state.phase==='ready';boot.close();const bounds=window.getNormalBounds();
     const save=initialized?service.updateSettings({window:{...bounds,maximized:window.isMaximized()}}).catch(()=>{}):Promise.resolve();
@@ -116,7 +125,19 @@ app.whenReady().then(async()=>{
   // This promise starts immediately but its initializer is gated by the shown
   // static shell. Bootstrap callers share it; a later bootstrap retries failure.
   boot.ready().catch(()=>{});
-  await window.loadURL('analytics://app/index.html');
+  try{
+    await window.loadURL('analytics://app/index.html');
+  }catch(error){
+    if(closing && (error.code==='ERR_ABORTED' || error.code==='ERR_FAILED'))return;
+    throw error;
+  }
+  // Wayland can defer the first paint of a hidden window until it is mapped.
+  if(process.platform==='linux'){
+    const ozone=app.commandLine.getSwitchValue('ozone-platform');
+    const useSession=!ozone || ozone==='auto';
+    if(ozone==='wayland' || (useSession && (process.env.XDG_SESSION_TYPE==='wayland' ||
+        (!process.env.DISPLAY && (process.env.WAYLAND_DISPLAY || process.env.WAYLAND_SOCKET)))))showShell();
+  }
 }).catch(error=>{dialog.showErrorBox('ThreadShelf Local Analytics',String(error.message));app.quit();});
 app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit();});
 }

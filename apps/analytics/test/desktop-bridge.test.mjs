@@ -15,7 +15,7 @@ import transfer from '../src/desktop/serialized-transfer.cjs';
 
 const preloadCode=await fs.readFile(new URL('../src/desktop/preload.cjs',import.meta.url),'utf8');
 const mainCode=await fs.readFile(new URL('../src/desktop/main.cjs',import.meta.url),'utf8');
-const start=mainCode.indexOf('  const senderOK=event=>'),end=mainCode.indexOf("  window.on('ready-to-show'",start);
+const start=mainCode.indexOf('  const senderOK=event=>'),end=mainCode.indexOf('  let showRequested=',start);
 assert(start>=0&&end>start,'Actual main-process handler boundaries');
 const mainHandlerCode=mainCode.slice(start,end);
 const updateStart=mainCode.indexOf('const transferFailure='),updateEnd=mainCode.indexOf('if(!app.requestSingleInstanceLock()',updateStart);

@@ -278,8 +278,11 @@ Large desktop updates cross context isolation as inert serialized JSON, with com
 
 The native window chooses a background from Electron nativeTheme without reading
 Analytics settings. A static inline HTML/CSS boot shell is present before renderer
-JavaScript runs. The desktop initialization gate waits for the window's
-ready-to-show event before opening owned settings/state or loading snapshots.
+JavaScript runs. The desktop initialization gate waits for Electron to report
+that the window is visible before opening owned settings/state or loading snapshots.
+The first paint normally triggers the show request. On native Wayland, a successful
+local page load can also request it because the compositor can defer the first paint
+of a hidden window.
 Bootstrap and mutating IPC await the same initialization promise. Failed
 initialization permits a later bootstrap to retry. Restored bounds are applied
 while the cover is present; the existing source/network/sandbox protections stay

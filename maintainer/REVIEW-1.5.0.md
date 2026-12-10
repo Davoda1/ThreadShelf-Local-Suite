@@ -8,7 +8,7 @@ Reviewed on 2026-12-10 against public Suite 1.4.7. Reader, Analytics and Alterna
 | --- | --- |
 | Reader source tests | 1,021 passed, four skipped, zero failures. The 1,025-test run covered the promoted rendering and archive changes. |
 | Alternative source tests | 256 passed, zero skips or failures. The offline Demo supplied all 13 authored synthetic conversations. |
-| Analytics source tests | 445 passed, zero skips or failures. The full run exercised the public capture and evidence paths after aligning the product marker with the package version. |
+| Analytics source tests | 457 passed, zero skips or failures. The full run exercised Reader integration, public captures, evidence and first-window startup, including delayed Wayland paints. |
 | Release tooling | 101 tests passed, including compatibility-receipt validation and preservation of historical release behavior. |
 | Reader rendering | The component browser run exercised 193 synthetic cases across the recorded appearance settings, including 19 themes, five locales and ten code themes. Archive and Analytics evidence digests matched before and after the rendering checks. |
 | Desktop startup preflight | The pinned Electron 45.7.0 opened an isolated, sandboxed BrowserWindow. The full packaged application is qualified in the native jobs. |
@@ -17,6 +17,8 @@ Reviewed on 2026-12-10 against public Suite 1.4.7. Reader, Analytics and Alterna
 | Manual and screenshots | The 337-file payload matched across the Suite, the standalone site, an independent offline rebuild and Git ZIP members. Validation covered 126 HTML pages, 3,066 relative targets and fragments, 80 browser page loads, eight interactive searches and 400 image decodes. Six current public renderer captures and 44 historical native images are identified individually. [Qualification](verification/1.5.0/manual-qualification.json) · [Manifest](verification/1.5.0/manual-payload-sha256.txt) |
 
 The Windows source and package jobs exposed a CRLF offset mismatch in fenced Markdown. The corrected Reader preserves the original LF, CRLF and mixed line endings. On both platforms, the native Alternative clipboard assertion also caught an extra newline after fenced code. The regression checks preserve the number of trailing blank lines. The packaged Markdown bundle now exercises both cases before native builds. All four Linux Reader native renderer harnesses passed. Alternative’s code-options harness also passed against its staged Linux payload with the local single-instance test shim. Hosted qualification exercises the production application lock.
+
+A targeted Sway replay of the original Linux packages showed Reader and Alternative opening their first native windows. Analytics loaded its startup page but waited for a hidden window to paint. Analytics now shows the loaded window on Wayland and starts its capture service on the native show event. The release check requires a visible, nonzero xdg-shell surface owned by the launched process.
 
 The frozen manual passed its 337 file-hash checks on a Windows-style Git checkout. Two release-format manual ZIP builds from the same commit produced identical bytes. The local workflow review covered the actual working directories, Bash command syntax and repository script paths, including a checkout path containing spaces.
 
