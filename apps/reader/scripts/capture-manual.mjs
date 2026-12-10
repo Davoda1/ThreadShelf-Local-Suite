@@ -3,11 +3,13 @@ import { testModuleSpecifier } from '../tests/esm-module-specifier.mjs';
 // Reproducible screenshots of the production renderer in its synthetic offline preview.
 // Generate the preview first with node scripts/preview.mjs. Requires Playwright Chromium.
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 const { chromium } = await import(testModuleSpecifier(process.env.THREADSHELF_PLAYWRIGHT_MODULE || 'playwright'));
-const input = path.resolve(process.argv[2] || 'release/ThreadShelf-Local-Reader-'+JSON.parse(await fs.readFile(new URL('../package.json',import.meta.url),'utf8')).version+'-Preview.html');
+const pkg = JSON.parse(await fs.readFile(new URL('../package.json', import.meta.url), 'utf8'));
+const input = path.resolve(process.argv[2] || `release/ThreadShelf-Local-Reader-${pkg.version}-Preview.html`);
 const output = path.resolve(process.argv[3] || 'docs/screenshots');
 await fs.mkdir(output, { recursive: true });
 const browser = await chromium.launch({ headless: true, ...(process.env.THREADSHELF_CHROMIUM ? { executablePath: process.env.THREADSHELF_CHROMIUM } : {}), args: ['--no-sandbox'] });
@@ -103,8 +105,10 @@ try {
   layoutChecks.push({name:'playback-after-cache-deletion',before:beforeDeletion,after:afterDeletion,passed:true});
   await page.locator('#settingsForm [data-action="modal-close"]').click();
   await page.locator('[data-action="about"]').click();
+  await page.locator('.about-brand .fine').waitFor();
+  assert.equal((await page.locator('.about-brand .fine').innerText()).trim(), pkg.version);
   await shot('reader-about');
   if (errors.length) throw Error('Renderer errors: ' + errors.join('; '));
-  await fs.writeFile(path.join(output, 'capture.json'), JSON.stringify({ application: 'ThreadShelf Local Reader', version: '1.4.0', method: 'Production renderer in synthetic offline browser preview; TTS uses generated test tones. Native storage, network, CPU speech and OS-region operations are not exercised.', viewport: { width: 1360, height: 900 }, holidayScenario: 'Synthetic 2026-01-01 Europe/London', captures, layoutChecks, pageErrors: errors }, null, 2) + '\n');
+  await fs.writeFile(path.join(output, 'capture.json'), JSON.stringify({ application: 'ThreadShelf Local Reader', version: pkg.version, previewSha256: createHash('sha256').update(await fs.readFile(input)).digest('hex'), runtime: { chromium: browser.version() }, method: 'Production renderer in synthetic offline browser preview; TTS uses generated test tones. Native storage, network, CPU speech and OS-region operations are not exercised.', viewport: { width: 1360, height: 900 }, holidayScenario: 'Synthetic 2026-01-01 Europe/London', captures, layoutChecks, pageErrors: errors }, null, 2) + '\n');
   console.log(JSON.stringify({ captures, pageErrors: errors }));
 } finally { await browser.close(); }

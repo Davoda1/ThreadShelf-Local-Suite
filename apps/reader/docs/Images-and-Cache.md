@@ -1,8 +1,10 @@
-# Images and Resources Cache — Reader 1.2.0
+# Images and Resources Cache — Reader 1.5.0
 
 Settings → Appearance → Online images chooses **Load automatically** (default) or **Click to load**. Embedded supported images display immediately. A saved remote source loads inside the conversation; the load control does not open a browser. An unavailable source keeps a placeholder, and a failed request receives a distinct failure placeholder. Images preserve their aspect ratio and remain bounded by the reading pane, including inside tables and supported rich cards.
 
 Source records, URLs and copied message text remain unchanged. Missing URLs are not invented, and image search is never performed. Remote loading contacts the recorded host and therefore is not an offline operation. Use click-to-load to choose when a remote request occurs.
+
+For a saved image carousel, Reader matches the image references to the original message’s data. A group can contain embedded images, recorded URLs or query text without a picture. An unavailable remote picture can reflect DNS, network, host or browser restrictions. The original source and caption remain available.
 
 ## Optional caching
 

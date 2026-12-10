@@ -1,7 +1,7 @@
 # Markdown and report boundaries
 
 `src/core/safe-markdown.mjs` is shared by the application evidence display and
-opt-in HTML evidence exports. It consumes Marked 16.4.2 lexer tokens and creates
+opt-in HTML evidence exports. It consumes Marked 18.4.1 lexer tokens and creates
 HTML from an explicit allowlist. It does not use `marked.parse` output as HTML.
 
 Designated prose supports headings, paragraphs, emphasis, ordered/unordered
@@ -70,8 +70,8 @@ Explicit evidence export includes only the requested evidence selection.
 
 `legacyCompatible: true` (or `mode: 'legacy'`) preserves supported 1.0 analytical
 meanings and omits Explorer additions. It is explicitly labelled and is neither
-a lossless downgrade nor an application-state backup. The public app version is 1.0.0;
-the preserved legacy analytical schema remains 1.0.0.
+a lossless downgrade nor an application-state backup. Analytics 1.5.0 preserves version 1.0.0 of the legacy
+analytical schema.
 
 HTML reports contain embedded styling/favicon and no scripts or external font,
 CDN, media, telemetry, or automatic requests. Original archived HTML/code is

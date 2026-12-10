@@ -1,19 +1,19 @@
-# Rich export rendering — ThreadShelf Local Reader 1.2.0
+# Rich export rendering — ThreadShelf Local Reader 1.5.0
 
 This release renders supported declarative graphics already present in a message. It does not reconstruct missing export data or run the original ChatGPT widget runtime. Local mode, Server mode and conversations copied from a server use the same message renderer. Existing converted Markdown tables, ordinary links and saved text snapshots continue through the existing Markdown pipeline.
 
 ## Format support
 
-| Preserved input | Presentation in 1.2.0 |
+| Preserved input | Presentation in 1.5.0 |
 | --- | --- |
 | `box`, `row`, `grid`, `grid-item` | Validated nested layouts, cards, architecture groups and layout-based bars; bounded dimensions, spacing, alignment and theme colors |
-| `text`, `title`, `caption`, `divider`, `icon` | Markdown text, semantic headings, captions, dividers and app-owned line icons; unknown icon names use a passive symbol |
+| `text`, `title`, `caption`, `divider`, `icon` | Markdown text, semantic headings, captions, dividers and bundled or locally imported export-viewer icons; unknown icon names use a passive symbol |
 | Static `svg` containing `path`/`circle` | Validated saved area/doughnut illustrations, with bounded literal geometry and paint; no scripts, styles, references, resource URLs or arbitrary SVG |
 | `Entity` | Inline saved label; category/disambiguation retained in the title; no invented entity destination |
 | `Link` | Explicit safe HTTP(S) or mailto link; opened through the Reader's existing external-link action |
 | `Cite` | Exact recorded ID binding when available; otherwise a compact unavailable-source pill retaining the exact identifiers in the accessible label and tooltip |
 | `AsyncImage` | Recorded source image loaded inline under the online-image preference, or a theme-aware placeholder when no usable source exists; no image search or guessed asset |
-| `AsyncImageGroup` | Passive offline query-list text; no simulated carousel or guessed assets |
+| `AsyncImageGroup` | Message-bound images in a saved group or carousel, with the original query text when the export supplies no matching image |
 | `Chart.content`, legacy `genui.chart.content` | Retained exported bar contract: categories, ordered series, numeric values, inherited chart/series suffixes, saved bounds and metadata |
 | Legacy `genui.charts_widget_v2.content` | Validated bar, horizontal-bar layout, categorical line, pie-family and numeric scatter contracts, using the supplied chat-derived fixture envelopes |
 | Reader-owned `threadshelf-chart` schema, version 1 | Explicit normalized bar (vertical/horizontal), categorical line/area, pie/doughnut and numeric scatter; see the chart specification below |
@@ -25,7 +25,7 @@ This release renders supported declarative graphics already present in a message
 
 The supported markup contracts do not declare a version. Recognition is by the bounded component grammar and validated properties, never by a conversation title, person, model name or country. The explicitly versioned `threadshelf-chart` contract belongs to this Reader; the examples are synthetic and are not claimed as discovered ChatGPT schemas.
 
-The renderer handles neutral percentage fills whose source surface color matched the containing card, and accepts the semantic `info` fill used in the second formatting response. Full-width rounded tracks keep the saved 51%/71%/100% proportions. Neutral fills use the chart accent while semantic and explicit colors remain supported; other cards retain their styles. The archive, badge-check, file-search, layout-dashboard, panels-top-left, type, database and sparkles names now use app-owned line icons. The deliberate unknown-icon example retains the fallback.
+The renderer handles neutral percentage fills whose source surface color matched the containing card, and accepts the semantic `info` fill used in the second formatting response. Full-width rounded tracks keep the saved 51%/71%/100% proportions. Neutral fills use the chart accent while semantic and explicit colors remain supported; other cards retain their styles. Known export-viewer names resolve to bundled or locally imported shapes. An unknown icon shows a diamond.
 
 The renderer preserves the saved flex ratios of bounded horizontal allocation tracks, including the 160:32 two-colour example at minimum window size. Image slots keep their saved width/maxWidth and aspect ratio beside the accompanying entity text; query-only exports use a local SVG placeholder. Citation markers use compact pills with the original identifiers retained accessibly. These changes do not supply missing photographs or infer citation destinations from unrelated search-result lists.
 
@@ -45,7 +45,7 @@ The offline preview includes all seven chat-derived fixture wrappers, all seven 
 
 ## Passive formats and preserved conversions
 
-The observed marker vocabulary is `cite`, `i`, `video`, `navlist`, `link`, `product_entity`, `products`, `businesses_map`, `filecite`, `entity`, `image_group`, `entity_metadata`, `product`, `link_title`, `genui`, `url` and `visualize`. Only the documented literal GenUI wrappers have active local presentation adapters. Other marker text remains inert source. Arbitrary fenced JSON does not become a chart. Ordinary exported HTML supports the bounded formatting policy described in [HTML previews](HTML-Previews.md); unsafe markup remains inert. Complete HTML5 code blocks can be explicitly rendered in a separate native sandbox. These previews are independent of the passive rich-content adapters.
+Saved references include citations, files, entities, images and products. Reader binds recognized cards to metadata from their original message. A product carousel can show saved images, links and offer details. An unrecognized widget remains inspectable as archived content.
 
 The saved C06 area and C08 doughnut illustrations use the separate bounded SVG adapter. It accepts only `svg`, `path` and `circle` with literal geometry and paint, creates fresh SVG DOM nodes and retains the surrounding source labels. It does not infer a chart data contract, create hover inspection or invent an exact-value table for an illustration. Unsupported SVG preserves the original safe source. Exact property and resource limits are listed in `rich-parser-support.md`.
 
@@ -75,7 +75,7 @@ Processing is bounded to 1 MiB of input, 64 levels of nesting and 4 MiB of forma
 
 The archive and imported conversation objects are not mutated. `message.content`, `sourceText`, raw data, turns, roles, dates, models, IDs and selected branches are unchanged. Whole-message Copy retains the archived source, including component syntax. Graphics are children of the existing `.message` anchors; they do not create turns, attachments or Activity events. Exact chart tables and custom pointer/keyboard inspection offer local data access without changing copy semantics. Tooltip contents, guides, derived shares and normalized chart state are temporary and are not archived.
 
-This is a render-only upgrade: SQLite schema 3, content references v1, `threadshelf-content-v2`, storage-v2 format 2, 7z/ZIP6 codecs, lazy loading, search passage IDs, reading-v2 identities, bookmarks, positions, database management, backup/restore and Local/Server separation retain their existing contracts. It does not require reimporting, recopying, reindexing, migrating or recompressing existing archives. Local Analytics 1.0.0 continues to capture the same source content through the existing read-only contract.
+The rendering changes preserve existing data formats: SQLite schema 3, content references v1, `threadshelf-content-v2`, storage-v2 format 2, 7z/ZIP6 codecs, lazy loading, search passage IDs, reading-v2 identities, bookmarks, positions, database management, backup/restore and Local/Server separation retain their existing contracts. It does not require reimporting, recopying, reindexing, migrating or recompressing existing archives. Local Analytics 1.0.0 continues to capture the same source content through the existing read-only contract.
 
 The nineteen interface themes, 10 code themes and five locales remain available. New reader-owned labels are translated into English, Hungarian, German, French and Japanese. Chart marks, series swatches, hover panels and active styling derive from the selected Reader theme; exported semantic colors map to current theme variables. Large charts/tables use contained scroll regions. The minimum application window remains 680 × 540.
 

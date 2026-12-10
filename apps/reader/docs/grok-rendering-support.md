@@ -1,4 +1,4 @@
-# Grok archive rendering — Reader and Alternative 1.4.3
+# Grok archive rendering — Reader and Alternative 1.5.0
 
 These adapters display retained Grok presentation data inside the existing reader.
 They never rewrite the original message, imported archive, metadata or whole-message

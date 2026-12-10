@@ -1,9 +1,10 @@
 {
   "application": "ThreadShelf Local Analytics",
-  "version": "1.4.0",
+  "version": "1.5.0",
+  "previewSha256": "7cb5a385b3ea98c9e5a1bf916768d0d9346c678a197303011b4267e782f49cf8",
   "method": "Production renderer and calculation worker with bundled synthetic preview bridge; native dialogs and external archives are not exercised.",
   "runtime": {
-    "chromium": "156.0.8078.79"
+    "chromium": "160.0.8195.19"
   },
   "viewport": {
     "width": 1440,

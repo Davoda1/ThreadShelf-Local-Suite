@@ -1,8 +1,8 @@
-# Rich component grammar and passive adapters — Reader 1.4.3
+# Rich component grammar and rendering adapters — Reader 1.5.0
 
-This is the exact implemented Reader-owned adapter contract. The known markup has no version declaration. It is a bounded interpretation of the observed export vocabulary, not a generic HTML/JSX/Svelte implementation or a promise to support future private formats. Chart schema details are in `rich-chart-support.md`.
+Reader 1.5.0 interprets a bounded set of saved layout and control components. This guide describes the supported export vocabulary. The [chart guide](rich-chart-support.md) covers the chart data contracts.
 
-## 1.4.3 compatibility additions
+## Archived ChatGPT and Grok references
 
 Native ChatGPT `cite` and `filecite` tokens now become compact references. File references keep saved filenames and line ranges where present; their original token is available from the focusable information marker. Native `entity` tokens preserve the literal label and description. Native `navlist` tokens show archived source lists using explicit saved ID bindings. Other complete native tokens and unfamiliar valid GenUI objects show passive archive cards with their exact original content, rather than disappearing or attempting live actions. Malformed/non-literal inputs remain source.
 
@@ -11,6 +11,8 @@ Message-scoped citation metadata accepts the existing grouped-webpage tuple reco
 Grok XML/custom tags, artifacts, metadata bindings, and explicit `chartjs` / `xaitask` data fences use the shared bounded Grok adapter. Chart/task data fences retain their source and code Copy; ordinary fences, inline code, indented code, links and escaped technical examples remain literal. Known archived layouts can contain native ChatGPT/Grok presentation markers without treating their JSON braces as template expressions. Bound strings are never reinterpreted.
 
 Every new archive card is built from app-owned DOM/SVG and text. Scripts, HTML UI payloads, authentication, location, checkout, automation and tool requests are never executed. Shared source, reference-expansion and Grok metadata budgets bound repeated records. See `grok-rendering-support.md` for supported Grok presentations and limitations.
+
+Supported checklists, scorecards and controls use bounded local state. Their text fields, checkboxes, buttons and sliders update the current view through recognized setters. The original conversation retains its recorded values.
 
 ## Pipeline and preservation
 
@@ -24,20 +26,24 @@ The render path never changes `message.content`, `sourceText`, stored turns, raw
 
 | Component | Accepted properties | Presentation |
 |---|---|---|
-| `box` | `gap`, `width`, `height`, `size`, `minWidth`, `align`, `flex`, `border`, `radius`, `padding`, `justify`, `background`, `clip`, `direction` | Responsive column/row, cards, framed architecture blocks, dimensions and layout bars |
-| `row` | `align`, `gap`, `justify`, `wrap` | Flex row; wraps at narrow Reader widths |
-| `text` | `color`, `size`, `weight`, `tabularNums`, `textAlign` | Markdown text with validated styles |
+| `card`, `spacer`, `badge` | `gap` on a card, `color` on a badge | Nested card, spacing and label |
+| `table`, `table-row`, `table-cell` | `align`, `verticalAlign`, `colSpan`, `rowSpan`, `width`, `padding` on a cell | Ordered rows and cells with validated sizing |
+| `list`, `list-item`, `label` | `marker`, `connector`, `gap` on a list | Saved sequence and labels |
+| `slider` | `min`, `max`, `step`, `value`, `onChange`, `marks` | Bounded local numeric control |
+| `box` | `key`, `gap`, `width`, `height`, `size`, `minWidth`, `align`, `flex`, `border`, `radius`, `padding`, `justify`, `background`, `clip`, `direction` | Responsive column or row, framed block and sizing |
+| `row` | `key`, `align`, `gap`, `justify`, `wrap`, `width`, `height` | Flex row with the saved dimensions and wrapping |
+| `text` | `color`, `size`, `weight`, `tabularNums`, `textAlign`, `lineThrough` | Text with validated styles |
 | `title` | `size`, `color`, `tabularNums` | Semantic local heading, Markdown children |
 | `caption` | `textAlign` | Secondary caption, Markdown children |
 | `divider` | `color` | Theme-aware divider |
-| `grid` | `columns`, `gap` | Grid, responsive down to two columns on narrow windows |
-| `grid-item` | None | Ordered grid child |
-| `icon` | `name`, `color`, `size`, `inline` | App-owned line icon; unknown name is a passive diamond |
-| `Entity` | `category`, `value`, `disambig` | Inline semantic value; category/disambiguation retained in tooltip; no guessed link or lookup |
+| `grid` | `columns`, `rows`, `gap`, `rowGap`, `columnGap` | Responsive grid with validated dimensions and gaps |
+| `grid-item` | `colSpan`, `rowSpan` | Ordered child with optional row or column spans |
+| `icon` | `name`, `color`, `size`, `inline`, `weight` | Bundled or locally imported export-viewer shape. Unknown or unavailable shapes display a diamond |
+| `Entity` | `category`, `value`, `disambig`, `ref` | Saved label with message-scoped metadata where available |
 | `Link` | `url`, `title` | Explicit safe link only |
 | `Cite` | `ref`, `refs` | Exact associated reference binding only; compact pills retain original IDs in accessible labels/tooltips |
-| `AsyncImage` | `query`, `aspectRatio`, `width`, `maxWidth` | Source-sized Corner aperture or Soft horizon SVG placeholder, with theme-inherited colors and the saved query in the accessible label/tooltip; no remote loads or searches |
-| `AsyncImageGroup` | `query`, `aspectRatio`, `layout` | Passive offline query-list text; no simulated carousel |
+| `AsyncImage` | `query`, `ref`, `aspectRatio`, `width`, `maxWidth`, `fit` | Message-bound image or its saved description. Remote requests follow Settings → Appearance → Online images |
+| `AsyncImageGroup` | `query`, `aspectRatio`, `layout` | Saved image group or carousel bound to the message. An unresolved query retains its text |
 | `Chart` | `content` | Validated literal object dispatched to the bundled SVG/DOM chart renderer |
 | `svg` | `viewBox`, `width`, `height`, `preserveAspectRatio` | Bounded static illustration containing only `path` and `circle`; see the separate grammar below |
 
@@ -57,7 +63,7 @@ Rules shared across applicable components:
 - Images accept numeric `A:B` aspect-ratio metadata; groups accept the observed `carousel` declaration but remain static, offline captions. Queries are not image identities or asset URLs.
 - Link URLs must explicitly start with HTTP, HTTPS or mailto; controls, whitespace, backslashes and other schemes are rejected. No callback, event handler, style string, CSS URL, spread attribute or script is accepted.
 
-App-owned icons: arrow-right, arrow-down-up, check-circle, alert-circle, download, file-text, file-code, server, database, sparkles, archive, badge-check, file-search, layout-dashboard, panels-top-left, type. No downloaded icon dependency is introduced. The deliberate `TS32-unknown-icon` fixture retains the passive fallback.
+Reader includes 2,280 icon shapes. Settings → Appearance → **Import export viewer icons** verifies a matching viewer selected on this computer and imports its other 177 shapes. Reader and Alternative share the resulting 2,457-shape local catalogue. Supported native, Lucide and vendor names resolve offline.
 
 An empty percentage fill inside a full-width, clipped, fully rounded surface track with an explicit pixel height up to 32 px is recognized as a layout progress bar. The sole fill must have a percentage width and the track's height (or 100% height); formatting whitespace is ignored. Neutral surface fills use the first chart-series accent, regardless of which neutral surface names the source used. Semantic and explicit fill colors are retained. Ordinary cards and color swatches are unaffected. Forced colors use a visible system highlight for the fill.
 

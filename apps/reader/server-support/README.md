@@ -1,9 +1,12 @@
 # ThreadShelf server search integration
 
-The public server patcher and complete installation instructions are maintained in the suite repository:
+The optional Suite patch adds cursor-paged search to upstream ThreadShelf **1.5.0**, **1.4.1** and **1.3.0**. Apply it on the machine that builds or runs your server. Reader detects the capability on its next search.
 
-https://github.com/Davoda1/ThreadShelf-Local-Suite/tree/master/server-patch
+Download the Suite source and use the exact upstream checkout for your server version. From the Suite source root, check the target and preview the changes. Replace `../ThreadShelf` with the path to your upstream checkout.
 
-Obtain the supported ThreadShelf 1.3.0 or 1.4.1 source from the original project, then follow the patcher preflight, backup, apply and verification instructions. The patcher does not include a server installation, credentials or hosted reader pages.
+```sh
+node server-patch/manage.mjs check ../ThreadShelf
+node server-patch/manage.mjs install ../ThreadShelf --dry-run
+```
 
-Upstream: https://github.com/ChrystianSchutz/ThreadShelf
+Stop the server before running `node server-patch/manage.mjs install ../ThreadShelf`. Keep the backup inside the upstream checkout for rollback. Follow the version-specific dependency, build, restart and verification instructions in the [Suite server patch guide](https://github.com/Davoda1/ThreadShelf-Local-Suite/tree/master/server-patch). Tagged upstream source is available from the [ThreadShelf project](https://github.com/ChrystianSchutz/ThreadShelf/tags).

@@ -24,6 +24,8 @@ actual model and compatible complete source history. Missing model information o
 divergent answered histories are not proof of a match. Content matching preserves
 meaningful attachments, reasoning and other structured data.
 
+For server copies, 1.5.0 also recognizes a matching original conversation UUID when the provider alias or ZIP member name changes. Copying the updated server conversation preserves its provenance, bookmarks and reading position. A reused server key cannot merge two different native UUIDs, and conversations found only in the local archive remain available.
+
 ## Grok/xAI export artifacts
 
 Grok rules depend on the provider, never merely the selected model:

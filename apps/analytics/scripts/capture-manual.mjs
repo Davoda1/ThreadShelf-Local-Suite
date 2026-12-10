@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Capture the production renderer with its bundled synthetic preview data.
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -19,6 +20,7 @@ try{
  page.on('request',r=>{if(/^https?:/i.test(r.url()))requests.push(r.url());});
  await page.goto(pathToFileURL(input).href);
  await page.locator('.stat').first().waitFor();
+ assert.ok((await page.locator('.topbar').innerText()).includes(pkg.version), 'Preview displays its package version');
  const shot=async name=>{await page.evaluate(()=>document.fonts.ready);await page.locator('.toast').waitFor({state:'detached',timeout:8000});await page.waitForTimeout(150);await page.screenshot({path:path.join(output,name+'.png')});captures.push(name+'.png');};
  const navigate=async name=>{await page.locator(`[data-action="navigate"][data-workspace="${name}"]`).click();await page.locator('#workspace-scroll').evaluate(el=>el.scrollTop=0);};
  for(const theme of ['light','dark']){
@@ -49,7 +51,7 @@ try{
  await page.setViewportSize({width:680,height:540});
  await shot('analytics-compact-dark');
  assert.deepEqual(errors,[]);assert.deepEqual(requests,[]);
- const report={application:pkg.productName,version:pkg.version,method:'Production renderer and calculation worker with bundled synthetic preview bridge; native dialogs and external archives are not exercised.',runtime:{chromium:browser.version()},viewport:{width:1440,height:1000},compactViewport:{width:680,height:540},timezone:'UTC',captures,pageErrors:errors,externalRequests:requests};
+ const report={application:pkg.productName,version:pkg.version,previewSha256:createHash('sha256').update(await fs.readFile(input)).digest('hex'),method:'Production renderer and calculation worker with bundled synthetic preview bridge; native dialogs and external archives are not exercised.',runtime:{chromium:browser.version()},viewport:{width:1440,height:1000},compactViewport:{width:680,height:540},timezone:'UTC',captures,pageErrors:errors,externalRequests:requests};
  await fs.writeFile(path.join(output,'capture.json'),JSON.stringify(report,null,2)+'\n');
  console.log(JSON.stringify(report,null,2));
 }finally{await browser.close();}

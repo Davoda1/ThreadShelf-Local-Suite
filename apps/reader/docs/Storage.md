@@ -1,6 +1,6 @@
-# Local compressed storage — ThreadShelf Local Reader 1.2.0
+# Local compressed storage — ThreadShelf Local Reader 1.5.0
 
-Public Reader 1.2.0 uses internal Local storage format 2, plus a separate compressed and rebuildable Activity metadata database. Application, cache and storage schema versions are independent. See [Activity.md](Activity.md).
+Reader 1.5.0 uses internal Local storage format 2, plus a separate compressed and rebuildable Activity metadata database. Application, cache and storage schema versions are independent. See [Activity.md](Activity.md).
 
 The version 2 format keeps a compact SQLite catalog in a private working directory and keeps conversation bodies, retained raw data, and semantic vectors in independent compressed objects. Opening a conversation decodes the requested content blocks; it does not extract the entire conversation archive. The catalog itself remains expanded while Local storage is mounted. The catalog size grows with metadata and references.
 

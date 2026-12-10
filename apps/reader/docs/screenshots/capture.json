@@ -1,6 +1,10 @@
 {
   "application": "ThreadShelf Local Reader",
-  "version": "1.4.0",
+  "version": "1.5.0",
+  "previewSha256": "851bb21208ccf836bf185880d126bd4a18699ae9d86dcefe9dfb81f7edaec7d9",
+  "runtime": {
+    "chromium": "160.0.8195.19"
+  },
   "method": "Production renderer in synthetic offline browser preview; TTS uses generated test tones. Native storage, network, CPU speech and OS-region operations are not exercised.",
   "viewport": {
     "width": 1360,
